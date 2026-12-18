@@ -930,3 +930,193 @@ body.playlist-drawer-open::after {
     #channels .channel .channel-logo { flex-basis: 32px; width: 32px; height: 32px; }
     #channels .channel .channel-server { font-size: 8px; max-width: 39%; }
 }
+
+
+
+/* ==========================================
+   PLAYON CARD HOME — inspired by the supplied
+   Chitra-style IPTV reference. Remote logic
+   and remote button styling are intentionally
+   left untouched.
+========================================== */
+:root {
+  --playon-green: #12c99a;
+  --playon-green-soft: rgba(18,201,154,.14);
+  --playon-ink: #070d19;
+  --playon-panel: #0b1220;
+}
+html, body { background: var(--playon-ink); color:#f4f7fb; }
+body { overflow-x:hidden; }
+.topbar {
+  position:sticky; top:0; z-index:1000; height:62px;
+  padding:0 clamp(12px,3vw,34px); gap:clamp(10px,2vw,24px);
+  background:#080f1d; border-bottom:1px solid rgba(255,255,255,.08);
+}
+.playlist-menu-btn { border-color:rgba(18,201,154,.25); }
+.playlist-menu-btn span { background:var(--playon-green); }
+.brand { font-size:20px; letter-spacing:.4px; }
+.brand-icon { background:linear-gradient(140deg,#16d7a2,#087f75); box-shadow:none; border-radius:9px; }
+.brand-green { color:var(--playon-green); }
+.top-nav a.active,.top-nav a:hover { color:var(--playon-green); }
+.top-nav a.active::after { background:var(--playon-green); }
+.header-search-btn { border-radius:999px; border-color:#253246; background:#111b2b; }
+.live-dot { background:var(--playon-green); box-shadow:0 0 9px rgba(18,201,154,.45); }
+.page.playon-home {
+  display:flex; flex-direction:column; gap:0;
+  width:min(100%,1500px); height:auto; min-height:0; max-width:1500px;
+  margin:0 auto; padding:0 clamp(12px,2.5vw,30px) 30px;
+  overflow:visible;
+}
+.promo-banner {
+  position:relative; isolation:isolate; overflow:hidden;
+  min-height:clamp(155px,27vw,300px); margin:14px 0 16px;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:clamp(20px,4vw,48px);
+  border:1px solid rgba(255,255,255,.09); border-radius:17px;
+  background:
+    radial-gradient(ellipse at 78% 45%,rgba(17,201,154,.28),transparent 34%),
+    radial-gradient(ellipse at 8% 100%,rgba(37,102,154,.25),transparent 42%),
+    linear-gradient(115deg,#101e31,#0a1220 60%,#102b35);
+  box-shadow:0 12px 34px rgba(0,0,0,.24);
+}
+.promo-copy { position:relative; z-index:2; max-width:62%; }
+.promo-kicker { color:var(--playon-green); font-size:10px; font-weight:800; letter-spacing:2px; }
+.promo-copy h1 { margin:10px 0 7px; font-size:clamp(23px,4.4vw,42px); line-height:1.08; letter-spacing:-1px; }
+.promo-copy h1 strong { color:var(--playon-green); }
+.promo-copy p { margin:0; color:#aab8c9; font-size:clamp(10px,1.3vw,14px); }
+.promo-art { position:absolute; inset:0 4% 0 55%; overflow:hidden; }
+.promo-orbit { position:absolute; border:1px solid rgba(18,201,154,.28); border-radius:50%; transform:rotate(-25deg); }
+.orbit-one { width:210px;height:130px;right:5%;top:18%; }
+.orbit-two { width:280px;height:180px;right:-2%;top:4%; }
+.promo-screen { position:absolute; right:22%; top:50%; transform:translateY(-50%) rotate(7deg); width:clamp(92px,15vw,150px); aspect-ratio:1.25; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:9px; border:1px solid rgba(255,255,255,.25); border-radius:15px; background:linear-gradient(145deg,rgba(20,42,58,.96),rgba(5,13,24,.96)); box-shadow:0 15px 45px rgba(0,0,0,.45),inset 0 0 20px rgba(18,201,154,.12); }
+.promo-play { display:grid; place-items:center; width:35px;height:35px; padding-left:3px; border-radius:50%; color:#06131a; background:var(--playon-green); font-size:14px; }
+.promo-screen b { font-size:clamp(12px,2vw,19px); letter-spacing:2px; }
+.promo-screen b span { color:var(--playon-green); }
+.promo-spark { position:absolute; width:7px;height:7px;border-radius:50%;background:#f5d46c;box-shadow:0 0 15px #f5d46c; }
+.spark-one { right:12%;top:24%; }.spark-two { right:48%;bottom:17%;width:4px;height:4px; }
+.promo-badge { position:absolute; right:18px; top:17px; display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid rgba(18,201,154,.3);border-radius:30px;background:rgba(4,17,26,.5);color:#b9f5e5;font-size:9px;font-weight:800;letter-spacing:1px; }
+.promo-badge i { width:6px;height:6px;border-radius:50%;background:var(--playon-green); }
+.watch-section { display:flex; flex-direction:column; gap:10px; width:100%; margin:0 0 17px; }
+.section-heading { display:flex; align-items:center; justify-content:space-between; }
+.section-heading h1 { font-size:18px; letter-spacing:-.3px; }
+.small-label { color:var(--playon-green); font-size:9px; letter-spacing:1.2px; }
+.live-tag { color:#a5f3df; background:var(--playon-green-soft); border:1px solid rgba(18,201,154,.25); }
+.player-shell { width:100%; padding:11px; border:1px solid #26364a; border-radius:13px; background:linear-gradient(145deg,#101a2a,#0a1220); box-shadow:0 8px 26px rgba(0,0,0,.2); }
+.player-top { margin-bottom:8px; }
+.player-top>span:first-child { color:#91a0b4; }
+.player-live { color:#83e9ce; }
+.video-container { border-color:#26364a; border-radius:9px; }
+.screen-controls { display:flex; gap:7px; padding-top:9px; }
+.screen-controls button,.player-navigation button { border:1px solid #2a394c; border-radius:7px; background:#111d2d; color:#dce5ef; }
+.screen-controls button.active { border-color:var(--playon-green); color:var(--playon-green); background:var(--playon-green-soft); }
+.player-details { padding:10px 2px 1px; }
+.current-channel h2 { font-size:15px; }
+.current-channel p { color:#91a0b4; }
+.channel-categories {
+  display:flex; align-items:center; gap:clamp(22px,4vw,48px);
+  width:100%; margin:0 0 16px; padding:0 5px;
+  overflow-x:auto; scrollbar-width:none; border-bottom:1px solid #1d2a3b;
+}
+.channel-categories::-webkit-scrollbar { display:none; }
+.category-tab {
+  position:relative; flex:0 0 auto; padding:12px 2px 13px;
+  border:0; background:transparent; color:#9aa8ba;
+  font:700 12px Inter,sans-serif; letter-spacing:.35px; cursor:pointer;
+}
+.category-tab.active { color:var(--playon-green); }
+.category-tab.active::after { content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--playon-green); }
+.guide-section { display:flex; flex-direction:column; width:100%; min-height:0; overflow:visible; }
+.guide-heading { margin:0 2px 12px; }
+.guide-heading h2 { font-size:20px; }
+.guide-heading p { color:#8796aa; }
+.channel-count { border-color:#29394d; background:#111c2b; color:#b9c8d8; }
+.guide-layout { display:block; overflow:visible; }
+.channels-panel { width:100%; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; overflow:visible; }
+.channel-panel-heading { display:none; }
+.search-box { max-width:420px; margin:0 0 13px; border-color:#26364a; border-radius:9px; background:#0d1726; }
+.search-box input { color:#fff; font-size:12px; }
+#channels {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:11px;
+  height:auto; max-height:none; min-height:0; overflow:visible;
+  padding:0 0 8px; scrollbar-width:none;
+}
+#channels .channel {
+  position:relative; min-width:0; min-height:154px; margin:0; padding:14px 9px 12px;
+  display:flex; flex-direction:column; justify-content:center; align-items:center; gap:9px;
+  border:1px solid #344052; border-radius:17px;
+  background:linear-gradient(155deg,#0c1422,#080f1b);
+  box-shadow:0 5px 14px rgba(0,0,0,.15); text-align:center;
+  transition:border-color .2s,background .2s,transform .2s;
+}
+#channels .channel:hover { transform:translateY(-2px); border-color:rgba(18,201,154,.55); background:#0d1d2b; }
+#channels .channel.selected { border-color:var(--playon-green); background:linear-gradient(155deg,rgba(18,201,154,.2),#0b1823 70%); box-shadow:inset 0 0 0 1px rgba(18,201,154,.16),0 6px 20px rgba(0,0,0,.2); }
+#channels .channel .channel-logo { width:clamp(54px,8vw,78px); height:clamp(54px,8vw,78px); flex:0 0 auto; object-fit:contain; border-radius:7px; background:#fff; padding:5px; }
+.channel-meta { display:flex; flex-direction:column; align-items:center; gap:3px; width:100%; min-width:0; }
+.channel-number { color:#6f8198; font-size:9px; font-weight:700; letter-spacing:1px; }
+#channels .channel .channel-title { width:100%; color:#f2f6fb!important; font-size:12px; font-weight:600; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; text-align:center; }
+.channel-heart { position:absolute; right:10px; top:6px; color:#f04d78; font-size:23px; line-height:1; font-weight:700; }
+#channels .channel .channel-server { display:none; }
+#channels .channel.selected .channel-title { color:#8cf0d5!important; }
+#channels .channel.selected::after { content:"PLAYING"; margin-top:-3px; padding:4px 10px; border-radius:5px; background:var(--playon-green); color:#05251d; font-size:8px; font-weight:900; letter-spacing:.8px; }
+.search-status { color:#78889e; font-size:10px; margin-top:8px; }
+.playlist-panel { z-index:1101; background:#0d1726; border-color:#29394d; }
+body.playlist-drawer-open::after { z-index:1100; }
+.footer { background:#080f1b; border-color:#1d2a3b; }
+.mobile-nav { display:none !important; }
+
+/* Tablet and phone card sizing. */
+@media (max-width:700px) {
+  .topbar { height:56px; padding:0 10px; gap:9px; }
+  .brand { font-size:17px; }
+  .brand-icon { width:30px;height:30px; }
+  .top-nav { display:none; }
+  .header-search-btn { margin-left:auto; padding:7px 10px; }
+  .page.playon-home { height:auto; min-height:0; padding:0 12px 24px; overflow:visible; }
+  .promo-banner { min-height:175px; margin:10px 0 13px; padding:20px 17px; border-radius:13px; }
+  .promo-copy { max-width:72%; }
+  .promo-copy h1 { font-size:25px; }
+  .promo-copy p { max-width:210px; font-size:10px; line-height:1.5; }
+  .promo-art { inset:0 0 0 48%; opacity:.9; }
+  .promo-screen { right:12%; width:92px; }
+  .promo-orbit.orbit-one { width:150px;height:100px;right:-2%; }
+  .promo-orbit.orbit-two { width:190px;height:130px;right:-15%; }
+  .promo-badge { right:10px;top:10px;font-size:8px;padding:5px 7px; }
+  .watch-section { gap:8px; margin-bottom:13px; }
+  .section-heading h1 { font-size:17px; }
+  .player-shell { padding:9px; }
+  .video-container { aspect-ratio:16/9; }
+  .screen-controls button { flex:1; min-width:0; padding:8px 4px; font-size:10px; }
+  .player-details { flex-direction:row; align-items:center; gap:8px; }
+  .player-navigation { width:auto; gap:5px; }
+  .player-navigation button { padding:8px 7px; font-size:9px; }
+  .channel-categories { gap:25px; margin-bottom:13px; }
+  .category-tab { font-size:11px; padding:11px 1px 12px; }
+  .guide-heading { margin-bottom:10px; }
+  .guide-heading h2 { font-size:18px; }
+  .guide-heading p { font-size:10px; }
+  .search-box { max-width:none; }
+  #channels { grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+  #channels .channel { min-height:146px; padding:13px 6px 10px; border-radius:15px; gap:8px; }
+  #channels .channel .channel-logo { width:clamp(48px,16vw,68px); height:clamp(48px,16vw,68px); }
+  #channels .channel .channel-title { font-size:11px; }
+  .channel-heart { right:8px;top:5px;font-size:21px; }
+  .playlist-panel { top:62px; left:8px; bottom:8px; width:min(360px,calc(100vw - 16px))!important; }
+  body.playlist-drawer-open::after { inset:56px 0 0; }
+}
+@media (max-width:380px) {
+  .page.playon-home { padding-left:8px;padding-right:8px; }
+  .promo-banner { min-height:158px; }
+  .promo-copy h1 { font-size:22px; }
+  #channels { gap:7px; }
+  #channels .channel { min-height:132px; padding:12px 4px 9px; }
+  #channels .channel .channel-logo { width:48px;height:48px; }
+  #channels .channel .channel-title { font-size:10px; }
+  .channel-heart { font-size:19px;right:6px; }
+}
+@media (min-width:701px) {
+  .page.playon-home { padding-top:0; }
+  .promo-banner { min-height:230px; }
+  #channels { grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+  #channels .channel { min-height:178px; }
+  #channels .channel .channel-logo { width:82px;height:82px; }
+}
