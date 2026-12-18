@@ -2696,7 +2696,35 @@ function setupPlayONRemote() {
    INITIALIZATION
 ========================================== */
 
+function setupPlaylistDrawer() {
+    const button = $("playlist-menu-btn");
+    const panel = $("playlist-panel");
+    if (!button || !panel || button.dataset.ready === "true") return;
+    button.dataset.ready = "true";
+
+    const closeDrawer = () => {
+        document.body.classList.remove("playlist-drawer-open");
+        button.setAttribute("aria-expanded", "false");
+        button.setAttribute("aria-label", "Open Playlist Servers");
+    };
+    const toggleDrawer = () => {
+        const isOpen = document.body.classList.toggle("playlist-drawer-open");
+        button.setAttribute("aria-expanded", String(isOpen));
+        button.setAttribute("aria-label", isOpen ? "Close Playlist Servers" : "Open Playlist Servers");
+    };
+
+    button.addEventListener("click", toggleDrawer);
+    document.addEventListener("pointerdown", event => {
+        if (!document.body.classList.contains("playlist-drawer-open")) return;
+        if (!panel.contains(event.target) && !button.contains(event.target)) closeDrawer();
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") closeDrawer();
+    });
+}
+
 function initializePlayOn() {
+    setupPlaylistDrawer();
     prepareScreenControls();
 
     installNavigationCSS();
