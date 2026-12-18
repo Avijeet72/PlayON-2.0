@@ -53,6 +53,7 @@ const NAVIGATION_HIDE_DELAY = 3000;
 
 // Temporary branding: show the PlayON logo on every channel row.
 const PLAYON_CHANNEL_LOGO = "./PlayON.svg";
+let playONActiveCategory = "all";
 
 const STREAM_START_TIMEOUT = 8000;
 const NETWORK_RETRY_DELAY = 500;
@@ -1021,9 +1022,19 @@ function renderChannels() {
 
     channelsBox.innerHTML = "";
 
-    const filtered = getActiveChannels().filter(channel =>
-        channel.name.toLowerCase().includes(query)
-    );
+    const filtered = getActiveChannels().filter(channel => {
+        const name = channel.name.toLowerCase();
+        if (!name.includes(query)) return false;
+        if (playONActiveCategory === "all") return true;
+        const rules = {
+            bangla: /bangla|bangladesh|jamuna|somoy|btv|atn|ntv|channel i|ekhon|boishakhi|ananda|asian tv|bijoy|independent|dbc| maasranga|r tv|gazi|deepto|desh tv|news24/,
+            indian: /india|indian|star |sony|zee|colors|sun tv|tamil|telugu|malayalam|kannada|marathi|bengali|hindi|&tv|aaj tak|ndtv|republic|abp|sadhna/,
+            news: /news|cnn|bbc|al jazeera|republic|ndtv|aaj tak|times now|zee news|abp/,
+            sports: /sport|espn|star sports|ten |sony sports|willow|ptv sports|fox sports/,
+            entertainment: /movie|cinema|movies|music|mtv|zee |star |sony |colors|nat geo|discovery|animal planet|cartoon|kids|comedy/
+        };
+        return rules[playONActiveCategory]?.test(name) || false;
+    });
 
     filtered.forEach(channel => {
         const item = document.createElement("button");
@@ -1046,11 +1057,23 @@ function renderChannels() {
         title.className = "channel-title";
         title.textContent = channel.name;
 
+        const number = document.createElement("span");
+        number.className = "channel-number";
+        number.textContent = String(filtered.indexOf(channel) + 1).padStart(2, "0");
+
+        const heart = document.createElement("span");
+        heart.className = "channel-heart";
+        heart.textContent = "♡";
+        heart.setAttribute("aria-hidden", "true");
+
         const server = document.createElement("small");
         server.className = "channel-server";
         server.textContent = channel.server;
 
-        item.append(logo, title, server);
+        const meta = document.createElement("span");
+        meta.className = "channel-meta";
+        meta.append(number, title);
+        item.append(heart, logo, meta, server);
 
         item.addEventListener("click", () => playChannel(channel.index));
 
@@ -2703,6 +2726,19 @@ function setupPlayONRemote() {
 }
 
 
+
+/* Category strip for the card-style channel home. */
+function setupPlayONCategoryTabs() {
+    document.querySelectorAll(".category-tab").forEach(tab => {
+        tab.addEventListener("click", () => {
+            document.querySelectorAll(".category-tab").forEach(item => item.classList.remove("active"));
+            tab.classList.add("active");
+            playONActiveCategory = tab.dataset.category || "all";
+            renderChannels();
+        });
+    });
+}
+
 /* ==========================================
    INITIALIZATION
 ========================================== */
@@ -2736,6 +2772,7 @@ function setupPlaylistDrawer() {
 
 function initializePlayOn() {
     setupPlaylistDrawer();
+setupPlayONCategoryTabs();
     prepareScreenControls();
 
     installNavigationCSS();
