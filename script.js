@@ -52,7 +52,7 @@ const OLD_IPTV_ORG_URL =
 const NAVIGATION_HIDE_DELAY = 3000;
 
 // Temporary branding: show the PlayON logo on every channel row.
-const PLAYON_CHANNEL_LOGO = "https://raw.githubusercontent.com/Avijeet72/my-playlist/main/PlayON-exact.jpg";
+const PLAYON_CHANNEL_LOGO = "./PlayON.svg";
 
 const STREAM_START_TIMEOUT = 8000;
 const NETWORK_RETRY_DELAY = 500;
