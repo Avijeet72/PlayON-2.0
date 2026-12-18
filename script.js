@@ -13,7 +13,7 @@
 const DEFAULT_SERVERS = [
     {
         name: "Server 1 - Main",
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/20-11-26.m3u"
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/bdix.m3u"
     },
        {
         name: "Server 2-Bypass",
