@@ -1311,5 +1311,5 @@ body.playlist-drawer-open::after {
 }
 @media (min-width:701px) {
   .page.playon-home { padding-top:0 !important; }
-  #channels { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
+  #channels { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
 }
