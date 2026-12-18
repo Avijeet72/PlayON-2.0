@@ -2506,6 +2506,7 @@ function showPlayONRemoteModal(room, pin, remoteUrl) {
 }
 
 async function startPlayONRemote() {
+    playONRemoteToast("Connecting to PlayON Remote…");
     if (!playONRemoteWorkerReady()) {
         playONRemoteToast("Set your deployed Remote Worker URL in script.js first");
         return;
@@ -2711,7 +2712,14 @@ function setupPlayONRemote() {
     button.type = "button";
     button.id = "playon-remote-connect";
     button.textContent = "📱 Remote";
-    button.addEventListener("click", startPlayONRemote);
+    button.type = "button";
+    button.style.pointerEvents = "auto";
+    button.disabled = false;
+    button.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        startPlayONRemote();
+    });
 
     const live = topbar.querySelector(".header-live");
     topbar.insertBefore(button, live || null);
