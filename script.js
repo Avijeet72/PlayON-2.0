@@ -51,6 +51,9 @@ const OLD_IPTV_ORG_URL =
 
 const NAVIGATION_HIDE_DELAY = 3000;
 
+// Temporary branding: show the PlayON logo on every channel row.
+const PLAYON_CHANNEL_LOGO = "https://raw.githubusercontent.com/Avijeet72/my-playlist/main/PlayON-exact.jpg";
+
 const STREAM_START_TIMEOUT = 8000;
 const NETWORK_RETRY_DELAY = 500;
 const MAX_NETWORK_RETRIES = 1;
@@ -1031,6 +1034,14 @@ function renderChannels() {
             item.classList.add("selected");
         }
 
+        const logo = document.createElement("img");
+        logo.className = "channel-logo";
+        logo.src = PLAYON_CHANNEL_LOGO;
+        logo.alt = "PlayON";
+        logo.loading = "lazy";
+        logo.decoding = "async";
+        logo.referrerPolicy = "no-referrer";
+
         const title = document.createElement("span");
         title.className = "channel-title";
         title.textContent = channel.name;
@@ -1039,7 +1050,7 @@ function renderChannels() {
         server.className = "channel-server";
         server.textContent = channel.server;
 
-        item.append(title, server);
+        item.append(logo, title, server);
 
         item.addEventListener("click", () => playChannel(channel.index));
 
