@@ -1313,3 +1313,174 @@ body.playlist-drawer-open::after {
   .page.playon-home { padding-top:0 !important; }
   #channels { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
 }
+
+
+/* PLAYER PINNED + CHANNELS-ONLY SCROLL
+   Header and player stay visible. Only channel grid scrolls. */
+@media (min-width: 0px) {
+  html, body {
+    width:100%;
+    height:100%;
+    min-height:0;
+    overflow:hidden !important;
+    overscroll-behavior:none;
+  }
+  body {
+    display:flex;
+    flex-direction:column;
+  }
+  .topbar {
+    position:relative !important;
+    top:auto !important;
+    z-index:1200 !important;
+    flex:0 0 56px;
+    height:56px !important;
+  }
+  .page.playon-home {
+    flex:1 1 auto !important;
+    display:flex !important;
+    flex-direction:column !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    margin:0 auto !important;
+    padding:0 0 6px !important;
+    gap:0 !important;
+    overflow:hidden !important;
+  }
+  .promo-banner { display:none !important; }
+  .watch-section {
+    order:1 !important;
+    display:flex !important;
+    flex:0 0 auto !important;
+    width:100% !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:0 !important;
+    gap:0 !important;
+  }
+  .watch-section > .section-heading { display:none !important; }
+  .player-shell {
+    display:flex !important;
+    flex:0 0 auto !important;
+    width:100% !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:0 !important;
+    border:0 !important;
+    border-radius:0 !important;
+    box-shadow:none !important;
+    overflow:visible !important;
+  }
+  .player-top { display:none !important; }
+  .video-container {
+    flex:0 0 auto !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    aspect-ratio:16/9 !important;
+    border:0 !important;
+    border-radius:0 !important;
+    overflow:hidden !important;
+    background:#000 !important;
+  }
+  .video-container video { width:100% !important;height:100% !important;object-fit:contain !important; }
+  .screen-controls { padding:6px 9px 0 !important; }
+  .player-details { padding:6px 10px 7px !important; }
+  .channel-categories {
+    order:2 !important;
+    flex:0 0 auto !important;
+    width:100% !important;
+    min-height:40px !important;
+    max-height:44px !important;
+    margin:0 !important;
+    padding:0 12px !important;
+    overflow-x:auto !important;
+    overflow-y:hidden !important;
+    white-space:nowrap !important;
+    border-bottom:1px solid #263244 !important;
+  }
+  .guide-section {
+    order:3 !important;
+    display:flex !important;
+    flex:1 1 0 !important;
+    flex-direction:column !important;
+    width:100% !important;
+    min-height:0 !important;
+    max-height:none !important;
+    margin:0 !important;
+    padding:0 !important;
+    overflow:hidden !important;
+  }
+  .guide-heading {
+    flex:0 0 auto !important;
+    margin:7px 10px 5px !important;
+  }
+  .channels-panel {
+    display:flex !important;
+    flex:1 1 0 !important;
+    flex-direction:column !important;
+    width:100% !important;
+    min-height:0 !important;
+    max-height:none !important;
+    padding:0 10px !important;
+    overflow:hidden !important;
+  }
+  .search-box { flex:0 0 auto !important;margin:0 0 7px !important; }
+  #channels {
+    display:grid !important;
+    flex:1 1 0 !important;
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+    align-content:start !important;
+    gap:9px !important;
+    width:100% !important;
+    height:0 !important;
+    min-height:0 !important;
+    max-height:none !important;
+    padding:0 2px 10px 0 !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    overscroll-behavior:contain !important;
+    -webkit-overflow-scrolling:touch !important;
+    touch-action:pan-y !important;
+    scrollbar-width:thin !important;
+    scrollbar-color:#40536a transparent !important;
+  }
+  #channels .channel {
+    min-width:0 !important;
+    min-height:clamp(112px,18vh,150px) !important;
+    margin:0 !important;
+  }
+  .search-status { flex:0 0 auto !important;padding:2px 0 4px !important; }
+  .footer, .mobile-nav { display:none !important; }
+}
+@media (max-width:700px) {
+  .topbar { flex-basis:56px !important;height:56px !important; }
+  .page.playon-home { padding-bottom:0 !important; }
+  .video-container { aspect-ratio:16/9 !important; }
+  .screen-controls { gap:5px !important;padding:5px 8px 0 !important; }
+  .screen-controls button { min-width:0 !important;padding:7px 4px !important;font-size:9px !important; }
+  .player-details { flex-direction:row !important;align-items:center !important;gap:5px !important;padding:5px 9px 6px !important; }
+  .current-channel h2 { font-size:13px !important; }
+  .current-channel p { font-size:9px !important; }
+  .player-navigation { width:auto !important;gap:4px !important; }
+  .player-navigation button { padding:7px 6px !important;font-size:9px !important; }
+  .channel-categories { min-height:39px !important;max-height:42px !important;gap:23px !important;padding:0 13px !important; }
+  .category-tab { padding:10px 1px 11px !important;font-size:11px !important; }
+  .guide-heading { margin:6px 10px 4px !important; }
+  .guide-heading h2 { font-size:15px !important; }
+  .guide-heading p { display:none !important; }
+  .channels-panel { padding:0 9px !important; }
+  .search-box { margin-bottom:6px !important; }
+  #channels { gap:8px !important; }
+  #channels .channel { min-height:clamp(105px,17vh,138px) !important;padding:18px 5px 8px !important;gap:6px !important; }
+  #channels .channel .channel-logo { width:clamp(42px,13vw,62px) !important;height:clamp(42px,13vw,62px) !important; }
+  #channels .channel .channel-title { font-size:clamp(9px,2.8vw,11px) !important; }
+}
+@media (max-width:380px) {
+  .player-details { padding-left:7px !important;padding-right:7px !important; }
+  .current-channel h2 { font-size:12px !important; }
+  .player-navigation button { padding:6px 4px !important;font-size:8px !important; }
+  #channels { gap:6px !important; }
+}
