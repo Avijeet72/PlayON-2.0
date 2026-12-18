@@ -613,3 +613,36 @@ body.playlist-drawer-open::after {
         inset: 58px 0 65px;
     }
 }
+
+
+/* ==========================================\n   PLAYON BRAND LOGO ON EVERY CHANNEL ROW\n========================================== */
+#channels .channel {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+}
+#channels .channel .channel-logo {
+    display: block;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    border-radius: 7px;
+    background: #10131a;
+}
+#channels .channel .channel-title {
+    flex: 1 1 auto;
+}
+@media (min-width: 1051px) {
+    #channels .channel .channel-logo {
+        flex-basis: 42px;
+        width: 42px;
+        height: 42px;
+    }
+}
+@media (max-width: 700px) {
+    #channels .channel .channel-logo {
+        flex-basis: 27px;
+        width: 27px;
+        height: 27px;
+    }
+}
