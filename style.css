@@ -1120,3 +1120,196 @@ body.playlist-drawer-open::after { z-index:1100; }
   #channels .channel { min-height:178px; }
   #channels .channel .channel-logo { width:82px;height:82px; }
 }
+
+
+
+/* CHITRA-STYLE PLAYER-FIRST HOME — final layout correction */
+.promo-banner { display:none !important; }
+.page.playon-home {
+  display:flex !important;
+  flex-direction:column !important;
+  width:100% !important;
+  max-width:1500px !important;
+  height:auto !important;
+  min-height:0 !important;
+  margin:0 auto !important;
+  padding:0 clamp(10px,2vw,24px) 28px !important;
+  overflow:visible !important;
+  gap:0 !important;
+}
+.watch-section {
+  order:1 !important;
+  display:flex !important;
+  flex-direction:column !important;
+  width:100% !important;
+  margin:0 0 12px !important;
+  gap:0 !important;
+}
+.watch-section > .section-heading { display:none !important; }
+.player-shell {
+  width:100% !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+}
+.player-top { display:none !important; }
+.video-container {
+  width:100% !important;
+  height:auto !important;
+  min-height:0 !important;
+  aspect-ratio:16/9 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:#000 !important;
+  overflow:hidden !important;
+}
+.video-container video { width:100% !important;height:100% !important;object-fit:contain !important; }
+.screen-controls { padding:8px 10px 0 !important; }
+.player-details { padding:10px 10px 5px !important; }
+.channel-categories {
+  order:2 !important;
+  display:flex !important;
+  width:100% !important;
+  margin:0 0 13px !important;
+  padding:0 10px !important;
+  overflow-x:auto !important;
+  white-space:nowrap !important;
+  border-bottom:1px solid #263244 !important;
+  scrollbar-width:none !important;
+}
+.channel-categories::-webkit-scrollbar { display:none !important; }
+.guide-section {
+  order:3 !important;
+  width:100% !important;
+  margin:0 !important;
+  padding:0 !important;
+}
+.guide-heading { margin:0 10px 10px !important; }
+.guide-heading .small-label { display:none !important; }
+.guide-heading h2 { font-size:18px !important; }
+.guide-heading p { display:none !important; }
+.channels-panel { width:100% !important; padding:0 10px !important; }
+.channel-panel-heading { display:none !important; }
+.search-box { margin:0 0 12px !important; }
+#channels {
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:10px !important;
+  width:100% !important;
+  height:auto !important;
+  max-height:none !important;
+  min-height:0 !important;
+  overflow:visible !important;
+  padding:0 0 12px !important;
+}
+#channels .channel {
+  position:relative !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  justify-content:center !important;
+  min-width:0 !important;
+  min-height:150px !important;
+  margin:0 !important;
+  padding:23px 7px 12px !important;
+  gap:9px !important;
+  border:1px solid #303b4a !important;
+  border-radius:17px !important;
+  background:#0a101d !important;
+  text-align:center !important;
+}
+#channels .channel.selected {
+  border-color:#0dbb91 !important;
+  background:linear-gradient(145deg,rgba(13,187,145,.22),#0a1721) !important;
+}
+#channels .channel .channel-logo {
+  display:block !important;
+  width:clamp(54px,16vw,86px) !important;
+  height:clamp(54px,16vw,86px) !important;
+  flex:0 0 auto !important;
+  object-fit:contain !important;
+  background:#fff !important;
+  border-radius:2px !important;
+  padding:4px !important;
+}
+#channels .channel .channel-meta {
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  width:100% !important;
+  min-width:0 !important;
+}
+#channels .channel .channel-number { display:none !important; }
+#channels .channel .channel-title {
+  display:block !important;
+  width:100% !important;
+  overflow:hidden !important;
+  text-overflow:ellipsis !important;
+  white-space:nowrap !important;
+  text-align:center !important;
+  font-size:clamp(10px,2.9vw,14px) !important;
+  color:#f4f6fa !important;
+}
+#channels .channel .channel-server { display:none !important; }
+#channels .channel .channel-heart {
+  position:absolute !important;
+  top:6px !important;
+  right:9px !important;
+  display:block !important;
+  color:#f04473 !important;
+  font-size:22px !important;
+}
+#channels .channel.selected::after { margin-top:-3px !important; }
+.search-status { padding:0 10px 10px !important; }
+.playlist-panel {
+  position:fixed !important;
+  z-index:1101 !important;
+  top:66px !important;
+  left:8px !important;
+  bottom:8px !important;
+  width:min(360px,calc(100vw - 16px)) !important;
+  max-height:none !important;
+  overflow:auto !important;
+  background:#0d1726 !important;
+  transform:translateX(calc(-100% - 24px));
+  visibility:hidden;
+  opacity:0;
+  pointer-events:none;
+  transition:transform .25s ease,opacity .2s ease,visibility .2s;
+}
+.playlist-drawer-open .playlist-panel {
+  transform:translateX(0);
+  visibility:visible;
+  opacity:1;
+  pointer-events:auto;
+}
+body.playlist-drawer-open::after {
+  content:"";
+  position:fixed;
+  z-index:1100;
+  inset:56px 0 0;
+  background:rgba(0,0,0,.65);
+}
+@media (max-width:700px) {
+  .topbar { position:sticky !important;top:0 !important;z-index:1200 !important;height:56px !important; }
+  .top-nav { display:none !important; }
+  .page.playon-home { padding:0 0 22px !important; }
+  .watch-section { margin-bottom:8px !important; }
+  .player-details { flex-direction:row !important;align-items:center !important; }
+  .screen-controls button { flex:1 1 0 !important;min-width:0 !important; }
+  .channel-categories { gap:25px !important;padding:0 18px !important; }
+  .category-tab { font-size:12px !important;padding:13px 2px 14px !important; }
+  .guide-heading { padding:0 8px !important; }
+  .channels-panel { padding:0 10px !important; }
+  #channels { grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:9px !important; }
+  #channels .channel { min-height:138px !important;border-radius:16px !important; }
+  #channels .channel .channel-logo { width:clamp(48px,16vw,68px) !important;height:clamp(48px,16vw,68px) !important; }
+  .footer { margin-bottom:0 !important; }
+}
+@media (min-width:701px) {
+  .page.playon-home { padding-top:0 !important; }
+  #channels { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
+}
