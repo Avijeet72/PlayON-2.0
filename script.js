@@ -2507,11 +2507,9 @@ function setupSoundToggle() {
         cursor: pointer;
     `;
 
-    let fallbackHideTimer = null;
     let fallbackUsed = false;
 
     const hideFallback = () => {
-        if (fallbackHideTimer) clearTimeout(fallbackHideTimer);
         button.style.opacity = "0";
         button.style.visibility = "hidden";
         button.style.pointerEvents = "none";
@@ -2526,8 +2524,7 @@ function setupSoundToggle() {
         button.style.visibility = "visible";
         button.style.pointerEvents = "auto";
         button.tabIndex = 0;
-        // Keep the fallback available briefly for a TV remote OK press.
-        fallbackHideTimer = setTimeout(hideFallback, 3000);
+        // Keep the prompt visible until the user presses OK or clicks it.
     };
 
     const enableSoundFromUserGesture = () => {
