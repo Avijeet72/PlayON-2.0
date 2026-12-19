@@ -2016,3 +2016,26 @@ body.playon-menu-open #player-shell .screen-controls {
   }
   .playon-touch-volume-slider { height: 82px !important; }
 }
+
+
+/* App-style right-edge swipe volume HUD. */
+#player-shell .video-container .playon-volume-hud {
+  position:absolute !important; z-index:96 !important; top:50% !important; right:18px !important;
+  transform:translateY(-50%) scale(.96) !important; display:flex !important; flex-direction:column !important;
+  align-items:center !important; justify-content:center !important; gap:9px !important;
+  width:76px !important; min-height:112px !important; padding:13px 10px !important;
+  border:1px solid rgba(255,255,255,.2) !important; border-radius:18px !important;
+  background:rgba(12,16,20,.82) !important; color:#fff !important;
+  opacity:0 !important; visibility:hidden !important; pointer-events:none !important;
+  transition:opacity .16s ease,transform .16s ease,visibility .16s ease !important; backdrop-filter:blur(9px);
+}
+#player-shell .video-container .playon-volume-hud.is-visible {
+  opacity:1 !important; visibility:visible !important; transform:translateY(-50%) scale(1) !important;
+}
+.playon-volume-hud-icon { font-size:23px; line-height:1; }
+.playon-volume-hud-value { color:#fff; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
+.playon-volume-hud-track { display:block; width:100%; height:5px; overflow:hidden; border-radius:8px; background:rgba(255,255,255,.2); }
+.playon-volume-hud-fill { display:block; width:70%; height:100%; border-radius:8px; background:#20d6b0; transition:width .06s linear; }
+@media (max-width:700px) {
+  #player-shell .video-container .playon-volume-hud { right:12px !important; width:68px !important; min-height:104px !important; }
+}
