@@ -1992,13 +1992,12 @@ function hidePlayerNavigation() {
 }
 
 function handleFullscreenChange() {
+    updateFullscreenToggle();
     if (isPlayerFullscreen()) {
         showPlayerNavigation();
-
         if (screen.orientation?.lock) {
             screen.orientation.lock("landscape").catch(() => {});
         }
-
     } else {
         unlockScreenOrientation();
         hidePlayerNavigation();
@@ -2076,39 +2075,29 @@ function prepareScreenControls() {
     const stretchButton = $("stretch-btn");
     const fullscreenButton = $("fullscreen-btn");
 
-    if (!fitButton || !stretchButton || !fullscreenButton) {
-        console.warn("PlayOn: Player control buttons not found.");
+    if (!fitButton || !stretchButton || !fullscreenButton || !videoContainer) {
+        console.warn("PlayON: Player controls not found.");
         return;
     }
 
-    const existing = playerShell.querySelector(".screen-controls");
-
-    if (existing &&
-        existing.contains(fitButton) &&
-        existing.contains(stretchButton) &&
-        existing.contains(fullscreenButton)) {
-        return;
+    // Fit and Stretch stay below the video. Fullscreen sits inside its bottom-right corner.
+    fullscreenButton.classList.add("player-fullscreen-toggle");
+    fullscreenButton.textContent = "⛶";
+    fullscreenButton.setAttribute("aria-label", "Enter landscape full screen");
+    fullscreenButton.title = "Full screen";
+    if (fullscreenButton.parentElement !== videoContainer) {
+        videoContainer.appendChild(fullscreenButton);
     }
-
-    let parent = fitButton.parentElement;
-
-    while (parent && parent !== playerShell) {
-        if (
-            parent.contains(stretchButton) &&
-            parent.contains(fullscreenButton)
-        ) {
-            parent.classList.add("screen-controls");
-            return;
-        }
-
-        parent = parent.parentElement;
-    }
-
-    console.warn(
-        "PlayOn: Could not find a common parent for player controls."
-    );
 }
 
+function updateFullscreenToggle() {
+    const button = $("fullscreen-btn");
+    if (!button) return;
+    const active = isPlayerFullscreen();
+    button.textContent = active ? "▣" : "⛶";
+    button.setAttribute("aria-label", active ? "Return to normal window" : "Enter landscape full screen");
+    button.title = active ? "Normal window" : "Full screen";
+}
 
 
 /* ==========================================
@@ -2383,18 +2372,6 @@ $("fullscreen-btn").addEventListener("click", () => {
     enterPlayerFullscreen();
     showPlayerNavigation();
 });
-
-const miniPlayerButton = $("mini-player-btn");
-if (miniPlayerButton) {
-    miniPlayerButton.addEventListener("click", event => {
-        event.preventDefault();
-        event.stopPropagation();
-        const isMini = playerShell.classList.toggle("is-mini-player");
-        miniPlayerButton.textContent = isMini ? "↗" : "▣";
-        miniPlayerButton.setAttribute("aria-label", isMini ? "Restore player" : "Minimize player");
-        miniPlayerButton.title = isMini ? "Restore Player" : "Mini Player";
-    });
-}
 
 $("video-previous-btn").addEventListener("click", event => {
     event.stopPropagation();
@@ -3044,6 +3021,7 @@ function initializePlayOn() {
     setupPlaylistDrawer();
 setupPlayONCategoryTabs();
     prepareScreenControls();
+    updateFullscreenToggle();
 
     installNavigationCSS();
 
