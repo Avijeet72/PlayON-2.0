@@ -2509,3 +2509,23 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
   margin-left: 0;
   margin-bottom: -34px;
 }
+
+
+/* Keep the red close button pinned to the modal's top-right corner,
+   outside the scrolling Settings/About content. */
+#playon-settings-backdrop .playon-tool-close,
+#playon-about-backdrop .playon-about-close {
+  position: fixed !important;
+  top: max(12px, calc((100dvh - min(85dvh, 680px))/2 + 12px)) !important;
+  right: max(12px, calc((100vw - min(430px, 100vw))/2 + 12px)) !important;
+  float: none !important;
+  margin: 0 !important;
+  z-index: 2000 !important;
+}
+@media (max-width: 520px) {
+  #playon-settings-backdrop .playon-tool-close,
+  #playon-about-backdrop .playon-about-close {
+    top: 12px !important;
+    right: 12px !important;
+  }
+}
