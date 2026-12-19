@@ -19,7 +19,7 @@
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=stream-monitor-settings-v1">
+    <link rel="stylesheet" href="style.css?v=settings-pack-v2">
 
     <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/mpegts.js@latest/dist/mpegts.min.js"></script>
@@ -120,13 +120,19 @@
     <button type="button" class="playon-tool-close" data-tool-close aria-label="Close">×</button>
     <p class="playon-tool-kicker">PERSONALIZE PLAYON</p>
     <h2 id="playon-settings-title">Settings</h2>
-    <p class="playon-tool-subtitle">Adjust how video is displayed in the player.</p>
+    <p class="playon-tool-subtitle">Personalize playback and control how PlayON behaves on this device.</p>
     <div class="playon-setting-row"><div><strong>Video Display</strong><span>Choose how the stream fits your screen.</span></div></div>
     <div class="playon-setting-options">
       <button type="button" data-video-mode="fit">Fit Screen</button>
       <button type="button" data-video-mode="stretch">Stretch</button>
     </div>
-    <p class="playon-tool-note">Your display choice applies immediately to the player.</p>
+    <div class="playon-setting-row"><div><strong>Default Volume</strong><span>Set the volume used when a channel starts.</span></div><output id="settings-volume-value">70%</output><input id="settings-volume" type="range" min="0" max="100" value="70"></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Remember Last Channel</strong><span>Resume the last channel when PlayON loads.</span></div><input id="settings-remember" type="checkbox" checked></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Auto Fullscreen</strong><span>Try fullscreen when you select a channel. Your browser may require another tap.</span></div><input id="settings-autofullscreen" type="checkbox"></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Auto Reconnect</strong><span>Automatically retry playback after a stream interruption.</span></div><input id="settings-reconnect" type="checkbox" checked></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Keyboard Shortcuts</strong><span>Enable keyboard controls for channel and playback navigation.</span></div><input id="settings-shortcuts" type="checkbox" checked></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Light Theme</strong><span>Use a brighter appearance for PlayON.</span></div><input id="settings-theme" type="checkbox"></div>
+    <p class="playon-tool-note">Settings are saved on this device. Auto reconnect uses PlayON's existing stream fallback system.</p>
   </section>
 </div>
 
