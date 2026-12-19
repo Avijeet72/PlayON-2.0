@@ -1961,3 +1961,58 @@ body.playon-menu-open #player-shell .screen-controls {
   visibility: visible !important;
   pointer-events: auto !important;
 }
+
+
+/* Touch volume slider: available on the player overlay in normal and fullscreen modes. */
+#player-shell .video-container .playon-touch-volume {
+  position: absolute !important;
+  z-index: 95 !important;
+  top: 50% !important;
+  right: 12px !important;
+  transform: translateY(-50%) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 9px !important;
+  width: 42px !important;
+  min-height: 150px !important;
+  padding: 11px 5px !important;
+  border: 1px solid rgba(255,255,255,.24) !important;
+  border-radius: 22px !important;
+  background: rgba(0,0,0,.68) !important;
+  color: #fff !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity .2s ease, visibility .2s ease !important;
+  backdrop-filter: blur(6px);
+}
+#player-shell .video-container.show-navigation .playon-touch-volume {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+.playon-touch-volume-icon { font-size: 15px; line-height: 1; }
+.playon-touch-volume-value { color: #fff; font-size: 9px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.playon-touch-volume-slider {
+  appearance: slider-vertical !important;
+  -webkit-appearance: slider-vertical !important;
+  writing-mode: vertical-lr !important;
+  direction: rtl !important;
+  width: 22px !important;
+  height: 92px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  accent-color: #20d6b0 !important;
+  touch-action: pan-x !important;
+  cursor: pointer !important;
+}
+@media (max-width: 700px) {
+  #player-shell .video-container .playon-touch-volume {
+    right: 8px !important;
+    min-height: 138px !important;
+    width: 38px !important;
+  }
+  .playon-touch-volume-slider { height: 82px !important; }
+}
