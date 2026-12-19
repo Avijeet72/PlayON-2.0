@@ -3133,7 +3133,13 @@ function setupPlaylistDrawer() {
     const closePlaylistDrawer = () => {
         document.body.classList.remove("playlist-drawer-open");
     };
-    playlistPanel?.querySelector("#playlist-drawer-close")?.addEventListener("click", closePlaylistDrawer);
+    playlistPanel?.addEventListener("click", event => {
+        if (event.target.closest("#playlist-drawer-close")) {
+            event.preventDefault();
+            event.stopPropagation();
+            closePlaylistDrawer();
+        }
+    });
     const openPlaylistDrawer = () => {
         closeMenu();
         if (playlistPanel) document.body.classList.add("playlist-drawer-open");
