@@ -30,7 +30,7 @@
 
 <header class="topbar" id="home">
 
-    <button type="button" class="playlist-menu-btn" id="playlist-menu-btn" aria-label="Open Playlist Servers" aria-controls="playlist-panel" aria-expanded="false"><span></span><span></span><span></span></button>
+    <button type="button" class="playlist-menu-btn" id="playlist-menu-btn" aria-label="Open main menu" aria-controls="playon-menu" aria-expanded="false"><span></span><span></span><span></span></button>
 
     <a class="brand" href="#home">
         <span class="brand-icon">P</span>
@@ -53,6 +53,48 @@
     </div>
 
 </header>
+
+<div class="playon-menu-backdrop" id="playon-menu-backdrop" aria-hidden="true"></div>
+<aside class="playon-menu" id="playon-menu" aria-label="PlayON main menu" aria-hidden="true">
+    <div class="playon-menu-head">
+        <a class="playon-menu-brand" href="#home"><span class="playon-menu-logo">P</span><span>PLAY<span>ON</span><small>LIVE TV EXPERIENCE</small></span></a>
+        <button type="button" class="playon-menu-close" id="playon-menu-close" aria-label="Close menu">×</button>
+    </div>
+    <div class="playon-menu-status"><span class="playon-menu-live-dot"></span><span>YOUR ENTERTAINMENT HUB</span><span class="playon-menu-version">2.0</span></div>
+    <nav class="playon-menu-nav" aria-label="Main navigation">
+        <p class="playon-menu-label">DISCOVER</p>
+        <a class="playon-menu-item" href="#home"><span class="playon-menu-icon">⌂</span><span>Home</span><span class="playon-menu-arrow">›</span></a>
+        <a class="playon-menu-item" href="#watch"><span class="playon-menu-icon">▣</span><span>Live TV</span><span class="playon-menu-arrow">›</span></a>
+        <a class="playon-menu-item" href="#channel-guide"><span class="playon-menu-icon">▤</span><span>All Channels</span><span class="playon-menu-arrow">›</span></a>
+        <p class="playon-menu-label">PLAYLIST</p>
+        <button type="button" class="playon-menu-item" data-menu-action="servers"><span class="playon-menu-icon">▦</span><span>Playlist Servers</span><span class="playon-menu-arrow">›</span></button>
+        <button type="button" class="playon-menu-item" data-menu-action="refresh"><span class="playon-menu-icon">↻</span><span>Refresh Playlist</span><span class="playon-menu-arrow">›</span></button>
+        <p class="playon-menu-label">CONTROL CENTER</p>
+        <button type="button" class="playon-menu-item" data-menu-action="remote"><span class="playon-menu-icon">▣</span><span>PlayON Remote</span><span class="playon-menu-arrow">›</span></button>
+        <a class="playon-menu-item" href="#player-shell"><span class="playon-menu-icon">⚙</span><span>Player Controls</span><span class="playon-menu-arrow">›</span></a>
+        <button type="button" class="playon-menu-item" data-menu-action="about"><span class="playon-menu-icon">ⓘ</span><span>About PlayON</span><span class="playon-menu-arrow">›</span></button>
+    </nav>
+    <div class="playon-menu-creator">
+        <div class="playon-menu-avatar">A</div>
+        <div class="playon-menu-creator-copy"><strong>Avijeet Kumar Roy</strong><span>DEVELOPER &amp; CREATOR</span></div>
+        <span class="playon-menu-creator-mark">✦</span>
+    </div>
+    <div class="playon-menu-foot">MADE WITH <span>♥</span> FOR ENTERTAINMENT</div>
+</aside>
+<div class="playon-about-backdrop" id="playon-about-backdrop" aria-hidden="true">
+    <section class="playon-about-card" role="dialog" aria-modal="true" aria-labelledby="playon-about-title">
+        <button type="button" class="playon-about-close" id="playon-about-close" aria-label="Close">×</button>
+        <div class="playon-about-logo">P</div>
+        <p class="playon-about-kicker">LIVE TV EXPERIENCE</p>
+        <h2 id="playon-about-title">PLAY<span>ON</span> 2.0</h2>
+        <p class="playon-about-description">Your entertainment, your way.</p>
+        <div class="playon-about-divider"></div>
+        <span class="playon-about-credit-label">DEVELOPED BY</span>
+        <strong class="playon-about-credit">Avijeet Kumar Roy</strong>
+        <span class="playon-about-role">Developer &amp; Creator</span>
+    </section>
+</div>
+
 
 
 <main class="page playon-home">
