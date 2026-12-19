@@ -2481,17 +2481,19 @@ function setupSoundToggle() {
     const button = $("sound-toggle-btn");
     if (!button) return;
 
-    // Autoplay starts muted for browser policy. Sound remains user-controllable.
+    // Start muted so browsers that restrict autoplay can still start the stream.
+    // As soon as playback begins, attempt to enable audio automatically.
     video.muted = true;
     button.type = "button";
     button.tabIndex = 0;
-    button.setAttribute("aria-label", "Sound off. Press OK or Enter to turn sound on.");
+    button.textContent = "Press OK to Enable Sound";
+    button.setAttribute("aria-label", "Press OK to enable sound");
     button.style.cssText = `
         position: absolute;
         top: 14px;
         right: 14px;
         z-index: 220;
-        display: block;
+        display: none;
         opacity: 1;
         visibility: visible;
         pointer-events: auto;
@@ -2505,122 +2507,91 @@ function setupSoundToggle() {
         cursor: pointer;
     `;
 
-    let soundButtonHideTimer = null;
-    let soundButtonHidden = false;
+    let fallbackHideTimer = null;
+    let fallbackUsed = false;
 
-    const hideSoundButton = () => {
-        if (soundButtonHidden) return;
-        soundButtonHidden = true;
-        if (soundButtonHideTimer) clearTimeout(soundButtonHideTimer);
+    const hideFallback = () => {
+        if (fallbackHideTimer) clearTimeout(fallbackHideTimer);
         button.style.opacity = "0";
         button.style.visibility = "hidden";
         button.style.pointerEvents = "none";
-        button.setAttribute("tabindex", "-1");
-        soundButtonHideTimer = setTimeout(() => {
-            button.style.display = "none";
-        }, 300);
+        button.style.display = "none";
+        button.tabIndex = -1;
     };
 
-    const scheduleSoundButtonHide = () => {
-        if (soundButtonHidden) return;
-        if (soundButtonHideTimer) clearTimeout(soundButtonHideTimer);
-        soundButtonHideTimer = setTimeout(hideSoundButton, 3000);
+    const showFallback = () => {
+        if (fallbackUsed) return;
+        button.style.display = "block";
+        button.style.opacity = "1";
+        button.style.visibility = "visible";
+        button.style.pointerEvents = "auto";
+        button.tabIndex = 0;
+        // Keep the fallback available briefly for a TV remote OK press.
+        fallbackHideTimer = setTimeout(hideFallback, 3000);
     };
 
-    const updateLabel = () => {
-        const isMuted = video.muted || video.volume === 0;
-        button.textContent = isMuted ? "🔇 SOUND OFF" : "🔊 SOUND ON";
-        button.setAttribute("aria-pressed", String(!isMuted));
-        button.setAttribute("aria-label", isMuted
-            ? "Sound off. Press OK or Enter to turn sound on."
-            : "Sound on. Press OK or Enter to turn sound off.");
-    };
-
-    const turnSoundOn = () => {
+    const enableSoundFromUserGesture = () => {
+        fallbackUsed = true;
         video.muted = false;
-        if (video.volume === 0) video.volume = Math.max(0.7, Number(playONSettings?.volume || 70) / 100);
-        updateLabel();
-        if (video.paused) video.play().catch(error => console.warn("PlayON playback needs another OK press:", error));
-        showPlayerNavigation();
-    };
-
-    const toggleSound = () => {
-        if (video.muted || video.volume === 0) turnSoundOn();
-        else {
-            video.muted = true;
-            updateLabel();
-            showPlayerNavigation();
+        if (video.volume === 0) {
+            video.volume = Math.max(0.7, Number(playONSettings?.volume || 70) / 100);
         }
+        if (video.paused) {
+            video.play().catch(error => console.warn("PlayON playback needs another OK press:", error));
+        }
+        hideFallback();
+        showPlayerNavigation();
     };
 
     button.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
-        toggleSound();
-        scheduleSoundButtonHide();
+        enableSoundFromUserGesture();
     });
 
-    // Use key, code and legacy keyCode: TV browsers expose remote keys differently.
+    video.addEventListener("playing", () => {
+        // First try automatic unmute. If the browser keeps playback muted,
+        // expose a short OK-to-enable fallback for Android TV remotes.
+        video.muted = false;
+        if (video.volume === 0) {
+            video.volume = Math.max(0.7, Number(playONSettings?.volume || 70) / 100);
+        }
+        if (video.muted) showFallback();
+        else hideFallback();
+    });
+
+    // Preserve hardware volume-key support without offering a mute toggle.
     document.addEventListener("keydown", event => {
         const key = String(event.key || "");
-        const code = String(event.code || "");
         const keyCode = Number(event.keyCode || event.which || 0);
         const playerHasFocus = !!event.target?.closest?.("#player-shell") ||
             document.activeElement === videoContainer ||
             document.activeElement === playerShell ||
             document.activeElement === button;
-
-        const muteKeys = ["AudioVolumeMute", "VolumeMute", "XF86AudioMute", "BrowserAudioMute"];
         const volumeUpKeys = ["AudioVolumeUp", "VolumeUp", "XF86AudioRaiseVolume"];
         const volumeDownKeys = ["AudioVolumeDown", "VolumeDown", "XF86AudioLowerVolume"];
 
-        if (muteKeys.includes(key) || keyCode === 173) {
-            event.preventDefault();
-            toggleSound();
-            return;
-        }
         if (volumeUpKeys.includes(key) || keyCode === 175) {
             event.preventDefault();
-            if (video.muted) video.muted = false;
+            video.muted = false;
             video.volume = Math.min(1, Math.max(0.1, video.volume + 0.1));
-            updateLabel();
             showPlayerNavigation();
             return;
         }
         if (volumeDownKeys.includes(key) || keyCode === 174) {
             event.preventDefault();
-            if (video.muted) video.muted = false;
+            video.muted = false;
             video.volume = Math.max(0, video.volume - 0.1);
-            updateLabel();
             showPlayerNavigation();
             return;
         }
-
-        // Mute shortcuts are useful on remotes that expose a keyboard key.
-        if (playerHasFocus && (key.toLowerCase() === "m" || code === "KeyM" || keyCode === 77)) {
-            event.preventDefault();
-            toggleSound();
-            return;
-        }
-
-        // Enter/OK activates the focused Sound button using native button behavior.
-        // Some TV browsers report the center/OK key as keyCode 23 or 66.
-        if (playerHasFocus &&
-            (key === "Enter" || key === "NumpadEnter" || keyCode === 23 || keyCode === 66) &&
-            (document.activeElement === button || document.activeElement === videoContainer || document.activeElement === playerShell)) {
+        if (playerHasFocus && (key === "Enter" || key === "NumpadEnter" || keyCode === 23 || keyCode === 66) &&
+            document.activeElement === button) {
             event.preventDefault();
             event.stopImmediatePropagation();
-            toggleSound();
-            scheduleSoundButtonHide();
+            enableSoundFromUserGesture();
         }
     }, true);
-
-    video.addEventListener("volumechange", updateLabel);
-    updateLabel();
-
-    // Start the 3-second countdown when a stream actually begins, not while
-    // the playlist is still loading. A click also restarts the same countdown.
-    video.addEventListener("playing", scheduleSoundButtonHide, { once: true });
 }
 
 /* ==========================================
