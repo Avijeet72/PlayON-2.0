@@ -2192,3 +2192,20 @@ body.playon-light-theme {
 #channels .channel:not(.selected) {
   opacity:.88;
 }
+
+
+/* TV mode: larger 10-foot layout and clear D-pad focus. */
+body.playon-tv-mode .topbar { min-height:76px; }
+body.playon-tv-mode #channels .channel { min-height:150px !important; padding:16px 12px !important; border-radius:16px !important; }
+body.playon-tv-mode #channels .channel .channel-logo { width:76px !important; height:76px !important; }
+body.playon-tv-mode #channels .channel .channel-title { font-size:15px !important; }
+body.playon-tv-mode #channels .channel:focus,
+body.playon-tv-mode #channels .channel:focus-visible,
+body.playon-tv-mode button:focus-visible,
+body.playon-tv-mode a:focus-visible,
+body.playon-tv-mode input:focus-visible {
+ outline:3px solid #22d3ee !important; outline-offset:4px !important;
+ box-shadow:0 0 0 5px rgba(34,211,238,.22),0 0 24px rgba(34,211,238,.28) !important;
+ transform:scale(1.035); z-index:5;
+}
+body.playon-tv-mode .mobile-nav { display:none !important; }
