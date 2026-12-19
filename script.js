@@ -20,12 +20,12 @@ const DEFAULT_SERVERS = [
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Tvchit.m3u"
     },
     {
-        name: "Server 3 - BDIX IPTV",
-        url: "https://raw.githubusercontent.com/saeidrahmanbd/BDIX-IPTV/main/IPTV-Playlist.m3u"
+        name: "Server 3 -BDIX",
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Bypass-3.m3u"
     },
     {
         name: "Server 4 - BD IPTV",
-        url: "https://raw.githubusercontent.com/abusaeeidx/Mrgify-BDIX-IPTV/main/playlist.m3u"
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/neoxinic.m3u"
     },
     {
         name: "Server 5 - FreeHunter",
