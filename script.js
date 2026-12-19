@@ -2469,7 +2469,15 @@ function installNavigationCSS() {
             #video-container .video-navigation #video-previous-btn,
             #video-container .video-navigation #video-next-btn {
                 width: 44px !important;
-              function setupSoundToggle() {
+                height: 44px !important;
+                font-size: 23px !important;
+            }
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+function setupSoundToggle() {
     const button = $("sound-toggle-btn");
     if (!button) return;
 
