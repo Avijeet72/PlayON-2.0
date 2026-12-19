@@ -1713,3 +1713,39 @@ body.playon-menu-open .playon-menu-backdrop { opacity: 1; visibility: visible; p
 @media (prefers-reduced-motion: reduce) {
   .playon-menu, .playon-menu-backdrop, .playon-menu-item, .playon-about-backdrop { transition:none !important; }
 }
+
+
+/* PlayON teal-green playlist accent */
+#playon-server-manager .server-heading{
+  display:inline-block;
+  background:linear-gradient(100deg,#20d6b0 0%,#20d68b 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+#playlist-panel{
+  border-color:rgba(32,214,176,.28);
+  box-shadow:0 8px 24px rgba(32,214,139,.045);
+}
+#playlist-panel .panel-icon{
+  color:#20d6b0;
+  background:rgba(32,214,176,.12);
+  border-color:rgba(32,214,176,.28);
+}
+#playlist-panel input:focus,
+#playlist-panel #server-add-form input:focus{
+  border-color:#20d6b0;
+  box-shadow:0 0 0 2px rgba(32,214,176,.10);
+}
+#playlist-panel .local-upload-label{
+  background:linear-gradient(100deg,#20bfa8 0%,#20d68b 100%);
+  color:#071510;
+}
+#playlist-panel .server-item:hover{
+  border-color:rgba(32,214,176,.55);
+}
+#playlist-panel .server-buttons button:hover,
+#playlist-panel #load-all-servers:hover{
+  background:#168f78;
+  border-color:#20d6b0;
+}
