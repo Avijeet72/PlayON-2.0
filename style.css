@@ -1944,6 +1944,6 @@ body.playon-menu-open #player-shell .screen-controls {
 /* Trim small letterbox bands in fullscreen TV playback. */
 #player-shell:fullscreen #video-container > video,
 #player-shell:-webkit-full-screen #video-container > video {
-  transform: scale(1.12) !important;
+  transform: scale(1.04) !important;
   transform-origin: center center !important;
 }
