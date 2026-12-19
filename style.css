@@ -1623,3 +1623,93 @@ body.playlist-drawer-open::after {
     aspect-ratio: 16 / 9 !important;
   }
 }
+
+
+/* ==========================================
+   PLAYON 2.0 PREMIUM MAIN MENU
+========================================== */
+:root {
+  --playon-accent: #12c99a;
+  --playon-accent-bright: #35e0b1;
+  --playon-menu-bg: #0b1422;
+  --playon-menu-panel: #111e2e;
+  --playon-menu-border: rgba(157, 184, 204, .13);
+}
+.playlist-menu-btn {
+  border-color: rgba(18,201,154,.24) !important;
+  background: linear-gradient(145deg, #142638, #0d1927) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 5px 16px rgba(0,0,0,.2);
+}
+.playlist-menu-btn:hover,
+.playlist-menu-btn[aria-expanded="true"] {
+  border-color: var(--playon-accent) !important;
+  background: rgba(18,201,154,.12) !important;
+  box-shadow: 0 0 0 3px rgba(18,201,154,.08), 0 7px 22px rgba(0,0,0,.24);
+}
+.playlist-menu-btn span { background: var(--playon-accent-bright) !important; }
+.playon-menu-backdrop {
+  position: fixed; inset: 0; z-index: 1090;
+  background: rgba(2,8,15,.68); backdrop-filter: blur(5px);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .25s ease, visibility .25s ease;
+}
+.playon-menu {
+  position: fixed; z-index: 1091; inset: 0 auto 0 0;
+  width: min(360px, calc(100vw - 38px)); height: 100dvh;
+  display: flex; flex-direction: column; padding: 22px 17px 15px;
+  color: #eef7f8; background:
+    radial-gradient(ellipse at 0 0, rgba(18,201,154,.13), transparent 42%),
+    linear-gradient(160deg, #101f30 0%, #0a1422 58%, #09121e 100%);
+  border-right: 1px solid rgba(18,201,154,.2);
+  box-shadow: 24px 0 70px rgba(0,0,0,.48);
+  transform: translateX(-105%); visibility: hidden; pointer-events: none;
+  transition: transform .3s cubic-bezier(.2,.75,.25,1), visibility .3s ease;
+  overflow-y: auto; overscroll-behavior: contain;
+}
+body.playon-menu-open .playon-menu { transform: translateX(0); visibility: visible; pointer-events: auto; }
+body.playon-menu-open .playon-menu-backdrop { opacity: 1; visibility: visible; pointer-events: auto; }
+.playon-menu-head { display:flex; align-items:center; justify-content:space-between; padding:2px 3px 18px; border-bottom:1px solid var(--playon-menu-border); }
+.playon-menu-brand { display:flex; align-items:center; gap:11px; color:#f5fbff; text-decoration:none; font-size:19px; font-weight:850; letter-spacing:1.1px; }
+.playon-menu-brand>span:last-child { display:flex; flex-direction:column; line-height:1.15; }
+.playon-menu-brand>span:last-child>span, .playon-about-card h2 span { color:var(--playon-accent); }
+.playon-menu-brand small { margin-top:5px; color:#8094a7; font-size:8px; font-weight:700; letter-spacing:1.55px; }
+.playon-menu-logo { width:39px; height:39px; display:grid; place-items:center; border:1px solid rgba(53,224,177,.38); border-radius:12px; color:#eafff8; font-size:22px; background:linear-gradient(145deg,rgba(18,201,154,.3),rgba(18,201,154,.06)); box-shadow:0 5px 18px rgba(18,201,154,.12); }
+.playon-menu-close, .playon-about-close { width:34px; height:34px; border:1px solid var(--playon-menu-border); border-radius:10px; background:rgba(255,255,255,.045); color:#b8c8d6; font-size:23px; line-height:1; }
+.playon-menu-close:hover, .playon-about-close:hover { color:#fff; border-color:var(--playon-accent); background:rgba(18,201,154,.1); }
+.playon-menu-status { display:flex; align-items:center; gap:8px; margin:17px 4px 17px; color:#91a5b7; font-size:8px; font-weight:800; letter-spacing:1.25px; }
+.playon-menu-live-dot { width:7px; height:7px; border-radius:50%; background:var(--playon-accent); box-shadow:0 0 10px rgba(18,201,154,.7); }
+.playon-menu-version { margin-left:auto; padding:4px 7px; border:1px solid rgba(18,201,154,.2); border-radius:5px; color:#65dfbd; background:rgba(18,201,154,.07); font-size:9px; letter-spacing:.5px; }
+.playon-menu-nav { display:flex; flex-direction:column; gap:5px; }
+.playon-menu-label { margin:13px 8px 5px; color:#6f879a; font-size:8px; font-weight:850; letter-spacing:1.55px; }
+.playon-menu-item { width:100%; min-height:46px; display:flex; align-items:center; gap:13px; padding:0 11px; border:1px solid transparent; border-radius:10px; background:transparent; color:#c5d2de; text-decoration:none; text-align:left; font-size:12px; font-weight:650; cursor:pointer; transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease; }
+.playon-menu-item:hover, .playon-menu-item:focus-visible { color:#f4fffb; border-color:rgba(18,201,154,.19); background:linear-gradient(90deg,rgba(18,201,154,.13),rgba(18,201,154,.035)); outline:none; transform:translateX(2px); }
+.playon-menu-icon { width:29px; height:29px; flex:0 0 29px; display:grid; place-items:center; border:1px solid rgba(149,174,193,.13); border-radius:8px; color:#58dcb7; background:rgba(255,255,255,.035); font-size:17px; }
+.playon-menu-item:hover .playon-menu-icon { border-color:rgba(18,201,154,.3); background:rgba(18,201,154,.1); }
+.playon-menu-arrow { margin-left:auto; color:#688094; font-size:21px; font-weight:400; }
+.playon-menu-creator { display:flex; align-items:center; gap:11px; margin-top:auto; padding:14px 11px; border:1px solid rgba(18,201,154,.2); border-radius:13px; background:linear-gradient(110deg,rgba(18,201,154,.11),rgba(255,255,255,.025)); box-shadow:inset 0 1px 0 rgba(255,255,255,.035); }
+.playon-menu-avatar { width:39px; height:39px; flex:0 0 39px; display:grid; place-items:center; border-radius:12px; color:#eafff8; background:linear-gradient(145deg,#1a9d81,#12634f); font-size:17px; font-weight:850; box-shadow:0 5px 16px rgba(18,201,154,.16); }
+.playon-menu-creator-copy { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.playon-menu-creator-copy strong { color:#f1f8fa; font-size:11px; font-weight:750; }
+.playon-menu-creator-copy span { color:#62d9b6; font-size:8px; font-weight:800; letter-spacing:1px; }
+.playon-menu-creator-mark { margin-left:auto; color:#5edbb8; font-size:17px; }
+.playon-menu-foot { padding:13px 0 0; color:#607589; text-align:center; font-size:7px; font-weight:800; letter-spacing:1.4px; }
+.playon-menu-foot span { color:#4ed4ad; }
+.playon-about-backdrop { position:fixed; inset:0; z-index:1200; display:grid; place-items:center; padding:18px; background:rgba(2,8,15,.76); backdrop-filter:blur(7px); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .2s ease,visibility .2s ease; }
+.playon-about-backdrop.is-open { opacity:1; visibility:visible; pointer-events:auto; }
+.playon-about-card { position:relative; width:min(360px,100%); padding:30px 24px 26px; border:1px solid rgba(18,201,154,.25); border-radius:20px; background:radial-gradient(ellipse at 50% 0,rgba(18,201,154,.16),transparent 55%),linear-gradient(155deg,#142438,#0a1421); box-shadow:0 25px 80px rgba(0,0,0,.55); text-align:center; }
+.playon-about-close { position:absolute; top:13px; right:13px; }
+.playon-about-logo { width:58px; height:58px; display:grid; place-items:center; margin:4px auto 15px; border:1px solid rgba(53,224,177,.42); border-radius:17px; color:#eafff8; background:linear-gradient(145deg,rgba(18,201,154,.32),rgba(18,201,154,.07)); font-size:30px; font-weight:850; }
+.playon-about-kicker { color:#6c9a9b; font-size:8px; font-weight:850; letter-spacing:1.8px; }
+.playon-about-card h2 { margin-top:8px; color:#f3fbff; font-size:25px; letter-spacing:1.4px; }
+.playon-about-description { margin-top:8px; color:#91a5b7; font-size:11px; }
+.playon-about-divider { height:1px; margin:23px 0 19px; background:linear-gradient(90deg,transparent,rgba(18,201,154,.38),transparent); }
+.playon-about-credit-label { display:block; color:#6e899e; font-size:8px; font-weight:850; letter-spacing:1.5px; }
+.playon-about-credit { display:block; margin-top:8px; color:#f2f8fa; font-size:15px; }
+.playon-about-role { display:block; margin-top:6px; color:#55d9b3; font-size:10px; font-weight:700; }
+@media (max-width:700px) {
+  .playon-menu { width:min(340px,calc(100vw - 34px)); padding:17px 14px 13px; }
+  .playon-menu-item { min-height:44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .playon-menu, .playon-menu-backdrop, .playon-menu-item, .playon-about-backdrop { transition:none !important; }
+}
