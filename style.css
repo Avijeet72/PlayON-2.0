@@ -1776,3 +1776,13 @@ body.playon-menu-open .playon-menu-backdrop { opacity: 1; visibility: visible; p
 .playon-setting-options button.active{border-color:#20d6b0;background:rgba(32,214,176,.16);color:#75f0ce;box-shadow:inset 0 0 0 1px rgba(32,214,176,.18)}
 .playon-tool-note{margin-top:13px;color:#78929f;font-size:10px;line-height:1.5}
 @media(prefers-reduced-motion:reduce){.playon-tool-backdrop{transition:none}}
+
+/* PlayON Settings expansion */
+.playon-setting-row output{color:#65e8c3;font-size:12px;font-weight:800}
+.playon-setting-row input[type="range"]{display:block;width:100%;margin-top:12px;accent-color:#20d6b0}
+.playon-setting-toggle{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.playon-setting-toggle>div{flex:1}
+.playon-setting-toggle input[type="checkbox"]{width:19px;height:19px;flex:0 0 19px;accent-color:#20d6b0}
+.playon-light-theme{background:#edf3f4!important;color:#14232b!important}
+.playon-light-theme .topbar,.playon-light-theme .channels-panel,.playon-light-theme .player-shell,.playon-light-theme .playlist-panel{background:#f8fbfc!important;color:#14232b!important;border-color:#c8d9dc!important}
+.playon-light-theme .channel-title,.playon-light-theme .current-channel h2,.playon-light-theme .guide-heading h2,.playon-light-theme .channel-panel-heading h3{color:#14232b!important}
