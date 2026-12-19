@@ -2146,40 +2146,25 @@ function installNavigationCSS() {
         }
 
         /* SCREEN CONTROLS */
+        /* Fit and Stretch stay fixed below the player in normal mode. */
         #player-shell .screen-controls {
             display: flex !important;
             position: relative !important;
             z-index: 9999 !important;
             flex-shrink: 0 !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+            pointer-events: auto !important;
+            transition: none !important;
+        }
+
+        /* Do not show Fit/Stretch in fullscreen mode. */
+        #player-shell:fullscreen .screen-controls,
+        #player-shell:-webkit-full-screen .screen-controls {
+            display: none !important;
             opacity: 0 !important;
             visibility: hidden !important;
             pointer-events: none !important;
-            transition: opacity .25s ease, visibility .25s ease !important;
-        }
-
-        #player-shell.show-navigation .screen-controls {
-            opacity: 1 !important;
-            visibility: visible !important;
-            pointer-events: auto !important;
-        }
-
-        /* FULLSCREEN CONTROLS */
-        #player-shell:fullscreen .screen-controls,
-        #player-shell:-webkit-full-screen .screen-controls {
-            position: absolute !important;
-            bottom: 18px !important;
-            right: 20px !important;
-            z-index: 99999 !important;
-            background: rgba(0,0,0,.65) !important;
-            border-radius: 10px !important;
-            padding: 8px !important;
-        }
-
-        #player-shell:fullscreen.show-navigation .screen-controls,
-        #player-shell:-webkit-full-screen.show-navigation .screen-controls {
-            opacity: 1 !important;
-            visibility: visible !important;
-            pointer-events: auto !important;
         }
 
         /* VIDEO NAVIGATION */
