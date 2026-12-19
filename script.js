@@ -338,6 +338,45 @@ function getActiveChannels() {
         .filter(channel => channel.serverId === activeServerId);
 }
 
+// The All Channels navigation always displays the primary Main server,
+// regardless of which playlist tab was selected previously.
+async function showMainServerChannels() {
+    const mainServer = servers.find(server =>
+        server.name === DEFAULT_SERVERS[0]?.name
+    ) || servers[0];
+
+    if (!mainServer) {
+        if (searchStatus) searchStatus.textContent = "No playlist servers are configured yet.";
+        return;
+    }
+
+    const alreadyLoaded = channelList.some(channel => channel.serverId === mainServer.id);
+
+    if (!alreadyLoaded) {
+        if (searchStatus) searchStatus.textContent = "Loading Main server channels...";
+        try {
+            await loadOneServer(mainServer, false, false);
+        } catch (error) {
+            if (searchStatus) searchStatus.textContent = "Main server could not be loaded: " + (error?.message || "Unknown error");
+            return;
+        }
+    }
+
+    activeServerId = mainServer.id;
+    if (searchInput) searchInput.value = "";
+    updateClearButton();
+    renderServerTabs();
+    renderChannels();
+    updateChannelCount();
+
+    const count = getActiveChannels().length;
+    if (searchStatus) {
+        searchStatus.textContent = count
+            ? `Showing ${count.toLocaleString()} channels from ${mainServer.name}.`
+            : "The Main server playlist loaded, but it contains no channels.";
+    }
+}
+
 function getPlayingChannel() {
     return currentChannelIndex >= 0
         ? channelList[currentChannelIndex]
@@ -3337,6 +3376,13 @@ function setupPlaylistDrawer() {
 }
 
 function initializePlayOn() {
+    // Route every All Channels navigation entry to the Main server playlist.
+    document.querySelectorAll('a[href="#channel-guide"]').forEach(link => {
+        link.addEventListener("click", () => {
+            void showMainServerChannels();
+        });
+    });
+
     setupPlaylistDrawer();
 setupPlayONCategoryTabs();
     prepareScreenControls();
