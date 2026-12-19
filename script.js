@@ -659,6 +659,14 @@ function renderServerTabs() {
             renderServerTabs();
             renderChannels();
             updateChannelCount();
+
+            // Switching server should immediately start its first channel.
+            const firstChannel = getActiveChannels()[0];
+            if (firstChannel) {
+                video.autoplay = true;
+                video.playsInline = true;
+                playChannel(firstChannel.index);
+            }
         });
 
         tabs.appendChild(button);
