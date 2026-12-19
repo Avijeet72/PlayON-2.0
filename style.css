@@ -2428,3 +2428,40 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
     animation: none !important;
   }
 }
+
+
+/* About PlayON — expanded product information */
+.playon-about-card{width:min(560px,100%);max-height:min(88dvh,820px);overflow-y:auto;padding:25px 24px 20px;text-align:left;scrollbar-width:thin;scrollbar-color:#31556a transparent}
+.playon-about-hero{text-align:center;padding:2px 8px 18px}
+.playon-about-hero .playon-about-logo{margin:4px auto 12px}
+.playon-about-version-pill{display:inline-flex;margin-top:13px;padding:6px 10px;border:1px solid rgba(32,214,176,.25);border-radius:999px;color:#78e6ca;background:rgba(32,214,176,.08);font-size:9px;font-weight:800;letter-spacing:.8px}
+.playon-about-sections{display:grid;gap:9px}
+.playon-about-section{overflow:hidden;border:1px solid rgba(140,170,190,.14);border-radius:12px;background:rgba(5,15,25,.35)}
+.playon-about-section-trigger{width:100%;display:flex;align-items:center;gap:11px;padding:13px 14px;border:0;background:transparent;color:#dce9f2;text-align:left;cursor:pointer}
+.playon-about-section-trigger:hover,.playon-about-section-trigger.is-active{background:rgba(32,214,176,.07)}
+.playon-about-section-icon{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;border:1px solid rgba(32,214,176,.22);border-radius:9px;color:#69dfc1;background:rgba(32,214,176,.07);font-size:16px}
+.playon-about-section-trigger>span:nth-child(2){display:grid;gap:4px;min-width:0}
+.playon-about-section-trigger strong{font-size:12px;font-weight:750}
+.playon-about-section-trigger small{color:#8298aa;font-size:10px}
+.playon-about-section-trigger>b{margin-left:auto;color:#70dfc2;font-size:19px;font-weight:400}
+.playon-about-section-content{padding:2px 15px 15px 57px;color:#b4c5d2;font-size:11px;line-height:1.65}
+.playon-about-section-content[hidden]{display:none}
+.playon-about-info-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid rgba(140,170,190,.1)}
+.playon-about-info-row span{color:#8298aa}.playon-about-info-row strong{color:#e0edf5}
+.playon-about-note{margin-top:11px;color:#8298aa;font-size:10px;line-height:1.6}
+.playon-about-section-content h3{margin:11px 0 4px;color:#dce9f2;font-size:11px}
+.playon-about-section-content p{margin-top:6px}
+.playon-about-update-list{display:grid;gap:11px;padding:7px 0 0 15px}
+.playon-about-update-list li::marker{color:#4bd3ae}
+.playon-about-update-list li strong,.playon-about-update-list li span{display:block}
+.playon-about-update-list li strong{color:#e0edf5;font-size:11px}
+.playon-about-update-list li span{color:#9db0bf;font-size:10px}
+.playon-about-license{display:grid;gap:2px;padding:9px 0;border-bottom:1px solid rgba(140,170,190,.1)}
+.playon-about-license strong{color:#e0edf5;font-size:11px}
+.playon-about-license span{color:#8298aa;font-size:10px}
+.playon-about-license a{width:max-content;margin-top:3px;color:#65dfbd;font-size:10px;text-decoration:none}
+.playon-about-license a:hover{text-decoration:underline}
+.playon-about-developer{margin-top:15px;padding:15px 10px 12px;border:1px solid rgba(32,214,176,.18);border-radius:12px;background:linear-gradient(110deg,rgba(32,214,176,.09),rgba(32,214,176,.02));text-align:center}
+.playon-about-developer .playon-about-credit{margin-top:6px}
+.playon-about-footer{margin-top:14px;color:#627d91;font-size:8px;font-weight:800;letter-spacing:1.5px;text-align:center}
+@media(max-width:520px){.playon-about-card{padding:22px 14px 16px}.playon-about-section-content{padding-left:14px}.playon-about-section-trigger{padding:12px 10px}}
