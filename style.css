@@ -2482,7 +2482,7 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
     min-height:0 !important;
   }
   .video-container {
-    width:min(100%, calc(clamp(160px, 38dvh, 520px) * 16 / 9), 1280px) !important;
+    width:min(100%, calc(clamp(220px, 48dvh, 520px) * 16 / 9), 1280px) !important;
     height:auto !important;
     max-height:none !important;
     aspect-ratio:16 / 9 !important;
@@ -2534,5 +2534,28 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
     height:auto !important;
     max-height:clamp(120px, 30dvh, 300px) !important;
     aspect-ratio:16 / 9 !important;
+  }
+}
+
+
+/* Desktop balance: restore a larger proportional player while reserving
+   the remaining viewport for the independently scrollable channel list. */
+@media (min-width:701px) {
+  .video-container {
+    width:min(100%, calc(clamp(220px, 48dvh, 520px) * 16 / 9), 1280px) !important;
+    max-height:none !important;
+    aspect-ratio:16 / 9 !important;
+  }
+  .player-details {
+    width:min(100%, calc(clamp(220px, 48dvh, 520px) * 16 / 9), 1280px) !important;
+  }
+  .guide-section,
+  .guide-layout,
+  .channels-panel {
+    min-height:0 !important;
+  }
+  #channels {
+    min-height:0 !important;
+    overflow-y:auto !important;
   }
 }
