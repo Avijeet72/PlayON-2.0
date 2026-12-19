@@ -1062,6 +1062,9 @@ function updateChannelCount() {
             else document.querySelector("#playlist-menu-btn")?.click();
             return;
         }
+        // Let the dedicated player-control navigation handle arrows while
+        // focus is inside the player. Do not force focus back to channel cards.
+        if (event.target?.closest?.("#player-shell")) return;
         const items = [...document.querySelectorAll("#channels .channel")];
         if (!items.length) return;
         let index = items.indexOf(document.activeElement?.closest?.("#channels .channel"));
@@ -2466,117 +2469,123 @@ function installNavigationCSS() {
             #video-container .video-navigation #video-previous-btn,
             #video-container .video-navigation #video-next-btn {
                 width: 44px !important;
-                height: 44px !important;
-            }
-        }
-    `;
-
-    document.head.appendChild(style);
-}
-
-
-/* ==========================================
-   PLAYON SOUND CONTROL
-========================================== */
-
-function setupSoundToggle() {
+              function setupSoundToggle() {
     const button = $("sound-toggle-btn");
     if (!button) return;
 
-    // Start muted for browser autoplay policy; TV remotes can enable sound.
+    // Autoplay starts muted for browser policy. Sound remains user-controllable.
     video.muted = true;
-
+    button.type = "button";
+    button.tabIndex = 0;
+    button.setAttribute("aria-label", "Sound off. Press OK or Enter to turn sound on.");
     button.style.cssText = `
         position: absolute;
         top: 14px;
         right: 14px;
-        z-index: 200;
-        padding: 10px 16px;
-        border: 1px solid rgba(255,255,255,.25);
-        border-radius: 8px;
-        background: rgba(0,0,0,.8);
-        color: #fff;
-        font-size: 13px;
-        font-weight: 600;
-        cursor: pointer;
-        opacity: 1;
+        z-index: 220;
         display: block;
-        transition: opacity .4s ease;
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        padding: 10px 16px;
+        border: 1px solid rgba(34,211,238,.55);
+        border-radius: 8px;
+        background: rgba(3,15,25,.92);
+        color: #e6fbff;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
     `;
 
-    let hidden = false;
     const updateLabel = () => {
-        button.textContent = video.muted ? "🔇 Sound Off" : "🔊 Sound On";
-        button.setAttribute("aria-pressed", String(!video.muted));
+        const isMuted = video.muted || video.volume === 0;
+        button.textContent = isMuted ? "🔇 SOUND OFF" : "🔊 SOUND ON";
+        button.setAttribute("aria-pressed", String(!isMuted));
+        button.setAttribute("aria-label", isMuted
+            ? "Sound off. Press OK or Enter to turn sound on."
+            : "Sound on. Press OK or Enter to turn sound off.");
     };
-    const enableSound = () => {
+
+    const turnSoundOn = () => {
         video.muted = false;
-        video.volume = Math.max(0.7, Number(video.volume) || 0);
-        if (video.paused) video.play().catch(console.warn);
+        if (video.volume === 0) video.volume = Math.max(0.7, Number(playONSettings?.volume || 70) / 100);
         updateLabel();
+        if (video.paused) video.play().catch(error => console.warn("PlayON playback needs another OK press:", error));
+        showPlayerNavigation();
     };
+
     const toggleSound = () => {
-        if (video.muted || video.volume === 0) enableSound();
+        if (video.muted || video.volume === 0) turnSoundOn();
         else {
             video.muted = true;
             updateLabel();
+            showPlayerNavigation();
         }
     };
-
-    updateLabel();
-
-    function hideSoundButton() {
-        if (hidden) return;
-        hidden = true;
-        button.style.opacity = "0";
-        button.style.pointerEvents = "none";
-        setTimeout(() => { button.style.display = "none"; }, 400);
-    }
-
-    const hideTimer = setTimeout(hideSoundButton, 300000);
 
     button.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
-        clearTimeout(hideTimer);
         toggleSound();
     });
 
-    // Android TV remotes commonly report these media/volume key names.
+    // Use key, code and legacy keyCode: TV browsers expose remote keys differently.
     document.addEventListener("keydown", event => {
-        const key = event.key;
+        const key = String(event.key || "");
+        const code = String(event.code || "");
+        const keyCode = Number(event.keyCode || event.which || 0);
         const playerHasFocus = !!event.target?.closest?.("#player-shell") ||
             document.activeElement === videoContainer ||
-            document.activeElement === playerShell;
+            document.activeElement === playerShell ||
+            document.activeElement === button;
 
-        if (["AudioVolumeMute", "VolumeMute", "XF86AudioMute", "m", "M"].includes(key)) {
+        const muteKeys = ["AudioVolumeMute", "VolumeMute", "XF86AudioMute", "BrowserAudioMute"];
+        const volumeUpKeys = ["AudioVolumeUp", "VolumeUp", "XF86AudioRaiseVolume"];
+        const volumeDownKeys = ["AudioVolumeDown", "VolumeDown", "XF86AudioLowerVolume"];
+
+        if (muteKeys.includes(key) || keyCode === 173) {
             event.preventDefault();
             toggleSound();
-            showPlayerNavigation();
             return;
         }
-
-        if (["AudioVolumeUp", "VolumeUp", "XF86AudioRaiseVolume"].includes(key)) {
+        if (volumeUpKeys.includes(key) || keyCode === 175) {
             event.preventDefault();
-            enableSound();
+            if (video.muted) video.muted = false;
             video.volume = Math.min(1, Math.max(0.1, video.volume + 0.1));
             updateLabel();
             showPlayerNavigation();
             return;
         }
-
-        if (["AudioVolumeDown", "VolumeDown", "XF86AudioLowerVolume"].includes(key)) {
+        if (volumeDownKeys.includes(key) || keyCode === 174) {
             event.preventDefault();
-            enableSound();
+            if (video.muted) video.muted = false;
             video.volume = Math.max(0, video.volume - 0.1);
             updateLabel();
             showPlayerNavigation();
             return;
         }
 
-        // On the focused player, OK/Enter is a quick unmute shortcut.
-        if (playerHasFocus && (key === "Enter" || key === "NumpadEnter") && video.muted) {
+        // Mute shortcuts are useful on remotes that expose a keyboard key.
+        if (playerHasFocus && (key.toLowerCase() === "m" || code === "KeyM" || keyCode === 77)) {
             event.preventDefault();
+            toggleSound();
+            return;
+        }
+
+        // Enter/OK activates the focused Sound button using native button behavior.
+        // Some TV browsers report the center/OK key as keyCode 23 or 66.
+        if (playerHasFocus && video.muted &&
+            (key === "Enter" || key === "NumpadEnter" || keyCode === 23 || keyCode === 66)) {
+            if (document.activeElement === button || document.activeElement === videoContainer || document.activeElement === playerShell) {
+                event.preventDefault();
+                turnSoundOn();
+            }
+        }
+    }, true);
+
+    video.addEventListener("volumechange", updateLabel);
+    updateLabel();
+}  event.preventDefault();
             event.stopImmediatePropagation();
             enableSound();
             showPlayerNavigation();
@@ -3404,6 +3413,7 @@ function focusTVChannel(direction = 0) {
 
 function focusTVPlayer() {
     const target =
+        $("sound-toggle-btn") ||
         $("fullscreen-btn") ||
         $("fit-btn") ||
         videoContainer;
