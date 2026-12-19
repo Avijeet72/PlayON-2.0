@@ -2505,6 +2505,28 @@ function setupSoundToggle() {
         cursor: pointer;
     `;
 
+    let soundButtonHideTimer = null;
+    let soundButtonHidden = false;
+
+    const hideSoundButton = () => {
+        if (soundButtonHidden) return;
+        soundButtonHidden = true;
+        if (soundButtonHideTimer) clearTimeout(soundButtonHideTimer);
+        button.style.opacity = "0";
+        button.style.visibility = "hidden";
+        button.style.pointerEvents = "none";
+        button.setAttribute("tabindex", "-1");
+        soundButtonHideTimer = setTimeout(() => {
+            button.style.display = "none";
+        }, 300);
+    };
+
+    const scheduleSoundButtonHide = () => {
+        if (soundButtonHidden) return;
+        if (soundButtonHideTimer) clearTimeout(soundButtonHideTimer);
+        soundButtonHideTimer = setTimeout(hideSoundButton, 3000);
+    };
+
     const updateLabel = () => {
         const isMuted = video.muted || video.volume === 0;
         button.textContent = isMuted ? "🔇 SOUND OFF" : "🔊 SOUND ON";
@@ -2535,6 +2557,7 @@ function setupSoundToggle() {
         event.preventDefault();
         event.stopPropagation();
         toggleSound();
+        scheduleSoundButtonHide();
     });
 
     // Use key, code and legacy keyCode: TV browsers expose remote keys differently.
@@ -2588,11 +2611,16 @@ function setupSoundToggle() {
             event.preventDefault();
             event.stopImmediatePropagation();
             toggleSound();
+            scheduleSoundButtonHide();
         }
     }, true);
 
     video.addEventListener("volumechange", updateLabel);
     updateLabel();
+
+    // Show the initial SOUND OFF control briefly; after 3 seconds it disappears
+    // permanently for this page session, including after the user turns sound on.
+    scheduleSoundButtonHide();
 }
 
 /* ==========================================
