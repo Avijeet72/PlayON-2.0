@@ -895,7 +895,7 @@ async function loadOneServer(server, activate = false, silent = false) {
 }
 
 
-async async function loadAllServers() {
+async function loadAllServers() {
     const button = $("load-all-servers");
 
     if (button) {
