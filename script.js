@@ -2770,28 +2770,106 @@ function setupPlayONCategoryTabs() {
 
 function setupPlaylistDrawer() {
     const button = $("playlist-menu-btn");
-    const panel = $("playlist-panel");
-    if (!button || !panel || button.dataset.ready === "true") return;
+    const menu = $("playon-menu");
+    const backdrop = $("playon-menu-backdrop");
+    const closeButton = $("playon-menu-close");
+    const aboutBackdrop = $("playon-about-backdrop");
+    const aboutClose = $("playon-about-close");
+    const playlistPanel = $("playlist-panel");
+    if (!button || !menu || !backdrop || button.dataset.ready === "true") return;
     button.dataset.ready = "true";
 
-    const closeDrawer = () => {
-        document.body.classList.remove("playlist-drawer-open");
+    const closeMenu = () => {
+        document.body.classList.remove("playon-menu-open");
         button.setAttribute("aria-expanded", "false");
-        button.setAttribute("aria-label", "Open Playlist Servers");
+        button.setAttribute("aria-label", "Open main menu");
+        menu.setAttribute("aria-hidden", "true");
+        backdrop.setAttribute("aria-hidden", "true");
     };
-    const toggleDrawer = () => {
-        const isOpen = document.body.classList.toggle("playlist-drawer-open");
-        button.setAttribute("aria-expanded", String(isOpen));
-        button.setAttribute("aria-label", isOpen ? "Close Playlist Servers" : "Open Playlist Servers");
+    const openMenu = () => {
+        document.body.classList.add("playon-menu-open");
+        button.setAttribute("aria-expanded", "true");
+        button.setAttribute("aria-label", "Close main menu");
+        menu.setAttribute("aria-hidden", "false");
+        backdrop.setAttribute("aria-hidden", "false");
+    };
+    const closePlaylistDrawer = () => {
+        document.body.classList.remove("playlist-drawer-open");
+    };
+    const openPlaylistDrawer = () => {
+        closeMenu();
+        if (playlistPanel) document.body.classList.add("playlist-drawer-open");
+    };
+    const closeAbout = () => {
+        aboutBackdrop?.classList.remove("is-open");
+        aboutBackdrop?.setAttribute("aria-hidden", "true");
     };
 
-    button.addEventListener("click", toggleDrawer);
-    document.addEventListener("pointerdown", event => {
-        if (!document.body.classList.contains("playlist-drawer-open")) return;
-        if (!panel.contains(event.target) && !button.contains(event.target)) closeDrawer();
+    button.addEventListener("click", () => {
+        if (document.body.classList.contains("playon-menu-open")) closeMenu();
+        else openMenu();
     });
+    backdrop.addEventListener("click", closeMenu);
+    closeButton?.addEventListener("click", closeMenu);
+    aboutClose?.addEventListener("click", closeAbout);
+    aboutBackdrop?.addEventListener("click", event => {
+        if (event.target === aboutBackdrop) closeAbout();
+    });
+
+    menu.querySelectorAll('a[href^="#"]').forEach(link => {
+        link.addEventListener("click", () => {
+            closeMenu();
+            closePlaylistDrawer();
+        });
+    });
+
+    menu.querySelectorAll("[data-menu-action]").forEach(item => {
+        item.addEventListener("click", async () => {
+            const action = item.dataset.menuAction;
+            closeMenu();
+
+            if (action === "servers") {
+                openPlaylistDrawer();
+                return;
+            }
+            if (action === "refresh") {
+                closePlaylistDrawer();
+                if (typeof loadAllServers === "function") {
+                    try {
+                        await loadAllServers();
+                        if (typeof playONRemoteToast === "function") {
+                            playONRemoteToast("Playlist refresh requested");
+                        }
+                    } catch (error) {
+                        console.error("Playlist refresh failed:", error);
+                        if (typeof playONRemoteToast === "function") {
+                            playONRemoteToast("Could not refresh playlist");
+                        }
+                    }
+                }
+                return;
+            }
+            if (action === "remote") {
+                const remoteButton = $("playon-remote-connect");
+                if (remoteButton) remoteButton.click();
+                else if (typeof playONRemoteToast === "function") {
+                    playONRemoteToast("PlayON Remote is not ready yet");
+                }
+                return;
+            }
+            if (action === "about") {
+                aboutBackdrop?.classList.add("is-open");
+                aboutBackdrop?.setAttribute("aria-hidden", "false");
+            }
+        });
+    });
+
     document.addEventListener("keydown", event => {
-        if (event.key === "Escape") closeDrawer();
+        if (event.key === "Escape") {
+            closeMenu();
+            closePlaylistDrawer();
+            closeAbout();
+        }
     });
 }
 
