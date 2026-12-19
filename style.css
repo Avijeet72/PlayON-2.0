@@ -2471,36 +2471,9 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
 }
 
 
-/* VISIBILITY FIX: restore the channel column's height.
-   Keep all player sizing and playback rules unchanged. */
-@media (min-width: 701px) {
-  .guide-section {
-    height: auto !important;
-    min-height: 0 !important;
-    flex: initial !important;
-    align-self: stretch !important;
-  }
-  .guide-layout {
-    height: auto !important;
-    min-height: 0 !important;
-    flex: 1 1 0 !important;
-  }
-  .channels-panel {
-    height: auto !important;
-    min-height: 0 !important;
-    flex: 1 1 0 !important;
-  }
-  #channels {
-    height: auto !important;
-    min-height: 0 !important;
-    flex: 1 1 0 !important;
-    overflow-y: auto !important;
-  }
-}
-
 /* =========================================================
-   TOP PLAYER + CHANNELS DIRECTLY BELOW
-   The player stays in place; only the channel list scrolls.
+   PLAYON 2.0 — STABLE TOP PLAYER + CHANNEL GUIDE LAYOUT
+   One responsive layout definition. Playback logic untouched.
 ========================================================= */
 html, body {
   width:100% !important;
@@ -2514,24 +2487,28 @@ body {
 }
 .topbar {
   flex:0 0 64px !important;
+  height:64px !important;
+  min-height:64px !important;
   position:relative !important;
   z-index:1200 !important;
 }
 .page.playon-home {
   display:flex !important;
+  flex:1 1 auto !important;
   flex-direction:column !important;
   align-items:stretch !important;
-  gap:0 !important;
   width:100% !important;
   max-width:1500px !important;
-  height:calc(100dvh - 64px) !important;
+  height:0 !important;
   min-height:0 !important;
   max-height:none !important;
   margin:0 auto !important;
-  padding:8px 18px 12px !important;
+  padding:8px 18px 10px !important;
+  gap:0 !important;
   overflow:hidden !important;
 }
 .promo-banner { display:none !important; }
+
 .watch-section {
   order:1 !important;
   display:flex !important;
@@ -2542,16 +2519,20 @@ body {
   min-width:0 !important;
   min-height:0 !important;
   margin:0 !important;
+  padding:0 !important;
+  gap:0 !important;
   overflow:visible !important;
 }
-.section-heading {
+.watch-section > .section-heading {
   display:flex !important;
   flex:0 0 auto !important;
   align-items:center !important;
   justify-content:space-between !important;
-  min-height:38px !important;
-  margin:0 0 6px !important;
+  min-height:34px !important;
+  margin:0 0 5px !important;
 }
+.watch-section > .section-heading h1 { font-size:20px !important; }
+
 .player-shell {
   display:flex !important;
   flex:0 0 auto !important;
@@ -2562,10 +2543,15 @@ body {
   min-height:0 !important;
   height:auto !important;
   max-height:none !important;
-  padding:10px 12px !important;
+  margin:0 !important;
+  padding:8px 12px !important;
   overflow:visible !important;
 }
-.player-top { flex:0 0 auto !important; margin-bottom:7px !important; }
+.player-top {
+  display:flex !important;
+  flex:0 0 auto !important;
+  margin:0 0 6px !important;
+}
 .video-container {
   display:block !important;
   flex:0 1 auto !important;
@@ -2576,6 +2562,7 @@ body {
   min-height:0 !important;
   aspect-ratio:16 / 9 !important;
   margin:0 auto !important;
+  background:#000 !important;
 }
 .video-container > video {
   display:block !important;
@@ -2583,13 +2570,25 @@ body {
   height:100% !important;
   object-fit:contain !important;
 }
-.screen-controls { flex:0 0 auto !important; padding-top:7px !important; }
-.player-details {
+.screen-controls {
+  display:flex !important;
   flex:0 0 auto !important;
   width:min(100%, 1280px) !important;
   margin:0 auto !important;
-  padding-top:8px !important;
+  padding:6px 0 0 !important;
 }
+.player-details {
+  display:flex !important;
+  flex:0 0 auto !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  width:min(100%, 1280px) !important;
+  min-width:0 !important;
+  margin:0 auto !important;
+  padding:6px 0 2px !important;
+}
+.player-navigation { flex:0 0 auto !important; }
+
 .channel-categories {
   order:2 !important;
   display:flex !important;
@@ -2599,129 +2598,191 @@ body {
   min-width:0 !important;
   min-height:40px !important;
   max-height:40px !important;
-  margin:4px 0 6px !important;
+  margin:3px 0 5px !important;
+  padding:0 5px !important;
   overflow-x:auto !important;
   overflow-y:hidden !important;
+  white-space:nowrap !important;
 }
-.player-mode-tabs { flex:0 0 auto !important; }
+.channel-categories .player-mode-tabs {
+  display:flex !important;
+  flex:0 0 auto !important;
+  margin-left:auto !important;
+}
+
 .guide-section {
   order:3 !important;
   display:flex !important;
   flex:1 1 0 !important;
   flex-direction:column !important;
   width:100% !important;
+  height:0 !important;
   min-width:0 !important;
   min-height:0 !important;
-  height:auto !important;
   max-height:none !important;
+  margin:0 !important;
+  padding:0 !important;
   overflow:hidden !important;
 }
-.guide-heading { flex:0 0 auto !important; margin:0 2px 7px !important; }
+.guide-heading {
+  display:flex !important;
+  flex:0 0 auto !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  margin:0 2px 6px !important;
+}
 .guide-layout {
   display:flex !important;
   flex:1 1 auto !important;
   flex-direction:column !important;
   width:100% !important;
+  height:0 !important;
+  min-width:0 !important;
   min-height:0 !important;
+  max-height:none !important;
   overflow:hidden !important;
 }
 .channels-panel {
   display:flex !important;
-  flex:1 1 auto !important;
+  flex:1 1 0 !important;
   flex-direction:column !important;
   width:100% !important;
+  height:0 !important;
   min-width:0 !important;
   min-height:0 !important;
-  height:auto !important;
   max-height:none !important;
-  overflow:hidden !important;
   padding:8px !important;
+  overflow:hidden !important;
 }
 .channel-panel-heading { flex:0 0 auto !important; }
-.search-box { flex:0 0 auto !important; }
+.search-box { flex:0 0 auto !important; margin-bottom:6px !important; }
+#playon-server-tabs {
+  display:flex !important;
+  flex:0 0 auto !important;
+  max-width:100% !important;
+  overflow-x:auto !important;
+  overflow-y:hidden !important;
+}
 #channels {
   display:grid !important;
-  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  flex:1 1 0 !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
   align-content:start !important;
   gap:8px !important;
-  flex:1 1 auto !important;
   width:100% !important;
+  height:0 !important;
   min-width:0 !important;
   min-height:0 !important;
-  height:auto !important;
   max-height:none !important;
+  margin:0 !important;
+  padding:0 4px 8px 0 !important;
   overflow-x:hidden !important;
   overflow-y:auto !important;
   overscroll-behavior:contain !important;
   -webkit-overflow-scrolling:touch !important;
   touch-action:pan-y !important;
-  padding:0 5px 8px 0 !important;
 }
 #channels .channel {
   width:100% !important;
   min-width:0 !important;
-  min-height:92px !important;
+  min-height:88px !important;
   height:auto !important;
   margin:0 !important;
 }
+.search-status { flex:0 0 auto !important; }
 .playlist-panel {
   flex:0 0 auto !important;
   max-height:22% !important;
   overflow-y:auto !important;
 }
+.footer { display:none !important; }
+.mobile-nav { display:none !important; }
+
 @media (min-width:1400px) {
-  #channels { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
+  #channels { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
 }
 @media (max-width:1050px) {
-  .page.playon-home { padding:6px 10px 9px !important; }
-  .player-shell { padding:7px !important; }
-  .section-heading { min-height:32px !important; }
-  .player-top { margin-bottom:4px !important; }
-  .player-details { padding-top:5px !important; }
-  .channel-categories { margin:2px 0 4px !important; }
+  .page.playon-home { padding:6px 10px 8px !important; }
+  .player-shell { padding:6px 8px !important; }
+  .video-container {
+    width:min(100%, 1100px, calc((100dvh - 330px) * 16 / 9)) !important;
+    max-height:calc(100dvh - 330px) !important;
+  }
+  .player-details { flex-wrap:wrap !important; }
+  #channels { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
 }
 @media (max-width:700px) {
-  .topbar { flex-basis:52px !important; }
-  .page.playon-home {
-    height:calc(100dvh - 52px) !important;
-    padding:5px 5px 7px !important;
+  .topbar {
+    flex:0 0 52px !important;
+    height:52px !important;
+    min-height:52px !important;
   }
-  .section-heading { min-height:29px !important; margin-bottom:3px !important; }
-  .section-heading h1 { font-size:17px !important; }
-  .player-shell { padding:5px !important; }
+  .page.playon-home {
+    height:0 !important;
+    padding:4px 5px 6px !important;
+  }
+  .watch-section > .section-heading {
+    min-height:27px !important;
+    margin:0 0 3px !important;
+  }
+  .watch-section > .section-heading h1 { font-size:16px !important; }
+  .player-shell { padding:4px !important; }
   .player-top { margin-bottom:3px !important; }
-  .video-container { width:min(100%, 1280px) !important; }
+  .video-container {
+    width:100% !important;
+    max-width:none !important;
+    max-height:none !important;
+    aspect-ratio:16 / 9 !important;
+  }
   .screen-controls { padding-top:4px !important; }
   .screen-controls button { padding:5px 8px !important; font-size:9px !important; }
-  .player-details { padding-top:4px !important; }
+  .player-details { padding:4px 3px 2px !important; gap:5px !important; }
   .current-channel h2 { font-size:12px !important; }
   .current-channel p { font-size:8px !important; }
+  .player-navigation { gap:4px !important; }
   .player-navigation button { padding:6px !important; font-size:8px !important; }
-  .channel-categories { flex-basis:34px !important; min-height:34px !important; max-height:34px !important; }
+  .channel-categories {
+    flex-basis:34px !important;
+    min-height:34px !important;
+    max-height:34px !important;
+    margin:2px 0 4px !important;
+    padding:0 4px !important;
+  }
   .category-tab { padding:8px 1px !important; font-size:9px !important; }
   .player-mode-tabs { gap:7px !important; padding-left:7px !important; }
   .player-mode-tab { min-height:29px !important; font-size:9px !important; }
-  .guide-heading { margin-bottom:4px !important; }
+  .guide-heading { margin:0 2px 4px !important; }
   .guide-heading h2 { font-size:13px !important; }
   .guide-heading p { font-size:8px !important; }
+  .channel-count { font-size:7px !important; padding:4px !important; }
   .channels-panel { padding:5px !important; }
   .channel-panel-heading { display:none !important; }
   .search-box { margin-bottom:5px !important; }
-  #channels { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:5px !important; }
-  #channels .channel { min-height:68px !important; padding:6px 4px !important; }
-  #channels .channel-title { font-size:9px !important; }
-}
-
-/* DESKTOP/MAXIMIZED WINDOW CONSISTENCY
-   Keep the same top-player layout and two channel columns at every width. */
-.page.playon-home {
-  flex:1 1 auto !important;
-}
-#channels {
-  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
-}
-@media (min-width:1400px) {
   #channels {
     grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:5px !important;
+  }
+  #channels .channel {
+    min-height:78px !important;
+    padding:7px 4px !important;
+  }
+  .mobile-nav {
+    display:flex !important;
+    flex:0 0 54px !important;
+    height:54px !important;
+    min-height:54px !important;
+    position:relative !important;
+    z-index:1100 !important;
+  }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  .video-container {
+    width:min(100%, calc((100dvh - 270px) * 16 / 9)) !important;
+    max-height:calc(100dvh - 270px) !important;
+  }
+  .channel-categories {
+    flex-basis:32px !important;
+    min-height:32px !important;
+    max-height:32px !important;
   }
 }
