@@ -875,15 +875,30 @@ async function loadOneServer(server, activate = false, silent = false) {
                 ? getProxyURL(server.url)
                 : server.url;
 
-            const response = await fetch(playlistURL, {
-                cache: "no-store"
-            });
+            // Never let a slow custom playlist server hold PlayON indefinitely.
+            // The full request, including reading the response body, has a 5-second limit.
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
+            try {
+                const response = await fetch(playlistURL, {
+                    cache: "no-store",
+                    signal: controller.signal
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                data = await response.text();
+            } catch (error) {
+                if (error?.name === "AbortError") {
+                    throw new Error("Server response timed out after 5 seconds. Check the playlist URL or server.");
+                }
+                throw error;
+            } finally {
+                clearTimeout(timeoutId);
             }
-
-            data = await response.text();
         }
 
         if (!data.includes("#EXTM3U")) {
