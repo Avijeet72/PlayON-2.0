@@ -191,7 +191,7 @@ $("disconnect").addEventListener("click", () => {
 
 const roomFromQR = params.get("room");
 const pinFromQR = params.get("pin");
-if (roomFromQR && /^\\d{6}$/.test(pinFromQR || "")) {
+if (roomFromQR && /^\d{6}$/.test(pinFromQR || "")) {
   window.addEventListener("load", () => connect(), { once: true });
 }
 
