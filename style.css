@@ -2280,3 +2280,52 @@ body { overflow-x:hidden; }
     margin-inline:auto !important;
   }
 }
+
+
+/* Fit / Stretch live alongside the channel category tabs, not in the player controls. */
+.channel-categories {
+  display:flex !important;
+  align-items:center !important;
+}
+.player-mode-tabs {
+  display:flex;
+  align-items:center;
+  gap:clamp(14px,2vw,24px);
+  margin-left:auto;
+  padding-left:18px;
+  flex:0 0 auto;
+}
+.player-mode-tab {
+  position:relative;
+  flex:0 0 auto;
+  padding:12px 2px 13px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:#9aa8ba;
+  font:700 12px Inter,sans-serif;
+  letter-spacing:.35px;
+  cursor:pointer;
+}
+.player-mode-tab:hover { color:#c9f8f1; }
+.player-mode-tab.active { color:var(--playon-green,#12c99a); }
+.player-mode-tab.active::after {
+  content:"";
+  position:absolute;
+  left:0; right:0; bottom:0;
+  height:3px;
+  border-radius:3px 3px 0 0;
+  background:var(--playon-green,#12c99a);
+}
+body.playon-menu-open .player-mode-tabs,
+body.playon-menu-open .player-mode-tab {
+  display:none !important;
+}
+@media (max-width:700px) {
+  .player-mode-tabs {
+    margin-left:12px;
+    padding-left:12px;
+    gap:14px;
+  }
+  .player-mode-tab { font-size:11px; padding-top:12px; padding-bottom:13px; }
+}
