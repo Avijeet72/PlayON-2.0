@@ -59,6 +59,14 @@ const STREAM_START_TIMEOUT = 8000;
 const NETWORK_RETRY_DELAY = 500;
 const MAX_NETWORK_RETRIES = 2;
 
+
+// Persistent PlayON preferences. Stored locally in this browser only.
+const PLAYON_SETTINGS_KEY = "playon_preferences_v1";
+const playONSettingsDefaults = { volume:70, remember:true, autoFullscreen:false, reconnect:true, shortcuts:true, lightTheme:false, videoMode:"stretch" };
+let playONSettings = (() => { try { return { ...playONSettingsDefaults, ...JSON.parse(localStorage.getItem(PLAYON_SETTINGS_KEY) || "{}") }; } catch { return { ...playONSettingsDefaults }; } })();
+function savePlayONSettings() { try { localStorage.setItem(PLAYON_SETTINGS_KEY, JSON.stringify(playONSettings)); } catch (error) { console.warn("PlayON settings could not be saved", error); } }
+function applyPlayONTheme() { document.body.classList.toggle("playon-light-theme", !!playONSettings.lightTheme); }
+
 const $ = id => document.getElementById(id);
 
 const video = $("video");
@@ -1647,6 +1655,8 @@ function playChannel(index) {
 
     // Show premium channel name overlay
     showChannelNameOverlay(channel);
+    if (playONSettings.remember) { try { localStorage.setItem("playon_last_channel", JSON.stringify({ name: channel.name, serverId: channel.serverId })); } catch (_) {} }
+    if (playONSettings.autoFullscreen && !isPlayerFullscreen()) enterPlayerFullscreen().catch(() => {});
 
     cancelFallback();
 
@@ -1750,6 +1760,7 @@ function setVideoMode(mode) {
     if (!["fit", "stretch"].includes(mode)) return;
 
     currentVideoMode = mode;
+    if (typeof playONSettings !== "undefined") { playONSettings.videoMode = mode; savePlayONSettings(); }
 
     const fitValue = mode === "fit" ? "contain" : "fill";
 
@@ -2907,7 +2918,11 @@ function setupPlaylistDrawer() {
     const openSettings = () => {
         settingsBackdrop?.classList.add("is-open");
         settingsBackdrop?.setAttribute("aria-hidden", "false");
-        settingsBackdrop?.querySelectorAll("[data-video-mode]").forEach(option => {
+    
+    $("settings-volume")?.addEventListener("input", event => { playONSettings.volume = Number(event.target.value); $("settings-volume-value").textContent = playONSettings.volume + "%"; video.volume = playONSettings.volume / 100; savePlayONSettings(); });
+    [["settings-remember","remember"],["settings-autofullscreen","autoFullscreen"],["settings-reconnect","reconnect"],["settings-shortcuts","shortcuts"],["settings-theme","lightTheme"]].forEach(([id,key]) => $(id)?.addEventListener("change", event => { playONSettings[key] = event.target.checked; savePlayONSettings(); if (key === "lightTheme") applyPlayONTheme(); }));
+
+    settingsBackdrop?.querySelectorAll("[data-video-mode]").forEach(option => {
             option.classList.toggle("active", option.dataset.videoMode === currentVideoMode);
         });
     };
@@ -3035,7 +3050,7 @@ loadSavedServers();
     renderServerList();
     renderServerTabs();
 
-    setVideoMode(currentVideoMode);
+    currentVideoMode = playONSettings.videoMode || currentVideoMode;\n    video.volume = Math.max(0, Math.min(1, Number(playONSettings.volume) / 100));\n    applyPlayONTheme();\n    setVideoMode(currentVideoMode);
     updateClearButton();
 
     hidePlayerNavigation();
@@ -3117,7 +3132,7 @@ document.addEventListener("keydown", event => {
     const active = document.activeElement;
 
     // Do not interfere with typing in search or other inputs.
-    if (isTextInputFocused(active)) return;
+    if (isTextInputFocused(active)) return;\n    if (typeof playONSettings !== "undefined" && !playONSettings.shortcuts) return;
 
     const channelFocused = isTVChannelFocused(active);
     const playerFocused = isTVPlayerFocused(active);
