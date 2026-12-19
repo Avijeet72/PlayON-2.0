@@ -2711,3 +2711,17 @@ body {
   #channels .channel { min-height:68px !important; padding:6px 4px !important; }
   #channels .channel-title { font-size:9px !important; }
 }
+
+/* DESKTOP/MAXIMIZED WINDOW CONSISTENCY
+   Keep the same top-player layout and two channel columns at every width. */
+.page.playon-home {
+  flex:1 1 auto !important;
+}
+#channels {
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+}
+@media (min-width:1400px) {
+  #channels {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+}
