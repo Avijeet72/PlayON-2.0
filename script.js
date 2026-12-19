@@ -2810,6 +2810,10 @@ function setupPlaylistDrawer() {
         else openMenu();
     });
     backdrop.addEventListener("click", closeMenu);
+    document.addEventListener("pointerdown", event => {
+        if (!document.body.classList.contains("playlist-drawer-open")) return;
+        if (!playlistPanel?.contains(event.target)) closePlaylistDrawer();
+    });
     closeButton?.addEventListener("click", closeMenu);
     aboutClose?.addEventListener("click", closeAbout);
     aboutBackdrop?.addEventListener("click", event => {
