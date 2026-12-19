@@ -2364,3 +2364,67 @@ body.playon-menu-open .player-mode-tab {
 body.playon-menu-open .channel-categories .player-mode-tabs {
   display:none !important;
 }
+
+/* =========================================================
+   PLAYON PREMIUM POLISH — responsive channel layout + focus
+   CSS-only: does not touch playlist or playback behaviour.
+========================================================= */
+@media (min-width: 1100px) and (max-width: 1499px) {
+  #channels {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+  #channels .channel {
+    min-height: clamp(132px, 17vh, 174px) !important;
+    padding: 13px 9px 11px !important;
+  }
+  #channels .channel .channel-logo {
+    width: clamp(58px, 5.2vw, 76px) !important;
+    height: clamp(58px, 5.2vw, 76px) !important;
+  }
+}
+@media (min-width: 1500px) {
+  #channels {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+  #channels .channel {
+    min-height: clamp(140px, 17vh, 184px) !important;
+    padding: 15px 10px 12px !important;
+  }
+  #channels .channel .channel-logo {
+    width: clamp(64px, 4.5vw, 82px) !important;
+    height: clamp(64px, 4.5vw, 82px) !important;
+  }
+}
+#channels .channel:focus-visible,
+.category-tab:focus-visible,
+.player-mode-tab:focus-visible,
+.playon-menu-item:focus-visible,
+.header-search-btn:focus-visible {
+  outline: 2px solid #20d6b0 !important;
+  outline-offset: 3px !important;
+}
+#channels .channel {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  #channels .channel {
+    transition: border-color .16s ease, background-color .16s ease,
+      box-shadow .16s ease !important;
+  }
+  #channels .channel:hover {
+    transform: none !important;
+    border-color: rgba(32, 214, 176, .58) !important;
+    box-shadow: 0 7px 20px rgba(0, 0, 0, .2) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #channels .channel,
+  .category-tab,
+  .playon-menu,
+  .playon-menu-backdrop {
+    transition: none !important;
+    animation: none !important;
+  }
+}
