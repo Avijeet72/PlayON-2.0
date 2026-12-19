@@ -87,14 +87,65 @@
 <div class="playon-about-backdrop" id="playon-about-backdrop" aria-hidden="true">
     <section class="playon-about-card" role="dialog" aria-modal="true" aria-labelledby="playon-about-title">
         <button type="button" class="playon-about-close" id="playon-about-close" aria-label="Close">×</button>
-        <div class="playon-about-logo">P</div>
-        <p class="playon-about-kicker">LIVE TV EXPERIENCE</p>
-        <h2 id="playon-about-title">PLAY<span>ON</span> 2.0</h2>
-        <p class="playon-about-description">Your entertainment, your way.</p>
-        <div class="playon-about-divider"></div>
-        <span class="playon-about-credit-label">DEVELOPED BY</span>
-        <strong class="playon-about-credit">Avijeet Kumar Roy</strong>
-        <span class="playon-about-role">Developer &amp; Creator</span>
+        <div class="playon-about-hero">
+          <div class="playon-about-logo">P</div>
+          <p class="playon-about-kicker">SMART IPTV PLAYER</p>
+          <h2 id="playon-about-title">PLAY<span>ON</span> 2.0</h2>
+          <p class="playon-about-description">Your entertainment, your way.</p>
+          <span class="playon-about-version-pill">CURRENT VERSION · 2.0</span>
+        </div>
+        <div class="playon-about-sections">
+          <section class="playon-about-section">
+            <button type="button" class="playon-about-section-trigger is-active" data-about-toggle="version" aria-expanded="true"><span class="playon-about-section-icon">◈</span><span><strong>Version Information</strong><small>App details and build information</small></span><b>−</b></button>
+            <div class="playon-about-section-content" data-about-panel="version">
+              <div class="playon-about-info-row"><span>Application</span><strong>PlayON</strong></div>
+              <div class="playon-about-info-row"><span>Version</span><strong>2.0</strong></div>
+              <div class="playon-about-info-row"><span>Platform</span><strong>Web Application</strong></div>
+              <p class="playon-about-note">PlayON is a browser-based IPTV player. Available playback features depend on your browser, device, playlist and stream source.</p>
+            </div>
+          </section>
+          <section class="playon-about-section">
+            <button type="button" class="playon-about-section-trigger" data-about-toggle="whats-new" aria-expanded="false"><span class="playon-about-section-icon">✦</span><span><strong>What's New</strong><small>Highlights in PlayON 2.0</small></span><b>+</b></button>
+            <div class="playon-about-section-content" data-about-panel="whats-new" hidden>
+              <ul class="playon-about-update-list">
+                <li><strong>Playlist management</strong><span>Add playlist URLs and upload M3U/M3U8 files.</span></li>
+                <li><strong>Expanded playback support</strong><span>HLS playback with MPEG-TS playback support where the browser and stream allow it.</span></li>
+                <li><strong>Playback controls</strong><span>Channel navigation, display modes and playback recovery options.</span></li>
+                <li><strong>Control tools</strong><span>Settings, Stream Monitor and PlayON Remote interface.</span></li>
+                <li><strong>Personalisation</strong><span>Saved preferences, theme options and channel guide controls.</span></li>
+              </ul>
+              <p class="playon-about-note">Some features may vary by device or may still be under improvement. We are continuing to test and refine PlayON.</p>
+            </div>
+          </section>
+          <section class="playon-about-section">
+            <button type="button" class="playon-about-section-trigger" data-about-toggle="privacy" aria-expanded="false"><span class="playon-about-section-icon">⌑</span><span><strong>Privacy Policy</strong><small>How PlayON handles your information</small></span><b>+</b></button>
+            <div class="playon-about-section-content" data-about-panel="privacy" hidden>
+              <h3>Information stored on your device</h3>
+              <p>PlayON currently does not require an account or sign-in. Playlist settings and preferences are stored in your browser on this device. Uploaded playlist files and cached playlist data use browser storage (IndexedDB); app preferences and saved playlist server details use local storage.</p>
+              <h3>Streaming and external services</h3>
+              <p>When you play a channel, your device connects to the playlist and stream providers. PlayON also loads required player libraries from their distribution services. If you use PlayON Remote, connection information is handled by the configured remote relay service.</p>
+              <h3>Your control</h3>
+              <p>You can clear PlayON's site data in your browser settings to remove locally stored app data. This may also remove saved playlists and preferences. The privacy practices of playlist providers, stream hosts and external services are governed by their own policies.</p>
+              <p class="playon-about-note">This notice describes the current web build. It is not a promise that external playlist or streaming providers do not collect connection data.</p>
+            </div>
+          </section>
+          <section class="playon-about-section">
+            <button type="button" class="playon-about-section-trigger" data-about-toggle="licenses" aria-expanded="false"><span class="playon-about-section-icon">⌘</span><span><strong>Open Source Licenses</strong><small>Third-party libraries used by PlayON</small></span><b>+</b></button>
+            <div class="playon-about-section-content" data-about-panel="licenses" hidden>
+              <div class="playon-about-license"><strong>hls.js</strong><span>HLS playback library</span><a href="https://github.com/video-dev/hls.js" target="_blank" rel="noopener noreferrer">Project &amp; license details ↗</a></div>
+              <div class="playon-about-license"><strong>mpegts.js</strong><span>MPEG-TS playback library</span><a href="https://github.com/xqq/mpegts.js" target="_blank" rel="noopener noreferrer">Project &amp; license details ↗</a></div>
+              <div class="playon-about-license"><strong>QRCode.js</strong><span>QR code generation library</span><a href="https://github.com/davidshimjs/qrcodejs" target="_blank" rel="noopener noreferrer">Project &amp; license details ↗</a></div>
+              <div class="playon-about-license"><strong>Inter</strong><span>Interface typeface</span><a href="https://github.com/rsms/inter" target="_blank" rel="noopener noreferrer">Project &amp; license details ↗</a></div>
+              <p class="playon-about-note">Each project retains its own license and copyright. Please check the linked upstream project for the current license text.</p>
+            </div>
+          </section>
+        </div>
+        <div class="playon-about-developer">
+          <span class="playon-about-credit-label">CREATED &amp; DEVELOPED BY</span>
+          <strong class="playon-about-credit">Avijeet Kumar Roy</strong>
+          <span class="playon-about-role">Creator &amp; Developer of PlayON</span>
+        </div>
+        <p class="playon-about-footer">PLAYON 2.0 · MADE WITH CARE</p>
     </section>
 </div>
 
