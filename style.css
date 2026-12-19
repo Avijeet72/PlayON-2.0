@@ -1542,3 +1542,84 @@ body.playlist-drawer-open::after {
     min-height:18px !important;
   }
 }
+
+
+/* RESPONSIVE LAPTOP VIEWPORT FIX
+   Keep the player proportional to available screen height so the channel
+   grid remains visible without browser zooming. */
+@media (min-width: 701px) {
+  .page.playon-home {
+    width: 100% !important;
+    max-width: 1800px !important;
+    min-height: 0 !important;
+    height: auto !important;
+    flex: 1 1 0 !important;
+    overflow: hidden !important;
+  }
+  .watch-section {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .player-shell {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+  }
+  .video-container {
+    width: min(100%, 67.55vh, 760px) !important;
+    height: auto !important;
+    max-height: 38vh !important;
+    aspect-ratio: 16 / 9 !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    flex: 0 0 auto !important;
+  }
+  .player-details {
+    width: min(100%, 760px) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  .guide-section {
+    flex: 1 1 0 !important;
+    height: 0 !important;
+    min-height: 110px !important;
+  }
+  .guide-layout,
+  .channels-panel {
+    min-height: 0 !important;
+  }
+  #channels {
+    min-height: 0 !important;
+    overflow-y: auto !important;
+  }
+}
+
+@media (min-width: 701px) and (max-height: 800px) {
+  .video-container {
+    width: min(100%, 62.2vh, 700px) !important;
+    max-height: 35vh !important;
+  }
+  .screen-controls {
+    padding-top: 4px !important;
+  }
+  .player-details {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+  }
+  .guide-heading {
+    margin-top: 4px !important;
+    margin-bottom: 3px !important;
+  }
+  .channel-categories {
+    min-height: 34px !important;
+    max-height: 38px !important;
+  }
+}
+
+@media (max-width: 700px) {
+  .video-container {
+    width: 100% !important;
+    max-height: 34vh !important;
+    aspect-ratio: 16 / 9 !important;
+  }
+}
