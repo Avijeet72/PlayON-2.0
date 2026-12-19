@@ -1947,3 +1947,17 @@ body.playon-menu-open #player-shell .screen-controls {
   transform: scale(1.04) !important;
   transform-origin: center center !important;
 }
+
+
+/* Fullscreen / minimize button fades after 3s and returns on screen tap. */
+#player-shell .video-container .player-fullscreen-toggle {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity .22s ease, visibility .22s ease !important;
+}
+#player-shell .video-container.show-navigation .player-fullscreen-toggle {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
