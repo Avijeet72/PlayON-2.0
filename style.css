@@ -1749,3 +1749,30 @@ body.playon-menu-open .playon-menu-backdrop { opacity: 1; visibility: visible; p
   background:#168f78;
   border-color:#20d6b0;
 }
+
+
+/* PlayON Stream Monitor and Settings panels */
+.playon-tool-backdrop{position:fixed;inset:0;z-index:1250;display:grid;place-items:center;padding:18px;background:rgba(2,8,15,.78);backdrop-filter:blur(8px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s ease,visibility .2s ease}
+.playon-tool-backdrop.is-open{opacity:1;visibility:visible;pointer-events:auto}
+.playon-tool-card{position:relative;width:min(430px,100%);max-height:min(85dvh,680px);overflow:auto;padding:27px 22px 22px;border:1px solid rgba(32,214,176,.3);border-radius:19px;background:radial-gradient(ellipse at 50% 0,rgba(32,214,176,.13),transparent 55%),linear-gradient(155deg,#142438,#0a1421);box-shadow:0 25px 80px rgba(0,0,0,.58)}
+.playon-tool-close{position:absolute;top:12px;right:14px;width:34px;height:34px;border:1px solid rgba(32,214,176,.2);border-radius:10px;background:#182b38;color:#eafff8;font-size:23px}
+.playon-tool-kicker{color:#55d9b3;font-size:9px;font-weight:850;letter-spacing:1.6px}
+.playon-tool-card h2{margin-top:8px;color:#f3fbff;font-size:24px}
+.playon-tool-subtitle{margin-top:7px;color:#91a5b7;font-size:12px;line-height:1.5}
+.playon-monitor-status{display:flex;align-items:center;gap:9px;margin:20px 0 13px;padding:12px;border:1px solid rgba(32,214,176,.2);border-radius:10px;background:rgba(32,214,176,.07);color:#eafff8;font-size:12px}
+.playon-monitor-dot{width:9px;height:9px;border-radius:50%;background:#82909a}
+.playon-monitor-dot.is-live{background:#20d68b;box-shadow:0 0 12px rgba(32,214,139,.8)}
+.playon-monitor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.playon-monitor-grid>div{min-width:0;padding:12px;border:1px solid #263b49;border-radius:9px;background:rgba(255,255,255,.035)}
+.playon-monitor-grid span{display:block;color:#6f9b9c;font-size:8px;font-weight:850;letter-spacing:1px}
+.playon-monitor-grid strong{display:block;margin-top:7px;color:#edf9f6;font-size:12px;overflow-wrap:anywhere}
+.playon-tool-primary{width:100%;margin-top:15px;padding:12px;border:0;border-radius:9px;background:linear-gradient(100deg,#20bfa8,#20d68b);color:#071510;font-size:12px;font-weight:850}
+.playon-setting-row{margin-top:23px;padding:14px;border:1px solid #263b49;border-radius:10px;background:rgba(255,255,255,.035)}
+.playon-setting-row strong,.playon-setting-row span{display:block}
+.playon-setting-row strong{color:#edf9f6;font-size:13px}
+.playon-setting-row span{margin-top:5px;color:#91a5b7;font-size:10px}
+.playon-setting-options{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.playon-setting-options button{padding:12px;border:1px solid #31505a;border-radius:9px;background:#172a36;color:#c5d9d8;font-size:11px;font-weight:750}
+.playon-setting-options button.active{border-color:#20d6b0;background:rgba(32,214,176,.16);color:#75f0ce;box-shadow:inset 0 0 0 1px rgba(32,214,176,.18)}
+.playon-tool-note{margin-top:13px;color:#78929f;font-size:10px;line-height:1.5}
+@media(prefers-reduced-motion:reduce){.playon-tool-backdrop{transition:none}}
