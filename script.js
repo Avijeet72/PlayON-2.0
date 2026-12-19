@@ -2384,6 +2384,18 @@ $("fullscreen-btn").addEventListener("click", () => {
     showPlayerNavigation();
 });
 
+const miniPlayerButton = $("mini-player-btn");
+if (miniPlayerButton) {
+    miniPlayerButton.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const isMini = playerShell.classList.toggle("is-mini-player");
+        miniPlayerButton.textContent = isMini ? "↗" : "▣";
+        miniPlayerButton.setAttribute("aria-label", isMini ? "Restore player" : "Minimize player");
+        miniPlayerButton.title = isMini ? "Restore Player" : "Mini Player";
+    });
+}
+
 $("video-previous-btn").addEventListener("click", event => {
     event.stopPropagation();
     previousChannel();
