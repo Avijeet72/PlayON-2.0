@@ -19,7 +19,7 @@
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=personal-playlists-teal-v2">
+    <link rel="stylesheet" href="style.css?v=stream-monitor-settings-v1">
 
     <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/mpegts.js@latest/dist/mpegts.min.js"></script>
@@ -72,7 +72,8 @@
         <button type="button" class="playon-menu-item" data-menu-action="refresh"><span class="playon-menu-icon">↻</span><span>Refresh Playlist</span><span class="playon-menu-arrow">›</span></button>
         <p class="playon-menu-label">CONTROL CENTER</p>
         <button type="button" class="playon-menu-item" data-menu-action="remote"><span class="playon-menu-icon">▣</span><span>PlayON Remote</span><span class="playon-menu-arrow">›</span></button>
-        <a class="playon-menu-item" href="#player-shell"><span class="playon-menu-icon">⚙</span><span>Player Controls</span><span class="playon-menu-arrow">›</span></a>
+        <button type="button" class="playon-menu-item" data-menu-action="stream-monitor"><span class="playon-menu-icon">◉</span><span>Stream Monitor</span><span class="playon-menu-arrow">›</span></button>
+        <button type="button" class="playon-menu-item" data-menu-action="settings"><span class="playon-menu-icon">⚙</span><span>Settings</span><span class="playon-menu-arrow">›</span></button>
         <button type="button" class="playon-menu-item" data-menu-action="about"><span class="playon-menu-icon">ⓘ</span><span>About PlayON</span><span class="playon-menu-arrow">›</span></button>
     </nav>
     <div class="playon-menu-creator">
@@ -96,6 +97,38 @@
     </section>
 </div>
 
+<div class="playon-tool-backdrop" id="playon-stream-backdrop" aria-hidden="true">
+  <section class="playon-tool-card" role="dialog" aria-modal="true" aria-labelledby="playon-stream-title">
+    <button type="button" class="playon-tool-close" data-tool-close aria-label="Close">×</button>
+    <p class="playon-tool-kicker">LIVE CONNECTION</p>
+    <h2 id="playon-stream-title">Stream Monitor</h2>
+    <p class="playon-tool-subtitle">Live status of the currently selected stream.</p>
+    <div class="playon-monitor-status"><span class="playon-monitor-dot" id="monitor-dot"></span><strong id="monitor-status">No stream selected</strong></div>
+    <div class="playon-monitor-grid">
+      <div><span>CHANNEL</span><strong id="monitor-channel">—</strong></div>
+      <div><span>PLAYBACK</span><strong id="monitor-playback">—</strong></div>
+      <div><span>RESOLUTION</span><strong id="monitor-resolution">—</strong></div>
+      <div><span>PLAYBACK TIME</span><strong id="monitor-time">00:00</strong></div>
+      <div><span>VOLUME</span><strong id="monitor-volume">—</strong></div>
+      <div><span>NETWORK</span><strong id="monitor-network">—</strong></div>
+    </div>
+    <button type="button" class="playon-tool-primary" id="monitor-reload">Reload Current Stream</button>
+  </section>
+</div>
+<div class="playon-tool-backdrop" id="playon-settings-backdrop" aria-hidden="true">
+  <section class="playon-tool-card" role="dialog" aria-modal="true" aria-labelledby="playon-settings-title">
+    <button type="button" class="playon-tool-close" data-tool-close aria-label="Close">×</button>
+    <p class="playon-tool-kicker">PERSONALIZE PLAYON</p>
+    <h2 id="playon-settings-title">Settings</h2>
+    <p class="playon-tool-subtitle">Adjust how video is displayed in the player.</p>
+    <div class="playon-setting-row"><div><strong>Video Display</strong><span>Choose how the stream fits your screen.</span></div></div>
+    <div class="playon-setting-options">
+      <button type="button" data-video-mode="fit">Fit Screen</button>
+      <button type="button" data-video-mode="stretch">Stretch</button>
+    </div>
+    <p class="playon-tool-note">Your display choice applies immediately to the player.</p>
+  </section>
+</div>
 
 
 <main class="page playon-home">
@@ -233,7 +266,7 @@
 </nav>
 
 
-<script src="script.js?v=personal-playlists-v1"></script>
+<script src="script.js?v=stream-monitor-settings-v1"></script>
 
 </body>
 </html>
