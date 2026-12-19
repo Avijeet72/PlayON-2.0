@@ -132,7 +132,11 @@
     <div class="playon-setting-row playon-setting-toggle"><div><strong>Auto Reconnect</strong><span>Automatically retry playback after a stream interruption.</span></div><input id="settings-reconnect" type="checkbox" checked></div>
     <div class="playon-setting-row playon-setting-toggle"><div><strong>Keyboard Shortcuts</strong><span>Enable keyboard controls for channel and playback navigation.</span></div><input id="settings-shortcuts" type="checkbox" checked></div>
     <div class="playon-setting-row playon-setting-toggle"><div><strong>Light Theme</strong><span>Use a brighter appearance for PlayON.</span></div><input id="settings-theme" type="checkbox"></div>
-    <p class="playon-tool-note">Settings are saved on this device. Auto reconnect uses PlayON's existing stream fallback system.</p>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>AMOLED Black Theme</strong><span>Use a deep black interface for OLED screens.</span></div><input id="settings-amoled" type="checkbox"></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Auto Play Next Channel</strong><span>Move to the next channel when the current stream ends.</span></div><input id="settings-autonext" type="checkbox"></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Compact Channel List</strong><span>Show channel rows in a tighter layout.</span></div><input id="settings-compact" type="checkbox"></div>
+    <div class="playon-setting-row"><div><strong>Backup &amp; Restore</strong><span>Export your PlayON preferences or restore them from a backup file.</span></div><div class="playon-setting-options"><button type="button" id="settings-export">Export Settings</button><button type="button" id="settings-import-trigger">Import Settings</button></div><input id="settings-import-file" type="file" accept="application/json,.json" hidden></div>
+    <p class="playon-tool-note">Settings are saved on this device. Playlist sources and channel data are not included in this preferences backup.</p>
   </section>
 </div>
 
