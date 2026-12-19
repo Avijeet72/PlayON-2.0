@@ -2568,11 +2568,11 @@ body {
 .player-top { flex:0 0 auto !important; margin-bottom:7px !important; }
 .video-container {
   display:block !important;
-  flex:0 0 auto !important;
-  width:min(100%, 1280px) !important;
+  flex:0 1 auto !important;
+  width:min(100%, 1280px, calc((100dvh - 350px) * 16 / 9)) !important;
   max-width:1280px !important;
   height:auto !important;
-  max-height:none !important;
+  max-height:calc(100dvh - 350px) !important;
   min-height:0 !important;
   aspect-ratio:16 / 9 !important;
   margin:0 auto !important;
