@@ -2090,6 +2090,58 @@ function prepareScreenControls() {
     }
 }
 
+function setupTouchVolumeControl() {
+    if (!videoContainer || $("playon-touch-volume")) return;
+
+    const control = document.createElement("div");
+    control.id = "playon-touch-volume";
+    control.className = "playon-touch-volume";
+    control.setAttribute("aria-label", "Touch volume control");
+
+    const icon = document.createElement("span");
+    icon.className = "playon-touch-volume-icon";
+    icon.textContent = "🔊";
+    icon.setAttribute("aria-hidden", "true");
+
+    const slider = document.createElement("input");
+    slider.type = "range";
+    slider.min = "0";
+    slider.max = "100";
+    slider.step = "1";
+    slider.value = String(Math.round((video.volume || 0) * 100));
+    slider.className = "playon-touch-volume-slider";
+    slider.setAttribute("aria-label", "Volume");
+
+    const value = document.createElement("span");
+    value.className = "playon-touch-volume-value";
+    value.textContent = slider.value + "%";
+
+    const sync = () => {
+        const percent = Math.round((video.muted ? 0 : video.volume) * 100);
+        slider.value = String(percent);
+        value.textContent = percent + "%";
+        icon.textContent = percent === 0 ? "🔇" : percent < 50 ? "🔉" : "🔊";
+    };
+
+    slider.addEventListener("input", event => {
+        event.stopPropagation();
+        const level = Number(slider.value) / 100;
+        video.volume = level;
+        video.muted = level === 0;
+        value.textContent = slider.value + "%";
+        icon.textContent = level === 0 ? "🔇" : level < .5 ? "🔉" : "🔊";
+        showPlayerNavigation();
+    });
+
+    control.addEventListener("pointerdown", event => event.stopPropagation());
+    control.addEventListener("click", event => event.stopPropagation());
+    video.addEventListener("volumechange", sync);
+
+    control.append(icon, slider, value);
+    videoContainer.appendChild(control);
+    sync();
+}
+
 function updateFullscreenToggle() {
     const button = $("fullscreen-btn");
     if (!button) return;
@@ -3006,6 +3058,7 @@ function initializePlayOn() {
     setupPlaylistDrawer();
 setupPlayONCategoryTabs();
     prepareScreenControls();
+    setupTouchVolumeControl();
     updateFullscreenToggle();
 
     installNavigationCSS();
