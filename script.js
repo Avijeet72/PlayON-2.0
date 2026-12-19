@@ -1030,21 +1030,22 @@ async function loadAllServers() {
    CHANNEL DISPLAY
 ========================================== */
 
+function getChannelsForDisplay() {
+    // Show the complete collection from every playlist in the All Channels view.
+    return channelList.map((channel, index) => ({ ...channel, index }));
+}
+
 function updateChannelCount() {
     if (!channelCount) return;
-
-    const count = getActiveChannels().length;
-    channelCount.textContent = `${count.toLocaleString()} CHANNELS`;
+    channelCount.textContent = `${getChannelsForDisplay().length.toLocaleString()} CHANNELS`;
 }
 
 function renderChannels() {
     if (!channelsBox) return;
-
     const query = (searchInput?.value || "").trim().toLowerCase();
-
     channelsBox.innerHTML = "";
 
-    const filtered = getActiveChannels().filter(channel => {
+    const filtered = getChannelsForDisplay().filter(channel => {
         const name = channel.name.toLowerCase();
         if (!name.includes(query)) return false;
         if (playONActiveCategory === "all") return true;
