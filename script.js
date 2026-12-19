@@ -730,38 +730,49 @@ function warmNextChannelConnection(currentIndex) {
     if (!active.length) return;
 
     const position = active.findIndex(item => item.index === currentIndex);
-    const nextItem = position >= 0 ? active[position + 1] : null;
-    const nextChannel = nextItem?.index !== undefined
-        ? channelList[nextItem.index]
-        : null;
+    const candidates = [
+        channelList[currentIndex],
+        position >= 0 && active[position + 1]
+            ? channelList[active[position + 1].index]
+            : null
+    ].filter(channel => channel?.url);
 
-    if (!nextChannel?.url) return;
-
-    let origin;
-    try {
-        const parsed = new URL(nextChannel.url, window.location.href);
-        if (!["http:", "https:"].includes(parsed.protocol)) return;
-        origin = parsed.origin;
-    } catch {
-        return;
+    // Preconnect to the current and next stream hosts. This prepares DNS,
+    // TCP and TLS without downloading video data or consuming stream bandwidth.
+    const origins = [];
+    for (const channel of candidates) {
+        try {
+            const parsed = new URL(channel.url, window.location.href);
+            if (["http:", "https:"].includes(parsed.protocol) &&
+                !origins.includes(parsed.origin)) {
+                origins.push(parsed.origin);
+            }
+        } catch {
+            // Ignore malformed or non-HTTP stream URLs.
+        }
     }
 
-    // Keep only a tiny number of hints. This opens no media request and
-    // does not fetch the next channel's manifest or video segments.
     const existing = [...document.head.querySelectorAll(
         `link[${PRECONNECT_LINK_ATTRIBUTE}]`
     )];
+    const existingOrigins = new Set(existing.map(link => link.href));
 
-    if (existing.some(link => link.href === origin + "/")) return;
+    for (const origin of origins) {
+        if (existingOrigins.has(origin + "/")) continue;
 
-    existing.forEach(link => link.remove());
+        const link = document.createElement("link");
+        link.rel = "preconnect";
+        link.href = origin;
+        link.crossOrigin = "anonymous";
+        link.setAttribute(PRECONNECT_LINK_ATTRIBUTE, "true");
+        document.head.appendChild(link);
+    }
 
-    const link = document.createElement("link");
-    link.rel = "preconnect";
-    link.href = origin;
-    link.crossOrigin = "anonymous";
-    link.setAttribute(PRECONNECT_LINK_ATTRIBUTE, "true");
-    document.head.appendChild(link);
+    // Keep the hint list small so it does not waste browser connections.
+    const links = [...document.head.querySelectorAll(
+        `link[${PRECONNECT_LINK_ATTRIBUTE}]`
+    )];
+    links.slice(0, Math.max(0, links.length - 2)).forEach(link => link.remove());
 }
 
 
@@ -1319,16 +1330,22 @@ mediaRecoveryUsed = false;;
 
     startFallbackTimer(session);
 
+    // Native HLS browsers can use the media preload hint after a channel is selected.
+    // No stream is fetched before the user chooses a channel.
+    video.preload = "auto";
+
     if (window.Hls && Hls.isSupported()) {
 
         const player = new Hls({
     startPosition: -1,
+    startLevel: -1,
 
-    // Buffer optimization
-    maxBufferLength: 10,
-    maxMaxBufferLength: 20,
-    maxBufferSize: 20 * 1000 * 1000,
-    backBufferLength: 5,
+    // Start with a smaller buffer so playback can begin sooner, while
+    // retaining enough headroom to avoid overly aggressive rebuffering.
+    maxBufferLength: 6,
+    maxMaxBufferLength: 12,
+    maxBufferSize: 15 * 1000 * 1000,
+    backBufferLength: 3,
 
     // Live stream settings.
     // This source uses ordinary 9-second MPEG-TS segments, not LL-HLS parts.
@@ -1342,17 +1359,17 @@ mediaRecoveryUsed = false;;
     // Faster manifest connection
     manifestLoadingMaxRetry: 1,
     manifestLoadingRetryDelay: 500,
-    manifestLoadingTimeOut: 7000,
+    manifestLoadingTimeOut: 5000,
 
     // Faster quality-level loading
     levelLoadingMaxRetry: 1,
     levelLoadingRetryDelay: 500,
-    levelLoadingTimeOut: 7000,
+    levelLoadingTimeOut: 5000,
 
     // Faster segment recovery
-    fragLoadingMaxRetry: 2,
+    fragLoadingMaxRetry: 1,
     fragLoadingRetryDelay: 500,
-    fragLoadingTimeOut: 8000,
+    fragLoadingTimeOut: 7000,
 
     // Prepare first segment early
     startFragPrefetch: true,
