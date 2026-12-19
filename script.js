@@ -2826,6 +2826,8 @@ function setupPlaylistDrawer() {
     const closeButton = $("playon-menu-close");
     const aboutBackdrop = $("playon-about-backdrop");
     const aboutClose = $("playon-about-close");
+    const streamBackdrop = $("playon-stream-backdrop");
+    const settingsBackdrop = $("playon-settings-backdrop");
     const playlistPanel = $("playlist-panel");
     if (!button || !menu || !backdrop || button.dataset.ready === "true") return;
     button.dataset.ready = "true";
@@ -2870,6 +2872,78 @@ function setupPlaylistDrawer() {
     aboutBackdrop?.addEventListener("click", event => {
         if (event.target === aboutBackdrop) closeAbout();
     });
+    const closeTool = backdrop => {
+        backdrop?.classList.remove("is-open");
+        backdrop?.setAttribute("aria-hidden", "true");
+    };
+    const formatMonitorTime = value => {
+        const seconds = Math.max(0, Math.floor(value || 0));
+        return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" +
+            String(seconds % 60).padStart(2, "0");
+    };
+    const updateStreamMonitor = () => {
+        const channel = getPlayingChannel();
+        const active = !!channel && !video.paused && video.readyState >= 2;
+        $("monitor-dot")?.classList.toggle("is-live", active);
+        $("monitor-status").textContent = !channel ? "No stream selected" :
+            active ? "Streaming" : video.paused ? "Paused / Buffering" : "Connecting";
+        $("monitor-channel").textContent = channel?.name || "—";
+        $("monitor-playback").textContent = video.paused ? "Paused" :
+            video.readyState >= 3 ? "Playing" : channel ? "Loading" : "Idle";
+        $("monitor-resolution").textContent = video.videoWidth && video.videoHeight
+            ? video.videoWidth + " × " + video.videoHeight : "Not available";
+        $("monitor-time").textContent = formatMonitorTime(video.currentTime);
+        $("monitor-volume").textContent = Math.round(video.volume * 100) + (video.muted ? "% (Muted)" : "%");
+        $("monitor-network").textContent = ["Empty", "Idle", "Loading", "No source", "Ready"][video.networkState] || "Unknown";
+    };
+    let monitorTimer = null;
+    const openStreamMonitor = () => {
+        streamBackdrop?.classList.add("is-open");
+        streamBackdrop?.setAttribute("aria-hidden", "false");
+        updateStreamMonitor();
+        if (monitorTimer) clearInterval(monitorTimer);
+        monitorTimer = setInterval(updateStreamMonitor, 1000);
+    };
+    const openSettings = () => {
+        settingsBackdrop?.classList.add("is-open");
+        settingsBackdrop?.setAttribute("aria-hidden", "false");
+        settingsBackdrop?.querySelectorAll("[data-video-mode]").forEach(option => {
+            option.classList.toggle("active", option.dataset.videoMode === currentVideoMode);
+        });
+    };
+    [streamBackdrop, settingsBackdrop].forEach(backdrop => {
+        backdrop?.querySelector("[data-tool-close]")?.addEventListener("click", () => {
+            closeTool(backdrop);
+            if (backdrop === streamBackdrop && monitorTimer) {
+                clearInterval(monitorTimer);
+                monitorTimer = null;
+            }
+        });
+        backdrop?.addEventListener("click", event => {
+            if (event.target === backdrop) {
+                closeTool(backdrop);
+                if (backdrop === streamBackdrop && monitorTimer) {
+                    clearInterval(monitorTimer);
+                    monitorTimer = null;
+                }
+            }
+        });
+    });
+    $("monitor-reload")?.addEventListener("click", () => {
+        const channel = getPlayingChannel();
+        if (channel) playChannel(currentChannelIndex);
+        else if (typeof playONRemoteToast === "function") playONRemoteToast("Select a channel first");
+        updateStreamMonitor();
+    });
+    settingsBackdrop?.querySelectorAll("[data-video-mode]").forEach(option => {
+        option.addEventListener("click", () => {
+            setVideoMode(option.dataset.videoMode);
+            settingsBackdrop.querySelectorAll("[data-video-mode]").forEach(button => {
+                button.classList.toggle("active", button === option);
+            });
+        });
+    });
+
 
     menu.querySelectorAll('a[href^="#"]').forEach(link => {
         link.addEventListener("click", () => {
@@ -2912,6 +2986,14 @@ function setupPlaylistDrawer() {
                 }
                 return;
             }
+            if (action === "stream-monitor") {
+                openStreamMonitor();
+                return;
+            }
+            if (action === "settings") {
+                openSettings();
+                return;
+            }
             if (action === "about") {
                 aboutBackdrop?.classList.add("is-open");
                 aboutBackdrop?.setAttribute("aria-hidden", "false");
@@ -2924,6 +3006,9 @@ function setupPlaylistDrawer() {
             closeMenu();
             closePlaylistDrawer();
             closeAbout();
+            closeTool(streamBackdrop);
+            closeTool(settingsBackdrop);
+            if (monitorTimer) { clearInterval(monitorTimer); monitorTimer = null; }
         }
     });
 }
