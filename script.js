@@ -1046,6 +1046,41 @@ function updateChannelCount() {
     channelCount.textContent = `${count.toLocaleString()} CHANNELS`;
 }
 
+(function setupPlayONTVMode() {
+    let saved = false;
+    try { saved = localStorage.getItem("playon_tv_mode") === "1"; } catch (_) {}
+    document.body.classList.toggle("playon-tv-mode", saved);
+    document.addEventListener("keydown", event => {
+        if (!document.body.classList.contains("playon-tv-mode")) return;
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target?.isContentEditable) return;
+        const key = event.key;
+        if (key === "Escape") return;
+        if (key === "Backspace" || key === "BrowserBack") {
+            event.preventDefault();
+            if (document.fullscreenElement) document.exitFullscreen?.().catch?.(() => {});
+            else document.querySelector("#playlist-menu-btn")?.click();
+            return;
+        }
+        const items = [...document.querySelectorAll("#channels .channel")];
+        if (!items.length) return;
+        let index = items.indexOf(document.activeElement?.closest?.("#channels .channel"));
+        if (index < 0) index = Math.max(0, items.findIndex(el => el.classList.contains("selected")));
+        const grid = document.querySelector("#channels");
+        const columns = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length);
+        let next = index;
+        if (key === "ArrowRight") next = Math.min(items.length - 1, index + 1);
+        else if (key === "ArrowLeft") next = Math.max(0, index - 1);
+        else if (key === "ArrowDown") next = Math.min(items.length - 1, index + columns);
+        else if (key === "ArrowUp") next = Math.max(0, index - columns);
+        else if (key === "Enter" || key === " ") { event.preventDefault(); items[index]?.click(); return; }
+        else return;
+        event.preventDefault();
+        items[next]?.focus({preventScroll:true});
+        items[next]?.scrollIntoView({block:"nearest",inline:"nearest"});
+    });
+})();
+
 function renderChannels() {
     if (!channelsBox) return;
 
@@ -3179,6 +3214,15 @@ function setupPlaylistDrawer() {
             const action = item.dataset.menuAction;
             closeMenu();
 
+            if (action === "tv-mode") {
+                const enabled = !document.body.classList.contains("playon-tv-mode");
+                document.body.classList.toggle("playon-tv-mode", enabled);
+                try { localStorage.setItem("playon_tv_mode", enabled ? "1" : "0"); } catch (_) {}
+                if (typeof playONRemoteToast === "function") playONRemoteToast(enabled ? "TV Mode enabled · use arrows and OK" : "TV Mode disabled");
+                const target = document.querySelector("#channels .channel.selected") || document.querySelector("#channels .channel");
+                if (enabled) target?.focus();
+                return;
+            }
             if (action === "servers" || action === "my-playlists") {
                 openPlaylistDrawer();
                 return;
