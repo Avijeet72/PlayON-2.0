@@ -62,10 +62,11 @@ const MAX_NETWORK_RETRIES = 2;
 
 // Persistent PlayON preferences. Stored locally in this browser only.
 const PLAYON_SETTINGS_KEY = "playon_preferences_v1";
-const playONSettingsDefaults = { volume:70, remember:true, autoFullscreen:false, reconnect:true, shortcuts:true, lightTheme:false, videoMode:"stretch" };
+const playONSettingsDefaults = { volume:70, remember:true, autoFullscreen:false, reconnect:true, shortcuts:true, lightTheme:false, amoledTheme:false, autoNext:false, compactList:false, videoMode:"stretch" };
 let playONSettings = (() => { try { return { ...playONSettingsDefaults, ...JSON.parse(localStorage.getItem(PLAYON_SETTINGS_KEY) || "{}") }; } catch { return { ...playONSettingsDefaults }; } })();
 function savePlayONSettings() { try { localStorage.setItem(PLAYON_SETTINGS_KEY, JSON.stringify(playONSettings)); } catch (error) { console.warn("PlayON settings could not be saved", error); } }
 function applyPlayONTheme() { document.body.classList.toggle("playon-light-theme", !!playONSettings.lightTheme); }
+function applyPlayONAmoledTheme() { document.body.classList.toggle("playon-amoled-theme", !!playONSettings.amoledTheme); }
 
 const $ = id => document.getElementById(id);
 
@@ -3057,11 +3058,20 @@ function setupPlaylistDrawer() {
     const openSettings = () => {
         settingsBackdrop?.classList.add("is-open");
         settingsBackdrop?.setAttribute("aria-hidden", "false");
-    
-    $("settings-volume")?.addEventListener("input", event => { playONSettings.volume = Number(event.target.value); $("settings-volume-value").textContent = playONSettings.volume + "%"; video.volume = playONSettings.volume / 100; savePlayONSettings(); });
-    [["settings-remember","remember"],["settings-autofullscreen","autoFullscreen"],["settings-reconnect","reconnect"],["settings-shortcuts","shortcuts"],["settings-theme","lightTheme"]].forEach(([id,key]) => $(id)?.addEventListener("change", event => { playONSettings[key] = event.target.checked; savePlayONSettings(); if (key === "lightTheme") applyPlayONTheme(); }));
-
-    settingsBackdrop?.querySelectorAll("[data-video-mode]").forEach(option => {
+        const values = {
+            "settings-volume": playONSettings.volume,
+            "settings-remember": playONSettings.remember,
+            "settings-autofullscreen": playONSettings.autoFullscreen,
+            "settings-reconnect": playONSettings.reconnect,
+            "settings-shortcuts": playONSettings.shortcuts,
+            "settings-theme": playONSettings.lightTheme,
+            "settings-amoled": playONSettings.amoledTheme,
+            "settings-autonext": playONSettings.autoNext,
+            "settings-compact": playONSettings.compactList
+        };
+        Object.entries(values).forEach(([id,value]) => { const control = $(id); if (control) control.type === "checkbox" ? control.checked = !!value : control.value = value; });
+        $("settings-volume-value").textContent = playONSettings.volume + "%";
+        settingsBackdrop?.querySelectorAll("[data-video-mode]").forEach(option => {
             option.classList.toggle("active", option.dataset.videoMode === currentVideoMode);
         });
     };
@@ -3083,6 +3093,64 @@ function setupPlaylistDrawer() {
             }
         });
     });
+    // Bind settings controls once, rather than adding duplicate listeners every time the panel opens.
+    $("settings-volume")?.addEventListener("input", event => {
+        playONSettings.volume = Number(event.target.value);
+        $("settings-volume-value").textContent = playONSettings.volume + "%";
+        video.volume = playONSettings.volume / 100;
+        savePlayONSettings();
+    });
+    [["settings-remember","remember"],["settings-autofullscreen","autoFullscreen"],["settings-reconnect","reconnect"],["settings-shortcuts","shortcuts"],["settings-theme","lightTheme"],["settings-amoled","amoledTheme"],["settings-autonext","autoNext"],["settings-compact","compactList"]].forEach(([id,key]) => {
+        $(id)?.addEventListener("change", event => {
+            playONSettings[key] = event.target.checked;
+            if (key === "lightTheme" && event.target.checked) playONSettings.amoledTheme = false;
+            if (key === "amoledTheme" && event.target.checked) playONSettings.lightTheme = false;
+            savePlayONSettings();
+            applyPlayONTheme();
+            applyPlayONAmoledTheme();
+            document.body.classList.toggle("playon-compact-channels", !!playONSettings.compactList);
+            if (key === "lightTheme" || key === "amoledTheme") {
+                const light = $("settings-theme"), amoled = $("settings-amoled");
+                if (light) light.checked = !!playONSettings.lightTheme;
+                if (amoled) amoled.checked = !!playONSettings.amoledTheme;
+            }
+        });
+    });
+    $("settings-export")?.addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify({ app:"PlayON", version:1, preferences:playONSettings }, null, 2)], {type:"application/json"});
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url; link.download = "playon-settings-backup.json"; link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    $("settings-import-trigger")?.addEventListener("click", () => $("settings-import-file")?.click());
+    $("settings-import-file")?.addEventListener("change", async event => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        try {
+            const backup = JSON.parse(await file.text());
+            const imported = backup?.preferences;
+            if (!imported || typeof imported !== "object" || Array.isArray(imported)) throw new Error("Invalid PlayON settings backup");
+            playONSettings = { ...playONSettingsDefaults, ...imported };
+            savePlayONSettings();
+            video.volume = Math.max(0, Math.min(1, Number(playONSettings.volume) / 100));
+            currentVideoMode = playONSettings.videoMode === "fit" ? "fit" : "stretch";
+            setVideoMode(currentVideoMode);
+            applyPlayONTheme();
+            applyPlayONAmoledTheme();
+            document.body.classList.toggle("playon-compact-channels", !!playONSettings.compactList);
+            openSettings();
+            if (typeof playONRemoteToast === "function") playONRemoteToast("Settings restored");
+        } catch (error) {
+            console.warn("PlayON settings import failed:", error);
+            if (typeof playONRemoteToast === "function") playONRemoteToast("Invalid settings backup");
+        }
+        event.target.value = "";
+    });
+    video.addEventListener("ended", () => {
+        if (playONSettings.autoNext) nextChannel();
+    });
+
     $("monitor-reload")?.addEventListener("click", () => {
         const channel = getPlayingChannel();
         if (channel) playChannel(currentChannelIndex);
@@ -3194,6 +3262,8 @@ loadSavedServers();
     currentVideoMode = playONSettings.videoMode || currentVideoMode;
     video.volume = Math.max(0, Math.min(1, Number(playONSettings.volume) / 100));
     applyPlayONTheme();
+    applyPlayONAmoledTheme();
+    document.body.classList.toggle("playon-compact-channels", !!playONSettings.compactList);
     setVideoMode(currentVideoMode);
     updateClearButton();
 
