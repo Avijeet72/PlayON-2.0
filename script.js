@@ -2092,57 +2092,152 @@ function prepareScreenControls() {
 
 function setupTouchVolumeGesture() {
     if (!videoContainer || $("playon-volume-hud")) return;
+
     const hud = document.createElement("div");
     hud.id = "playon-volume-hud";
     hud.className = "playon-volume-hud";
     hud.setAttribute("aria-live", "polite");
-    hud.innerHTML = '<span class="playon-volume-hud-icon">🔊</span><strong class="playon-volume-hud-value">70%</strong><span class="playon-volume-hud-track"><span class="playon-volume-hud-fill"></span></span>';
+    hud.innerHTML = '<span class="playon-volume-hud-icon">🔊</span><strong class="playon-volume-hud-value">100%</strong><span class="playon-volume-hud-track"><span class="playon-volume-hud-fill"></span></span>';
     videoContainer.appendChild(hud);
+
     const icon = hud.querySelector(".playon-volume-hud-icon");
     const value = hud.querySelector(".playon-volume-hud-value");
     const fill = hud.querySelector(".playon-volume-hud-fill");
-    let gesture = null, hideTimer = null;
+    let gesture = null;
+    let hideTimer = null;
+    let audioContext = null;
+    let gainNode = null;
+    let mediaSource = null;
+    let audioGain = 1;
+
+    const canUseAudioGraph = () => {
+        // HLS.js and MPEG-TS fetch media through CORS-enabled requests.
+        // Native cross-origin media is left untouched because Web Audio
+        // would otherwise silence streams whose origin does not allow CORS.
+        if (hls || mpegtsPlayer) return true;
+        try {
+            const channel = getPlayingChannel();
+            return !!channel && new URL(channel.url, location.href).origin === location.origin;
+        } catch (_) {
+            return false;
+        }
+    };
+
+    const ensureAudioGraph = () => {
+        if (gainNode && audioContext) {
+            if (audioContext.state === "suspended") audioContext.resume().catch(console.warn);
+            return true;
+        }
+        if (!canUseAudioGraph()) return false;
+
+        try {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return false;
+
+            audioContext = new AudioContextClass();
+            mediaSource = audioContext.createMediaElementSource(video);
+            gainNode = audioContext.createGain();
+            mediaSource.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            audioGain = video.muted ? 0 : Math.max(0, video.volume);
+            gainNode.gain.value = audioGain;
+            video.volume = 1;
+            video.muted = false;
+
+            if (audioContext.state === "suspended") {
+                audioContext.resume().catch(error => console.warn("PlayON audio context resume failed:", error));
+            }
+            return true;
+        } catch (error) {
+            console.warn("PlayON touch volume audio graph unavailable:", error);
+            try { mediaSource?.disconnect(); } catch (_) {}
+            try { gainNode?.disconnect(); } catch (_) {}
+            try { audioContext?.close(); } catch (_) {}
+            audioContext = null;
+            gainNode = null;
+            mediaSource = null;
+            return false;
+        }
+    };
+
+    const applyGain = next => {
+        audioGain = Math.max(0, Math.min(2.5, next));
+        if (gainNode && audioContext) {
+            gainNode.gain.setTargetAtTime(audioGain, audioContext.currentTime, 0.025);
+            video.volume = 1;
+            video.muted = false;
+        }
+        render();
+    };
+
     const render = () => {
-        const percent = Math.round((video.muted ? 0 : video.volume) * 100);
+        const percent = Math.round(audioGain * 100);
         value.textContent = percent + "%";
-        fill.style.width = percent + "%";
+        fill.style.width = Math.min(100, percent / 2.5 * 100) + "%";
         icon.textContent = percent === 0 ? "🔇" : percent < 50 ? "🔉" : "🔊";
     };
+
     const reveal = () => {
         clearTimeout(hideTimer);
         hud.classList.add("is-visible");
         render();
         hideTimer = setTimeout(() => hud.classList.remove("is-visible"), 1200);
     };
-    video.addEventListener("volumechange", render);
+
+    video.addEventListener("volumechange", () => {
+        if (!gainNode) {
+            audioGain = video.muted ? 0 : video.volume;
+            render();
+        }
+    });
+
     videoContainer.addEventListener("pointerdown", event => {
         if (event.pointerType !== "touch" || event.button !== 0) return;
         const rect = videoContainer.getBoundingClientRect();
         if (event.clientX < rect.right - rect.width * 0.22) return;
         if (event.target.closest("button, input, .playon-volume-hud")) return;
-        gesture = { id:event.pointerId, startY:event.clientY, startVolume:video.muted ? 0 : video.volume, active:false };
-    }, { passive:true });
+
+        // Initialize/resume Web Audio directly from the user's gesture.
+        if (!ensureAudioGraph()) {
+            hud.querySelector(".playon-volume-hud-value").textContent = "N/A";
+            hud.classList.add("is-visible");
+            clearTimeout(hideTimer);
+            hideTimer = setTimeout(() => hud.classList.remove("is-visible"), 1600);
+            return;
+        }
+
+        gesture = {
+            id: event.pointerId,
+            startY: event.clientY,
+            startVolume: audioGain,
+            active: false
+        };
+    }, { passive: true });
+
     videoContainer.addEventListener("pointermove", event => {
         if (!gesture || gesture.id !== event.pointerId) return;
         const deltaY = gesture.startY - event.clientY;
         if (!gesture.active && Math.abs(deltaY) < 12) return;
+
         gesture.active = true;
         event.preventDefault();
+
         const rect = videoContainer.getBoundingClientRect();
-        const change = deltaY / Math.max(180, rect.height) * 1.25;
-        const next = Math.max(0, Math.min(1, gesture.startVolume + change));
-        video.volume = next;
-        video.muted = next === 0;
+        const change = deltaY / Math.max(180, rect.height) * 1.8;
+        applyGain(gesture.startVolume + change);
         reveal();
-    }, { passive:false });
+    }, { passive: false });
+
     const finish = event => {
         if (gesture && gesture.id === event.pointerId) {
             if (gesture.active) reveal();
             gesture = null;
         }
     };
-    videoContainer.addEventListener("pointerup", finish, { passive:true });
-    videoContainer.addEventListener("pointercancel", finish, { passive:true });
+
+    videoContainer.addEventListener("pointerup", finish, { passive: true });
+    videoContainer.addEventListener("pointercancel", finish, { passive: true });
     render();
 }
 
