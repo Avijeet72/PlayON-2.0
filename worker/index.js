@@ -31,9 +31,14 @@ export default {
       const response = await stub.fetch(`https://remote-room.internal/create?room=${encodeURIComponent(room)}`, {
         method: "POST"
       });
+      const headers = new Headers(response.headers);
+      headers.set("Access-Control-Allow-Origin", "*");
+      headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      headers.set("Access-Control-Allow-Headers", "Content-Type");
+
       return new Response(response.body, {
         status: response.status,
-        headers: { ...Object.fromEntries(response.headers), ...CORS_HEADERS }
+        headers
       });
     }
 
@@ -52,9 +57,14 @@ export default {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin })
       });
+      const headers = new Headers(response.headers);
+      headers.set("Access-Control-Allow-Origin", "*");
+      headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      headers.set("Access-Control-Allow-Headers", "Content-Type");
+
       return new Response(response.body, {
         status: response.status,
-        headers: { ...Object.fromEntries(response.headers), ...CORS_HEADERS }
+        headers
       });
     }
 
