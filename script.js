@@ -57,7 +57,7 @@ let playONActiveCategory = "all";
 
 const STREAM_START_TIMEOUT = 8000;
 const NETWORK_RETRY_DELAY = 500;
-const MAX_NETWORK_RETRIES = 1;
+const MAX_NETWORK_RETRIES = 2;
 
 const $ = id => document.getElementById(id);
 
@@ -72,6 +72,8 @@ const searchStatus = $("search-status");
 const clearSearchButton = $("clear-search");
 
 let hls = null;
+let mpegtsPlayer = null;
+let engineFallbackTried = false;
 let servers = [];
 let channelList = [];
 let activeServerId = null;
@@ -1261,10 +1263,7 @@ function tryNextFallback(session) {
 
     clearStartupTimer();
 
-    if (hls) {
-        hls.destroy();
-        hls = null;
-    }
+    destroyPlaybackEngines();
 
     video.pause();
     video.removeAttribute("src");
@@ -1295,6 +1294,82 @@ function tryNextFallback(session) {
     renderServerTabs();
 }
 
+function destroyPlaybackEngines() {
+    if (hls) {
+        try { hls.destroy(); } catch (error) { console.warn("HLS cleanup:", error); }
+        hls = null;
+    }
+
+    if (mpegtsPlayer) {
+        try {
+            mpegtsPlayer.pause();
+            mpegtsPlayer.unload();
+            mpegtsPlayer.detachMediaElement();
+            mpegtsPlayer.destroy();
+        } catch (error) {
+            console.warn("MPEG-TS cleanup:", error);
+        }
+        mpegtsPlayer = null;
+    }
+}
+
+function isDirectTransportStream(url) {
+    try {
+        const path = new URL(url, window.location.href).pathname.toLowerCase();
+        return /\.(ts|m2ts|mts)$/.test(path);
+    } catch {
+        return /\.(ts|m2ts|mts)(?:$|[?#])/i.test(String(url));
+    }
+}
+
+function startNativeStream(channel, session) {
+    video.src = channel.url;
+
+    video.addEventListener("loadedmetadata", () => {
+        if (session !== playbackSession) return;
+        seekToLiveEdge();
+    }, { once: true });
+
+    video.addEventListener("playing", () => {
+        onPlaybackStarted(session, null);
+    }, { once: true });
+
+    video.addEventListener("error", () => {
+        if (session === playbackSession) {
+            console.warn("PlayON: Native media playback failed.", video.error?.code);
+            tryNextFallback(session);
+        }
+    }, { once: true });
+
+    video.play().catch(error => {
+        console.warn("PlayON: Native playback request failed:", error);
+        // The media error event or startup timer will move to the next option.
+    });
+}
+
+function tryNativeEngineFallback(channel, session) {
+    if (engineFallbackTried || session !== playbackSession) return false;
+
+    const nativeHls = video.canPlayType("application/vnd.apple.mpegurl") ||
+        video.canPlayType("application/x-mpegURL");
+
+    // Direct TS may be natively supported by some browsers/devices.
+    const nativeDirect = isDirectTransportStream(channel.url) &&
+        video.canPlayType("video/mp2t");
+
+    if (!nativeHls && !nativeDirect) return false;
+
+    engineFallbackTried = true;
+    console.info("PlayON: Trying browser-native playback engine.");
+
+    destroyPlaybackEngines();
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    startNativeStream(channel, session);
+    return true;
+}
+
 function startChannelAttempt(index, session) {
     if (session !== playbackSession) return;
 
@@ -1305,14 +1380,11 @@ function startChannelAttempt(index, session) {
         return;
     }
 
-currentAttemptIndex = index;
-currentChannelIndex = index;
-
-// Keep the originally selected server for channel navigation.
-// Fallback servers are used only for the current channel.
-
-networkRetryCount = 0;
-mediaRecoveryUsed = false;;
+    currentAttemptIndex = index;
+    currentChannelIndex = index;
+    networkRetryCount = 0;
+    mediaRecoveryUsed = false;
+    engineFallbackTried = false;
 
     channelName.textContent = channel.name;
 
@@ -1320,63 +1392,91 @@ mediaRecoveryUsed = false;;
     renderChannels();
     updateChannelCount();
 
-    if (hls) {
-        hls.destroy();
-        hls = null;
-    }
-
+    destroyPlaybackEngines();
     video.pause();
     video.removeAttribute("src");
     video.load();
 
     startFallbackTimer(session);
-
-    // Native HLS browsers can use the media preload hint after a channel is selected.
-    // No stream is fetched before the user chooses a channel.
     video.preload = "auto";
 
-    if (window.Hls && Hls.isSupported()) {
+    // Direct MPEG-TS streams need an MPEG-TS demuxer in browsers that
+    // do not natively understand the transport stream container.
+    if (isDirectTransportStream(channel.url) &&
+        window.mpegts &&
+        mpegts.isSupported()) {
+
+        try {
+            const player = mpegts.createPlayer({
+                type: "mpegts",
+                isLive: true,
+                url: channel.url
+            }, {
+                enableWorker: true,
+                enableStashBuffer: true,
+                stashInitialSize: 128 * 1024,
+                autoCleanupSourceBuffer: true,
+                lazyLoad: false
+            });
+
+            mpegtsPlayer = player;
+            player.attachMediaElement(video);
+
+            player.on(mpegts.Events.ERROR, (type, detail, info) => {
+                if (session !== playbackSession || mpegtsPlayer !== player) return;
+                console.warn("PlayON MPEG-TS error:", type, detail, info || "");
+                if (!tryNativeEngineFallback(channel, session)) {
+                    tryNextFallback(session);
+                }
+            });
+
+            video.addEventListener("playing", () => {
+                if (session === playbackSession && mpegtsPlayer === player) {
+                    onPlaybackStarted(session, null);
+                }
+            }, { once: true });
+
+            player.load();
+            player.play().catch(error => {
+                console.warn("PlayON MPEG-TS play request failed:", error);
+            });
+        } catch (error) {
+            console.warn("PlayON: MPEG-TS engine could not start:", error);
+            if (!tryNativeEngineFallback(channel, session)) {
+                tryNextFallback(session);
+            }
+        }
+    } else if (window.Hls && Hls.isSupported()) {
 
         const player = new Hls({
-    startPosition: -1,
-    startLevel: -1,
+            startPosition: -1,
+            startLevel: -1,
 
-    // Start with a smaller buffer so playback can begin sooner, while
-    // retaining enough headroom to avoid overly aggressive rebuffering.
-    maxBufferLength: 6,
-    maxMaxBufferLength: 12,
-    maxBufferSize: 15 * 1000 * 1000,
-    backBufferLength: 3,
+            // Keep the existing live-sync target unchanged.
+            maxBufferLength: 6,
+            maxMaxBufferLength: 12,
+            maxBufferSize: 15 * 1000 * 1000,
+            backBufferLength: 3,
+            lowLatencyMode: false,
+            liveSyncDurationCount: lowDelayFallbackForSession ? 2 : 1.5,
+            liveMaxLatencyDurationCount: lowDelayFallbackForSession ? 6 : 4,
+            maxLiveSyncPlaybackRate: lowDelayFallbackForSession ? 1.2 : 1.08,
 
-    // Live stream settings.
-    // This source uses ordinary 9-second MPEG-TS segments, not LL-HLS parts.
-    // Trial target: 1.5 segments (about 13.5 seconds for this source).
-    // If repeated stalls occur, the session is restarted with the safer 2-segment target.
-    lowLatencyMode: false,
-    liveSyncDurationCount: lowDelayFallbackForSession ? 2 : 1.5,
-    liveMaxLatencyDurationCount: lowDelayFallbackForSession ? 6 : 4,
-    maxLiveSyncPlaybackRate: lowDelayFallbackForSession ? 1.2 : 1.08,
+            // Give slow IPTV origins more than one chance to return manifests
+            // and segments before switching to another source.
+            manifestLoadingMaxRetry: 2,
+            manifestLoadingRetryDelay: 800,
+            manifestLoadingTimeOut: 10000,
+            levelLoadingMaxRetry: 2,
+            levelLoadingRetryDelay: 800,
+            levelLoadingTimeOut: 10000,
+            fragLoadingMaxRetry: 3,
+            fragLoadingRetryDelay: 800,
+            fragLoadingTimeOut: 12000,
 
-    // Faster manifest connection
-    manifestLoadingMaxRetry: 1,
-    manifestLoadingRetryDelay: 500,
-    manifestLoadingTimeOut: 5000,
-
-    // Faster quality-level loading
-    levelLoadingMaxRetry: 1,
-    levelLoadingRetryDelay: 500,
-    levelLoadingTimeOut: 5000,
-
-    // Faster segment recovery
-    fragLoadingMaxRetry: 1,
-    fragLoadingRetryDelay: 500,
-    fragLoadingTimeOut: 7000,
-
-    // Prepare first segment early
-    startFragPrefetch: true,
-
-    enableWorker: true
-});
+            startFragPrefetch: true,
+            enableWorker: true
+        });
 
         hls = player;
 
@@ -1384,15 +1484,13 @@ mediaRecoveryUsed = false;;
             if (session !== playbackSession || hls !== player) return;
 
             video.play().catch(error => {
-                console.warn("Playback error:", error);
+                console.warn("PlayON HLS play request failed:", error);
             });
         });
 
         player.on(Hls.Events.ERROR, (_event, data) => {
             if (session !== playbackSession || hls !== player) return;
 
-            // Auto-rollback only after repeated stalls during the experimental
-            // low-delay trial. One isolated stall is not enough to trigger it.
             if (
                 !data.fatal &&
                 !lowDelayFallbackForSession &&
@@ -1407,28 +1505,16 @@ mediaRecoveryUsed = false;;
 
                 lowDelayStallCount++;
 
-                console.warn(
-                    "PlayON: Experimental low-delay buffer stall",
-                    lowDelayStallCount,
-                    "/ 3"
-                );
-
                 if (lowDelayStallCount >= 3) {
                     lowDelayFallbackForSession = true;
                     lowDelayStallCount = 0;
                     lowDelayStallWindowStart = 0;
 
-                    console.warn(
-                        "PlayON: Repeated stalls detected. Returning to the safer 2-segment live target."
-                    );
-
-                    player.destroy();
-                    if (hls === player) hls = null;
-
+                    console.warn("PlayON: Repeated stalls. Retrying with the existing safer live target.");
+                    destroyPlaybackEngines();
                     video.pause();
                     video.removeAttribute("src");
                     video.load();
-
                     startChannelAttempt(index, session);
                     return;
                 }
@@ -1436,40 +1522,26 @@ mediaRecoveryUsed = false;;
 
             if (!data.fatal) return;
 
-            console.warn(
-                "HLS fatal error:",
-                data.type,
-                data.details
-            );
+            console.warn("PlayON HLS fatal error:", data.type, data.details);
 
-            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR &&
+                networkRetryCount < MAX_NETWORK_RETRIES) {
+                networkRetryCount++;
+                setTimeout(() => {
+                    if (session === playbackSession && hls === player) {
+                        player.startLoad();
+                    }
+                }, NETWORK_RETRY_DELAY * networkRetryCount);
+                return;
+            }
 
-                if (networkRetryCount < MAX_NETWORK_RETRIES) {
-                    networkRetryCount++;
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaRecoveryUsed) {
+                mediaRecoveryUsed = true;
+                player.recoverMediaError();
+                return;
+            }
 
-                    console.log("Retrying network connection...");
-
-                    setTimeout(() => {
-                        if (session === playbackSession && hls === player) {
-                            player.startLoad();
-                        }
-                    }, NETWORK_RETRY_DELAY);
-
-                } else {
-                    tryNextFallback(session);
-                }
-
-            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
-
-                if (!mediaRecoveryUsed) {
-                    mediaRecoveryUsed = true;
-                    player.recoverMediaError();
-
-                } else {
-                    tryNextFallback(session);
-                }
-
-            } else {
+            if (!tryNativeEngineFallback(channel, session)) {
                 tryNextFallback(session);
             }
         });
@@ -1482,27 +1554,8 @@ mediaRecoveryUsed = false;;
         }, { once: true });
 
     } else {
-
-        video.src = channel.url;
-
-        video.addEventListener("loadedmetadata", () => {
-            if (session !== playbackSession) return;
-            seekToLiveEdge();
-        }, { once: true });
-
-        video.addEventListener("playing", () => {
-            onPlaybackStarted(session, null);
-        }, { once: true });
-
-        video.addEventListener("error", () => {
-            if (session === playbackSession) {
-                tryNextFallback(session);
-            }
-        }, { once: true });
-
-        video.play().catch(error => {
-            console.warn("Native playback error:", error);
-        });
+        // Native HLS path (Safari/iOS) and browser-native MP4/audio streams.
+        startNativeStream(channel, session);
     }
 
     showPlayerNavigation();
@@ -1624,10 +1677,7 @@ function playChannel(index) {
 function stopPlayer() {
     cancelFallback();
 
-    if (hls) {
-        hls.destroy();
-        hls = null;
-    }
+    destroyPlaybackEngines();
 
     video.pause();
     video.removeAttribute("src");
