@@ -1030,22 +1030,21 @@ async async function loadAllServers() {
    CHANNEL DISPLAY
 ========================================== */
 
-function getChannelsForDisplay() {
-    // Preserve the original behavior: show channels from the selected server only.
-    return getActiveChannels();
-}
-
 function updateChannelCount() {
     if (!channelCount) return;
-    channelCount.textContent = `${getChannelsForDisplay().length.toLocaleString()} CHANNELS`;
+
+    const count = getActiveChannels().length;
+    channelCount.textContent = `${count.toLocaleString()} CHANNELS`;
 }
 
 function renderChannels() {
     if (!channelsBox) return;
+
     const query = (searchInput?.value || "").trim().toLowerCase();
+
     channelsBox.innerHTML = "";
 
-    const filtered = getChannelsForDisplay().filter(channel => {
+    const filtered = getActiveChannels().filter(channel => {
         const name = channel.name.toLowerCase();
         if (!name.includes(query)) return false;
         if (playONActiveCategory === "all") return true;
