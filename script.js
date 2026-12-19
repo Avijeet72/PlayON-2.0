@@ -2618,9 +2618,9 @@ function setupSoundToggle() {
     video.addEventListener("volumechange", updateLabel);
     updateLabel();
 
-    // Show the initial SOUND OFF control briefly; after 3 seconds it disappears
-    // permanently for this page session, including after the user turns sound on.
-    scheduleSoundButtonHide();
+    // Start the 3-second countdown when a stream actually begins, not while
+    // the playlist is still loading. A click also restarts the same countdown.
+    video.addEventListener("playing", scheduleSoundButtonHide, { once: true });
 }
 
 /* ==========================================
