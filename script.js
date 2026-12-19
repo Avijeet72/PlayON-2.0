@@ -1031,8 +1031,12 @@ async function loadAllServers() {
 ========================================== */
 
 function getChannelsForDisplay() {
-    // Show the complete collection from every playlist in the All Channels view.
-    return channelList.map((channel, index) => ({ ...channel, index }));
+    // The channel browser should show only the primary Main Server playlist.
+    // Keep original channelList indexes so playback continues to target the right item.
+    const mainServerId = "playon-default-1";
+    return channelList
+        .map((channel, index) => ({ ...channel, index }))
+        .filter(channel => channel.serverId === mainServerId);
 }
 
 function updateChannelCount() {
