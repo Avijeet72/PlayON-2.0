@@ -2467,14 +2467,28 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
 @media(max-width:520px){.playon-about-card{padding:22px 14px 16px}.playon-about-section-content{padding-left:14px}.playon-about-section-trigger{padding:12px 10px}}
 
 
-/* Keep Settings and About close controls pinned while their panels scroll. */
+/* Pinned red close control at the top-right corner of Settings/About panels. */
 .playon-about-close,
 .playon-tool-close {
   position: sticky !important;
-  top: 0;
-  z-index: 30;
+  top: 10px;
+  z-index: 40;
   display: block;
   margin-left: auto;
+  margin-right: 0;
+  margin-top: -8px;
   margin-bottom: -34px;
   flex: 0 0 34px;
+  border: 1px solid rgba(255,255,255,.32) !important;
+  border-radius: 10px;
+  background: linear-gradient(145deg,#ff5555,#c91832) !important;
+  color: #fff !important;
+  box-shadow: 0 4px 16px rgba(220,30,55,.38);
+  cursor: pointer;
+}
+.playon-about-close:hover,
+.playon-tool-close:hover {
+  background: linear-gradient(145deg,#ff7474,#e11d48) !important;
+  color: #fff !important;
+  box-shadow: 0 5px 20px rgba(239,40,65,.5);
 }
