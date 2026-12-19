@@ -28,8 +28,8 @@ const DEFAULT_SERVERS = [
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/neoxinic.m3u"
     },
     {
-        name: "Server 5 - FreeHunter",
-        url: "https://raw.githubusercontent.com/ahan443/FreeHunter/6818129ff8cae015282f65acbf25dce1b927d673/uyycbr.m3u"
+        name: "Server 5 - India",
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Bypass-4.m3u"
     },
     {
         name: "Server 6 - SHIPTV",
