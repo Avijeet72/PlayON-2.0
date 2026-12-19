@@ -3102,6 +3102,19 @@ function setupPlaylistDrawer() {
     aboutBackdrop?.addEventListener("click", event => {
         if (event.target === aboutBackdrop) closeAbout();
     });
+    aboutBackdrop?.querySelectorAll("[data-about-toggle]").forEach(trigger => {
+        trigger.addEventListener("click", () => {
+            const key = trigger.dataset.aboutToggle;
+            const panel = aboutBackdrop.querySelector('[data-about-panel="' + key + '"]');
+            if (!panel) return;
+            const willOpen = panel.hidden;
+            panel.hidden = !willOpen;
+            trigger.classList.toggle("is-active", willOpen);
+            trigger.setAttribute("aria-expanded", String(willOpen));
+            const indicator = trigger.querySelector("b");
+            if (indicator) indicator.textContent = willOpen ? "−" : "+";
+        });
+    });
     const closeTool = backdrop => {
         backdrop?.classList.remove("is-open");
         backdrop?.setAttribute("aria-hidden", "true");
