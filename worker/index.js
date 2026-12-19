@@ -28,7 +28,7 @@ export default {
       const room = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
       const id = env.REMOTE_ROOM.idFromName(room);
       const stub = env.REMOTE_ROOM.get(id);
-      const response = await stub.fetch("https://remote-room.internal/create", {
+      const response = await stub.fetch(`https://remote-room.internal/create?room=${encodeURIComponent(room)}`, {
         method: "POST"
       });
       return new Response(response.body, {
@@ -87,7 +87,9 @@ export class RemoteRoom {
         remoteToken: null,
         createdAt: Date.now()
       });
-      return json({ room: this.ctx.id.name, pin, hostToken });
+      const roomId = url.searchParams.get("room");
+      if (!roomId || !/^[a-f0-9]{12}$/i.test(roomId)) return json({ error: "Invalid room ID" }, 400);
+      return json({ room: roomId, pin, hostToken });
     }
 
     if (url.pathname === "/join" && request.method === "POST") {
