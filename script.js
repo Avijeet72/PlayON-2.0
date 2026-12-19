@@ -346,20 +346,21 @@ function createServerManager() {
     manager.id = "playon-server-manager";
 
     manager.innerHTML = `
-        <h3 class="server-heading">Playlist Servers</h3>
+        <h3 class="server-heading">My Playlists &amp; Servers</h3>
+        <p class="server-hint">Add your own IPTV playlist by URL or upload an M3U / M3U8 file. Your saved playlists stay on this device.</p>
 
         <form id="server-add-form">
             <input id="server-name-input"
-                type="text" placeholder="Server name" required>
+                type="text" placeholder="Playlist name" required>
 
             <input id="server-url-input"
-                type="url" placeholder="Paste M3U playlist URL" required>
+                type="url" placeholder="Paste your M3U / M3U8 playlist URL" required>
 
-            <button type="submit" class="load-btn">+ Add Server</button>
+            <button type="submit" class="load-btn">＋ Add My Playlist</button>
         </form>
 
         <div class="local-playlist-box">
-            <h4>Upload Local Playlist</h4>
+            <h4>Upload Your Playlist File</h4>
 
             <input id="local-playlist-name"
                 type="text" placeholder="Playlist name (optional)">
@@ -372,7 +373,7 @@ function createServerManager() {
                 accept=".m3u,.m3u8" hidden>
 
             <p id="local-upload-status">
-                Select a playlist file from your computer.
+                Choose an M3U / M3U8 file from this device.
             </p>
         </div>
 
@@ -383,7 +384,7 @@ function createServerManager() {
         <div id="server-list"></div>
 
         <p class="server-hint">
-            Five default servers included. Add unlimited playlists.
+            Your custom playlists are saved on this device. Default servers are also available.
         </p>
     `;
 
@@ -2832,7 +2833,7 @@ function setupPlaylistDrawer() {
             const action = item.dataset.menuAction;
             closeMenu();
 
-            if (action === "servers") {
+            if (action === "servers" || action === "my-playlists") {
                 openPlaylistDrawer();
                 return;
             }
