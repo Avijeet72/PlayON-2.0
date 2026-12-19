@@ -2481,9 +2481,9 @@ function installNavigationCSS() {
 
 function setupSoundToggle() {
     const button = $("sound-toggle-btn");
-
     if (!button) return;
 
+    // Start muted for browser autoplay policy; TV remotes can enable sound.
     video.muted = true;
 
     button.style.cssText = `
@@ -2504,41 +2504,87 @@ function setupSoundToggle() {
         transition: opacity .4s ease;
     `;
 
-    button.textContent = "🔇 Sound Off";
-
     let hidden = false;
+    const updateLabel = () => {
+        button.textContent = video.muted ? "🔇 Sound Off" : "🔊 Sound On";
+        button.setAttribute("aria-pressed", String(!video.muted));
+    };
+    const enableSound = () => {
+        video.muted = false;
+        video.volume = Math.max(0.7, Number(video.volume) || 0);
+        if (video.paused) video.play().catch(console.warn);
+        updateLabel();
+    };
+    const toggleSound = () => {
+        if (video.muted || video.volume === 0) enableSound();
+        else {
+            video.muted = true;
+            updateLabel();
+        }
+    };
+
+    updateLabel();
 
     function hideSoundButton() {
         if (hidden) return;
-
         hidden = true;
         button.style.opacity = "0";
         button.style.pointerEvents = "none";
-
-        setTimeout(() => {
-            button.style.display = "none";
-        }, 400);
+        setTimeout(() => { button.style.display = "none"; }, 400);
     }
 
-   const hideTimer = setTimeout(hideSoundButton, 300000);
+    const hideTimer = setTimeout(hideSoundButton, 300000);
 
     button.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
-
         clearTimeout(hideTimer);
+        toggleSound();
+    });
 
-        video.muted = false;
-        video.volume = 1;
+    // Android TV remotes commonly report these media/volume key names.
+    document.addEventListener("keydown", event => {
+        const key = event.key;
+        const playerHasFocus = !!event.target?.closest?.("#player-shell") ||
+            document.activeElement === videoContainer ||
+            document.activeElement === playerShell;
 
-        if (video.paused) {
-            video.play().catch(console.warn);
+        if (["AudioVolumeMute", "VolumeMute", "XF86AudioMute", "m", "M"].includes(key)) {
+            event.preventDefault();
+            toggleSound();
+            showPlayerNavigation();
+            return;
         }
 
-        hideSoundButton();
-    }, { once: true });
-}
+        if (["AudioVolumeUp", "VolumeUp", "XF86AudioRaiseVolume"].includes(key)) {
+            event.preventDefault();
+            enableSound();
+            video.volume = Math.min(1, Math.max(0.1, video.volume + 0.1));
+            updateLabel();
+            showPlayerNavigation();
+            return;
+        }
 
+        if (["AudioVolumeDown", "VolumeDown", "XF86AudioLowerVolume"].includes(key)) {
+            event.preventDefault();
+            enableSound();
+            video.volume = Math.max(0, video.volume - 0.1);
+            updateLabel();
+            showPlayerNavigation();
+            return;
+        }
+
+        // On the focused player, OK/Enter is a quick unmute shortcut.
+        if (playerHasFocus && (key === "Enter" || key === "NumpadEnter") && video.muted) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            enableSound();
+            showPlayerNavigation();
+        }
+    }, true);
+
+    video.addEventListener("volumechange", updateLabel);
+}
 
 /* ==========================================
    BUTTON EVENTS
