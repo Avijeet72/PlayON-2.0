@@ -895,7 +895,7 @@ async function loadOneServer(server, activate = false, silent = false) {
 }
 
 
-async function loadAllServers() {
+async async function loadAllServers() {
     const button = $("load-all-servers");
 
     if (button) {
@@ -1031,12 +1031,8 @@ async function loadAllServers() {
 ========================================== */
 
 function getChannelsForDisplay() {
-    // The channel browser should show only the primary Main Server playlist.
-    // Keep original channelList indexes so playback continues to target the right item.
-    const mainServerId = "playon-default-1";
-    return channelList
-        .map((channel, index) => ({ ...channel, index }))
-        .filter(channel => channel.serverId === mainServerId);
+    // Preserve the original behavior: show channels from the selected server only.
+    return getActiveChannels();
 }
 
 function updateChannelCount() {
