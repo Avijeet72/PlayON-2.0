@@ -2492,3 +2492,20 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
   color: #fff !important;
   box-shadow: 0 5px 20px rgba(239,40,65,.5);
 }
+
+
+/* Align the red close buttons flush to the right edge of each scrollable panel. */
+.playon-about-card,
+.playon-tool-card { position: relative; }
+.playon-about-close,
+.playon-tool-close {
+  position: sticky !important;
+  top: 0;
+  right: 0;
+  float: right;
+  clear: both;
+  margin-top: -8px;
+  margin-right: -12px;
+  margin-left: 0;
+  margin-bottom: -34px;
+}
