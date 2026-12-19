@@ -2465,3 +2465,16 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
 .playon-about-developer .playon-about-credit{margin-top:6px}
 .playon-about-footer{margin-top:14px;color:#627d91;font-size:8px;font-weight:800;letter-spacing:1.5px;text-align:center}
 @media(max-width:520px){.playon-about-card{padding:22px 14px 16px}.playon-about-section-content{padding-left:14px}.playon-about-section-trigger{padding:12px 10px}}
+
+
+/* Keep Settings and About close controls pinned while their panels scroll. */
+.playon-about-close,
+.playon-tool-close {
+  position: sticky !important;
+  top: 0;
+  z-index: 30;
+  display: block;
+  margin-left: auto;
+  margin-bottom: -34px;
+  flex: 0 0 34px;
+}
