@@ -1929,3 +1929,13 @@ body.playon-menu-open #player-shell .screen-controls {
   visibility: hidden !important;
   pointer-events: none !important;
 }
+
+
+/* Fullscreen mobile TV: fill all four screen edges. */
+#player-shell:fullscreen #video-container > video,
+#player-shell:-webkit-full-screen #video-container > video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+}
