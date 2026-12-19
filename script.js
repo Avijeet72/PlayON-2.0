@@ -396,7 +396,7 @@ function createServerManager() {
     manager.id = "playon-server-manager";
 
     manager.innerHTML = `
-        <h3 class="server-heading">My Playlists &amp; Servers</h3>
+        <div class="server-manager-heading"><h3 class="server-heading">My Playlists &amp; Servers</h3><button type="button" id="playlist-drawer-close" class="playlist-drawer-close" aria-label="Close My Playlists">×</button></div>
         <p class="server-hint">Add your own IPTV playlist by URL or upload an M3U / M3U8 file. Your saved playlists stay on this device.</p>
 
         <form id="server-add-form">
@@ -3133,6 +3133,7 @@ function setupPlaylistDrawer() {
     const closePlaylistDrawer = () => {
         document.body.classList.remove("playlist-drawer-open");
     };
+    playlistPanel?.querySelector("#playlist-drawer-close")?.addEventListener("click", closePlaylistDrawer);
     const openPlaylistDrawer = () => {
         closeMenu();
         if (playlistPanel) document.body.classList.add("playlist-drawer-open");
