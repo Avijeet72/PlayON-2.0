@@ -179,8 +179,6 @@
             </div>
             <div class="screen-controls">
                 <button type="button" id="fullscreen-btn">⛶ Full Screen</button>
-                <button type="button" id="fit-btn" class="active">Fit</button>
-                <button type="button" id="stretch-btn">Stretch</button>
             </div>
             <div class="player-details">
                 <div class="current-channel">
@@ -203,6 +201,10 @@
         <button type="button" class="category-tab" data-category="news">NEWS</button>
         <button type="button" class="category-tab" data-category="sports">SPORTS</button>
         <button type="button" class="category-tab" data-category="entertainment">ENTERTAINMENT</button>
+        <div class="player-mode-tabs" role="group" aria-label="Video display mode">
+            <button type="button" id="fit-btn" class="player-mode-tab active" aria-pressed="true">FIT</button>
+            <button type="button" id="stretch-btn" class="player-mode-tab" aria-pressed="false">STRETCH</button>
+        </div>
     </nav>
 
     <section class="guide-section" id="channel-guide">
