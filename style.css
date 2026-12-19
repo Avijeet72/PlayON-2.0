@@ -2428,3 +2428,20 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
     animation: none !important;
   }
 }
+
+
+/* Keep the channel list visible on shorter desktop screens. The player width
+   follows its capped height so the 16:9 video does not leave large black bars. */
+@media (min-width:701px) {
+  .video-container {
+    width:min(100%, calc(52dvh * 16 / 9), 1280px) !important;
+    max-width:none !important;
+    max-height:none !important;
+    height:auto !important;
+    aspect-ratio:16 / 9 !important;
+    flex:0 0 auto !important;
+  }
+  .player-details {
+    width:min(100%, calc(52dvh * 16 / 9), 1280px) !important;
+  }
+}
