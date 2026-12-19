@@ -2481,8 +2481,8 @@ function setupSoundToggle() {
     const button = $("sound-toggle-btn");
     if (!button) return;
 
-    // Start muted so browsers that restrict autoplay can still start the stream.
-    // As soon as playback begins, attempt to enable audio automatically.
+    // Start muted so autoplay can begin without waiting for a user gesture.
+    // Video playback must never depend on the user enabling sound.
     video.muted = true;
     button.type = "button";
     button.tabIndex = 0;
@@ -2533,9 +2533,7 @@ function setupSoundToggle() {
         if (video.volume === 0) {
             video.volume = Math.max(0.7, Number(playONSettings?.volume || 70) / 100);
         }
-        if (video.paused) {
-            video.play().catch(error => console.warn("PlayON playback needs another OK press:", error));
-        }
+        // Only unmute. Never start, pause, or restart video from this button.
         hideFallback();
         showPlayerNavigation();
     };
@@ -2547,14 +2545,8 @@ function setupSoundToggle() {
     });
 
     video.addEventListener("playing", () => {
-        // First try automatic unmute. If the browser keeps playback muted,
-        // expose a short OK-to-enable fallback for Android TV remotes.
-        video.muted = false;
-        if (video.volume === 0) {
-            video.volume = Math.max(0.7, Number(playONSettings?.volume || 70) / 100);
-        }
-        // Keep a brief fallback prompt visible in case the TV/browser
-        // reports unmuted state but still blocks audible autoplay.
+        // Leave the stream running silently. Sound is optional; enabling it
+        // must never be required for video playback to continue.
         showFallback();
     });
 
