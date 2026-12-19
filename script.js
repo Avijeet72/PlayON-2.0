@@ -2574,12 +2574,12 @@ function installNavigationCSS() {
 
         // Enter/OK activates the focused Sound button using native button behavior.
         // Some TV browsers report the center/OK key as keyCode 23 or 66.
-        if (playerHasFocus && video.muted &&
-            (key === "Enter" || key === "NumpadEnter" || keyCode === 23 || keyCode === 66)) {
-            if (document.activeElement === button || document.activeElement === videoContainer || document.activeElement === playerShell) {
-                event.preventDefault();
-                turnSoundOn();
-            }
+        if (playerHasFocus &&
+            (key === "Enter" || key === "NumpadEnter" || keyCode === 23 || keyCode === 66) &&
+            (document.activeElement === button || document.activeElement === videoContainer || document.activeElement === playerShell)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            toggleSound();
         }
     }, true);
 
