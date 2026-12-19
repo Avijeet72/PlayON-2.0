@@ -2057,3 +2057,18 @@ body.playon-menu-open #player-shell .screen-controls {
 body:has(#playon-settings-backdrop.is-open) #player-shell .screen-controls {
   display: none !important;
 }
+
+
+/* Premium Settings: AMOLED theme and compact channel list. */
+.playon-amoled-theme { background:#000 !important; color:#f1f5f7 !important; }
+.playon-amoled-theme .topbar,
+.playon-amoled-theme .channels-panel,
+.playon-amoled-theme .player-shell,
+.playon-amoled-theme .playlist-panel,
+.playon-amoled-theme .guide-section { background:#050505 !important; border-color:#202020 !important; }
+.playon-amoled-theme .channel,
+.playon-amoled-theme .server-item { background:#090909 !important; border-color:#242424 !important; }
+.playon-compact-channels #channels .channel { min-height:48px !important; padding-top:7px !important; padding-bottom:7px !important; }
+.playon-compact-channels #channels .channel img { width:30px !important; height:30px !important; }
+#playon-settings-backdrop .playon-setting-options button { cursor:pointer; }
+#playon-settings-backdrop .playon-setting-row input[type="file"] { display:none; }
