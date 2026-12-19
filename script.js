@@ -2556,8 +2556,9 @@ function setupSoundToggle() {
         if (video.volume === 0) {
             video.volume = Math.max(0.7, Number(playONSettings?.volume || 70) / 100);
         }
-        if (video.muted) showFallback();
-        else hideFallback();
+        // Keep a brief fallback prompt visible in case the TV/browser
+        // reports unmuted state but still blocks audible autoplay.
+        showFallback();
     });
 
     // Preserve hardware volume-key support without offering a mute toggle.
