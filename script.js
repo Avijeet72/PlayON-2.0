@@ -2090,56 +2090,60 @@ function prepareScreenControls() {
     }
 }
 
-function setupTouchVolumeControl() {
-    if (!videoContainer || $("playon-touch-volume")) return;
-
-    const control = document.createElement("div");
-    control.id = "playon-touch-volume";
-    control.className = "playon-touch-volume";
-    control.setAttribute("aria-label", "Touch volume control");
-
-    const icon = document.createElement("span");
-    icon.className = "playon-touch-volume-icon";
-    icon.textContent = "🔊";
-    icon.setAttribute("aria-hidden", "true");
-
-    const slider = document.createElement("input");
-    slider.type = "range";
-    slider.min = "0";
-    slider.max = "100";
-    slider.step = "1";
-    slider.value = String(Math.round((video.volume || 0) * 100));
-    slider.className = "playon-touch-volume-slider";
-    slider.setAttribute("aria-label", "Volume");
-
-    const value = document.createElement("span");
-    value.className = "playon-touch-volume-value";
-    value.textContent = slider.value + "%";
-
-    const sync = () => {
+function setupTouchVolumeGesture() {
+    if (!videoContainer || $("playon-volume-hud")) return;
+    const hud = document.createElement("div");
+    hud.id = "playon-volume-hud";
+    hud.className = "playon-volume-hud";
+    hud.setAttribute("aria-live", "polite");
+    hud.innerHTML = '<span class="playon-volume-hud-icon">🔊</span><strong class="playon-volume-hud-value">70%</strong><span class="playon-volume-hud-track"><span class="playon-volume-hud-fill"></span></span>';
+    videoContainer.appendChild(hud);
+    const icon = hud.querySelector(".playon-volume-hud-icon");
+    const value = hud.querySelector(".playon-volume-hud-value");
+    const fill = hud.querySelector(".playon-volume-hud-fill");
+    let gesture = null, hideTimer = null;
+    const render = () => {
         const percent = Math.round((video.muted ? 0 : video.volume) * 100);
-        slider.value = String(percent);
         value.textContent = percent + "%";
+        fill.style.width = percent + "%";
         icon.textContent = percent === 0 ? "🔇" : percent < 50 ? "🔉" : "🔊";
     };
-
-    slider.addEventListener("input", event => {
-        event.stopPropagation();
-        const level = Number(slider.value) / 100;
-        video.volume = level;
-        video.muted = level === 0;
-        value.textContent = slider.value + "%";
-        icon.textContent = level === 0 ? "🔇" : level < .5 ? "🔉" : "🔊";
-        showPlayerNavigation();
-    });
-
-    control.addEventListener("pointerdown", event => event.stopPropagation());
-    control.addEventListener("click", event => event.stopPropagation());
-    video.addEventListener("volumechange", sync);
-
-    control.append(icon, slider, value);
-    videoContainer.appendChild(control);
-    sync();
+    const reveal = () => {
+        clearTimeout(hideTimer);
+        hud.classList.add("is-visible");
+        render();
+        hideTimer = setTimeout(() => hud.classList.remove("is-visible"), 1200);
+    };
+    video.addEventListener("volumechange", render);
+    videoContainer.addEventListener("pointerdown", event => {
+        if (event.pointerType !== "touch" || event.button !== 0) return;
+        const rect = videoContainer.getBoundingClientRect();
+        if (event.clientX < rect.right - rect.width * 0.22) return;
+        if (event.target.closest("button, input, .playon-volume-hud")) return;
+        gesture = { id:event.pointerId, startY:event.clientY, startVolume:video.muted ? 0 : video.volume, active:false };
+    }, { passive:true });
+    videoContainer.addEventListener("pointermove", event => {
+        if (!gesture || gesture.id !== event.pointerId) return;
+        const deltaY = gesture.startY - event.clientY;
+        if (!gesture.active && Math.abs(deltaY) < 12) return;
+        gesture.active = true;
+        event.preventDefault();
+        const rect = videoContainer.getBoundingClientRect();
+        const change = deltaY / Math.max(180, rect.height) * 1.25;
+        const next = Math.max(0, Math.min(1, gesture.startVolume + change));
+        video.volume = next;
+        video.muted = next === 0;
+        reveal();
+    }, { passive:false });
+    const finish = event => {
+        if (gesture && gesture.id === event.pointerId) {
+            if (gesture.active) reveal();
+            gesture = null;
+        }
+    };
+    videoContainer.addEventListener("pointerup", finish, { passive:true });
+    videoContainer.addEventListener("pointercancel", finish, { passive:true });
+    render();
 }
 
 function updateFullscreenToggle() {
@@ -3058,7 +3062,7 @@ function initializePlayOn() {
     setupPlaylistDrawer();
 setupPlayONCategoryTabs();
     prepareScreenControls();
-    setupTouchVolumeControl();
+    setupTouchVolumeGesture();
     updateFullscreenToggle();
 
     installNavigationCSS();
