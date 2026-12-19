@@ -1,0 +1,11 @@
+name = "playon-2-0-remote"
+main = "index.js"
+compatibility_date = "2026-12-18"
+
+[[durable_objects.bindings]]
+name = "REMOTE_ROOM"
+class_name = "RemoteRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RemoteRoom"]
