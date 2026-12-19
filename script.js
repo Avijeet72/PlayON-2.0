@@ -2408,7 +2408,7 @@ document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
    Cloudflare Durable Object WebSocket relay
 ========================================== */
 
-const PLAYON_REMOTE_WORKER_URL = "https://playon-2-0-remote.playonlive.workers.dev";
+const PLAYON_REMOTE_WORKER_URL = "https://playon2remote.playon2.workers.dev";
 let playONRemoteSocket = null;
 let playONRemoteRoom = null;
 let playONRemoteHostToken = null;
