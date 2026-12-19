@@ -3050,7 +3050,10 @@ loadSavedServers();
     renderServerList();
     renderServerTabs();
 
-    currentVideoMode = playONSettings.videoMode || currentVideoMode;\n    video.volume = Math.max(0, Math.min(1, Number(playONSettings.volume) / 100));\n    applyPlayONTheme();\n    setVideoMode(currentVideoMode);
+    currentVideoMode = playONSettings.videoMode || currentVideoMode;
+    video.volume = Math.max(0, Math.min(1, Number(playONSettings.volume) / 100));
+    applyPlayONTheme();
+    setVideoMode(currentVideoMode);
     updateClearButton();
 
     hidePlayerNavigation();
@@ -3132,7 +3135,8 @@ document.addEventListener("keydown", event => {
     const active = document.activeElement;
 
     // Do not interfere with typing in search or other inputs.
-    if (isTextInputFocused(active)) return;\n    if (typeof playONSettings !== "undefined" && !playONSettings.shortcuts) return;
+    if (isTextInputFocused(active)) return;
+    if (typeof playONSettings !== "undefined" && !playONSettings.shortcuts) return;
 
     const channelFocused = isTVChannelFocused(active);
     const playerFocused = isTVPlayerFocused(active);
