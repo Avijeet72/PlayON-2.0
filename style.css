@@ -2051,3 +2051,9 @@ body.playon-menu-open #player-shell .screen-controls {
   display: block;
   white-space: nowrap;
 }
+
+
+/* Hide the player Fit/Stretch bar while the Settings panel is open. */
+body:has(#playon-settings-backdrop.is-open) #player-shell .screen-controls {
+  display: none !important;
+}
