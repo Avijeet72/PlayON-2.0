@@ -1854,3 +1854,30 @@ body.playon-menu-open .video-navigation {
   .screen-controls button { flex: 1 1 0 !important; padding: 7px 5px !important; }
   .video-container .player-fullscreen-toggle { width: 34px !important; height: 32px !important; min-width: 34px !important; flex: 0 0 34px !important; }
 }
+
+
+/* Keep Fit and Stretch controls permanently visible and compact. */
+#player-shell .screen-controls {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 5px 0 0 !important;
+}
+#player-shell .screen-controls button:not(.player-fullscreen-toggle) {
+  flex: 0 0 auto !important;
+  min-width: 58px !important;
+  padding: 5px 9px !important;
+  font-size: 9px !important;
+  line-height: 1.15 !important;
+  border-radius: 6px !important;
+}
+@media (max-width: 700px) {
+  #player-shell .screen-controls { gap: 4px !important; padding-top: 4px !important; }
+  #player-shell .screen-controls button:not(.player-fullscreen-toggle) {
+    min-width: 54px !important;
+    padding: 4px 8px !important;
+    font-size: 8px !important;
+  }
+}
