@@ -2158,3 +2158,37 @@ body.playon-light-theme {
   color:#03151a !important;
   box-shadow:0 3px 16px rgba(20,184,166,.22) !important;
 }
+
+
+/* Make the currently playing channel unmistakable. */
+#channels .channel.selected {
+  position:relative !important;
+  background:linear-gradient(145deg,rgba(20,184,166,.30),rgba(7,16,24,.98) 78%) !important;
+  border:2px solid #22d3ee !important;
+  box-shadow:inset 0 0 0 1px rgba(34,211,238,.22),0 0 0 2px rgba(20,184,166,.16),0 0 22px rgba(20,184,166,.28) !important;
+  transform:translateY(-2px) !important;
+}
+#channels .channel.selected .channel-title {
+  color:#a5f3fc !important;
+  font-weight:900 !important;
+}
+#channels .channel.selected::after {
+  content:"● NOW PLAYING" !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:5px !important;
+  margin-top:0 !important;
+  padding:5px 10px !important;
+  border:1px solid rgba(34,211,238,.55) !important;
+  border-radius:999px !important;
+  background:linear-gradient(90deg,#0f766e,#0e7490) !important;
+  color:#ecfeff !important;
+  font-size:9px !important;
+  font-weight:900 !important;
+  letter-spacing:.7px !important;
+  box-shadow:0 0 12px rgba(34,211,238,.2) !important;
+}
+#channels .channel:not(.selected) {
+  opacity:.88;
+}
