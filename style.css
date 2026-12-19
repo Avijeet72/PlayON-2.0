@@ -1786,3 +1786,18 @@ body.playon-menu-open .playon-menu-backdrop { opacity: 1; visibility: visible; p
 .playon-light-theme{background:#edf3f4!important;color:#14232b!important}
 .playon-light-theme .topbar,.playon-light-theme .channels-panel,.playon-light-theme .player-shell,.playon-light-theme .playlist-panel{background:#f8fbfc!important;color:#14232b!important;border-color:#c8d9dc!important}
 .playon-light-theme .channel-title,.playon-light-theme .current-channel h2,.playon-light-theme .guide-heading h2,.playon-light-theme .channel-panel-heading h3{color:#14232b!important}
+
+
+/* Mobile drawer layering and player-control visibility fix */
+.playon-menu-backdrop { z-index: 1290 !important; }
+.playon-menu {
+  z-index: 1300 !important;
+  padding-top: max(22px, env(safe-area-inset-top, 0px) + 16px) !important;
+}
+body.playon-menu-open .screen-controls,
+body.playon-menu-open .player-navigation,
+body.playon-menu-open .video-navigation {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
