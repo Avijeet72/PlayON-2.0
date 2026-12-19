@@ -1,4 +1,4 @@
-name = "playon-2-0-remote"
+name = "playon2remote"
 main = "index.js"
 compatibility_date = "2026-12-18"
 
