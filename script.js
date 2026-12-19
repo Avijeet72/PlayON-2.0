@@ -2585,14 +2585,6 @@ function installNavigationCSS() {
 
     video.addEventListener("volumechange", updateLabel);
     updateLabel();
-}  event.preventDefault();
-            event.stopImmediatePropagation();
-            enableSound();
-            showPlayerNavigation();
-        }
-    }, true);
-
-    video.addEventListener("volumechange", updateLabel);
 }
 
 /* ==========================================
