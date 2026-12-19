@@ -1393,6 +1393,7 @@ function startChannelAttempt(index, session) {
     networkRetryCount = 0;
     mediaRecoveryUsed = false;
     engineFallbackTried = false;
+    const isMainServer = channel.serverId === servers[0]?.id;
 
     channelName.textContent = channel.name;
 
@@ -1422,7 +1423,7 @@ function startChannelAttempt(index, session) {
             }, {
                 enableWorker: true,
                 enableStashBuffer: true,
-                stashInitialSize: 128 * 1024,
+                stashInitialSize: isMainServer ? 128 * 1024 : 64 * 1024,
                 autoCleanupSourceBuffer: true,
                 lazyLoad: false
             });
@@ -1458,31 +1459,36 @@ function startChannelAttempt(index, session) {
 
         const player = new Hls({
             startPosition: -1,
-            startLevel: -1,
+            // Backup playlists start at their lowest available quality so
+            // the first picture can arrive sooner on slower stream hosts.
+            // Main server keeps its original automatic quality selection.
+            startLevel: isMainServer ? -1 : 0,
 
-            // Keep the existing live-sync target unchanged.
-            maxBufferLength: 6,
-            maxMaxBufferLength: 12,
-            maxBufferSize: 15 * 1000 * 1000,
+            // Keep Main Server's tuned buffer unchanged. Use a smaller
+            // initial buffer for backup sources to reduce startup delay.
+            maxBufferLength: isMainServer ? 6 : 3,
+            maxMaxBufferLength: isMainServer ? 12 : 8,
+            maxBufferSize: isMainServer ? 15 * 1000 * 1000 : 10 * 1000 * 1000,
             backBufferLength: 3,
             lowLatencyMode: false,
             liveSyncDurationCount: lowDelayFallbackForSession ? 2 : 1.5,
             liveMaxLatencyDurationCount: lowDelayFallbackForSession ? 6 : 4,
             maxLiveSyncPlaybackRate: lowDelayFallbackForSession ? 1.2 : 1.08,
 
-            // Give slow IPTV origins more than one chance to return manifests
-            // and segments before switching to another source.
-            manifestLoadingMaxRetry: 2,
-            manifestLoadingRetryDelay: 800,
-            manifestLoadingTimeOut: 10000,
-            levelLoadingMaxRetry: 2,
-            levelLoadingRetryDelay: 800,
-            levelLoadingTimeOut: 10000,
-            fragLoadingMaxRetry: 3,
-            fragLoadingRetryDelay: 800,
-            fragLoadingTimeOut: 12000,
+            // Keep Main Server retry behaviour unchanged. Backup streams
+            // fail over sooner instead of waiting through long retry windows.
+            manifestLoadingMaxRetry: isMainServer ? 2 : 1,
+            manifestLoadingRetryDelay: isMainServer ? 800 : 400,
+            manifestLoadingTimeOut: isMainServer ? 10000 : 7000,
+            levelLoadingMaxRetry: isMainServer ? 2 : 1,
+            levelLoadingRetryDelay: isMainServer ? 800 : 400,
+            levelLoadingTimeOut: isMainServer ? 10000 : 7000,
+            fragLoadingMaxRetry: isMainServer ? 3 : 2,
+            fragLoadingRetryDelay: isMainServer ? 800 : 400,
+            fragLoadingTimeOut: isMainServer ? 12000 : 8000,
 
             startFragPrefetch: true,
+            initialLiveManifestSize: 1,
             enableWorker: true
         });
 
