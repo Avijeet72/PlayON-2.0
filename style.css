@@ -1881,3 +1881,43 @@ body.playon-menu-open .video-navigation {
     font-size: 8px !important;
   }
 }
+
+
+/* Fullscreen layout fix: let the video area use the full available height. */
+#player-shell:fullscreen,
+#player-shell:-webkit-full-screen {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  padding: 8px !important;
+  overflow: hidden !important;
+}
+#player-shell:fullscreen #video-container,
+#player-shell:-webkit-full-screen #video-container {
+  display: block !important;
+  position: relative !important;
+  flex: 1 1 0% !important;
+  width: 100% !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  align-self: stretch !important;
+  overflow: hidden !important;
+}
+#player-shell:fullscreen #video-container > video,
+#player-shell:-webkit-full-screen #video-container > video {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  object-fit: contain !important;
+}
+#player-shell:fullscreen .screen-controls,
+#player-shell:-webkit-full-screen .screen-controls {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+}
