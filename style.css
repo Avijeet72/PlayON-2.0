@@ -2249,3 +2249,34 @@ body { overflow-x:hidden; }
 @media (min-width:1600px) {
   .page.playon-home { padding-inline:clamp(40px,3vw,72px) !important; }
 }
+
+
+/* Desktop player sizing: remove the old 38vh cap that made the video tiny. */
+@media (min-width:701px) {
+  .watch-section {
+    width:100% !important;
+    min-width:0 !important;
+  }
+  .player-shell {
+    width:100% !important;
+    min-width:0 !important;
+  }
+  .video-container {
+    width:min(100%, 1280px) !important;
+    max-width:1280px !important;
+    height:auto !important;
+    max-height:min(72vh, 720px) !important;
+    aspect-ratio:16 / 9 !important;
+    margin-inline:auto !important;
+    flex:0 1 auto !important;
+  }
+  .video-container > video {
+    width:100% !important;
+    height:100% !important;
+    object-fit:contain !important;
+  }
+  .player-details {
+    width:min(100%, 1280px) !important;
+    margin-inline:auto !important;
+  }
+}
