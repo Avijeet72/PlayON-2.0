@@ -2469,3 +2469,31 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
     padding:9px 6px;
   }
 }
+
+
+/* VISIBILITY FIX: restore the channel column's height.
+   Keep all player sizing and playback rules unchanged. */
+@media (min-width: 701px) {
+  .guide-section {
+    height: auto !important;
+    min-height: 0 !important;
+    flex: initial !important;
+    align-self: stretch !important;
+  }
+  .guide-layout {
+    height: auto !important;
+    min-height: 0 !important;
+    flex: 1 1 0 !important;
+  }
+  .channels-panel {
+    height: auto !important;
+    min-height: 0 !important;
+    flex: 1 1 0 !important;
+  }
+  #channels {
+    height: auto !important;
+    min-height: 0 !important;
+    flex: 1 1 0 !important;
+    overflow-y: auto !important;
+  }
+}
