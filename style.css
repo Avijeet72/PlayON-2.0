@@ -2532,7 +2532,8 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
 
 
 /* Close control for the My Playlists drawer */
-#playon-server-manager .server-manager-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:11px}
+#playon-server-manager{position:relative}
+#playon-server-manager .server-manager-heading{display:flex;align-items:center;gap:12px;margin:0 0 11px;padding-right:42px}
 #playon-server-manager .server-manager-heading .server-heading{margin:0}
-#playlist-panel .playlist-drawer-close{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border:1px solid rgba(32,214,176,.3);border-radius:9px;background:#102631;color:#99f6e4;font-size:25px;line-height:1;cursor:pointer;transition:background .2s ease,border-color .2s ease}
+#playlist-panel .playlist-drawer-close{position:absolute;top:0;right:0;width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(32,214,176,.3);border-radius:9px;background:#102631;color:#99f6e4;font-size:25px;line-height:1;cursor:pointer;z-index:5;pointer-events:auto;touch-action:manipulation;transition:background .2s ease,border-color .2s ease}
 #playlist-panel .playlist-drawer-close:hover{background:#168f78;border-color:#20d6b0;color:#fff}
