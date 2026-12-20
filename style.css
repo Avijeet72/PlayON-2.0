@@ -2267,3 +2267,28 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
   letter-spacing:.5px;
   text-shadow:0 1px 5px rgba(0,0,0,.9);
 }
+
+/* PlayON favourites: clear, touch-friendly heart state. */
+#channels .channel .channel-heart {
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .16s ease, background .16s ease, transform .16s ease;
+}
+#channels .channel .channel-heart:active {
+  transform: scale(1.18);
+  background: rgba(255, 55, 95, .12);
+}
+#channels .channel .channel-heart.is-favorite {
+  color: #ff3158 !important;
+  text-shadow: 0 0 12px rgba(255, 49, 88, .38);
+}
+.playon-menu-favorite-icon {
+  color: #ff3158 !important;
+}
