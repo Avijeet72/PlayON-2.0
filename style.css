@@ -2563,11 +2563,32 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
   -webkit-mask-composite:xor; mask-composite:exclude;
   animation:playon-osd-flag-wave 4.8s ease-in-out infinite;
 }
+/* Moving flag fabric stays behind the OSD text and controls. */
 .playon-channel-info-osd::after {
-  content:""; position:absolute; z-index:-1; inset:0; border-radius:inherit;
-  pointer-events:none; opacity:.16;
-  background:linear-gradient(105deg,transparent 20%,rgba(255,255,255,.32) 48%,transparent 72%);
-  background-size:220% 100%; animation:playon-osd-sheen 6s ease-in-out infinite;
+  content:""; position:absolute; z-index:0; inset:1px; border-radius:inherit;
+  pointer-events:none; opacity:.34; overflow:hidden;
+  background:
+    linear-gradient(110deg,transparent 0%,rgba(255,255,255,.12) 18%,transparent 34%),
+    radial-gradient(ellipse at 24% 48%,rgba(239,35,55,.68) 0 17%,transparent 43%),
+    linear-gradient(100deg,rgba(10,105,77,.62),rgba(7,20,27,.18) 42%,rgba(10,105,77,.48));
+  background-size:210% 100%,170% 160%,100% 100%;
+  background-position:0% 50%,0% 50%,center;
+  clip-path:polygon(0 4%,12% 0,24% 5%,36% 10%,48% 5%,60% 0,72% 5%,84% 10%,100% 5%,100% 95%,88% 100%,76% 95%,64% 90%,52% 95%,40% 100%,28% 95%,16% 90%,0 95%);
+  animation:playon-osd-fabric-wave 4.2s ease-in-out infinite alternate;
+}
+.playon-channel-osd-logo,.playon-channel-osd-logo-fallback,
+.playon-channel-osd-details,.playon-channel-osd-status {
+  position:relative; z-index:1;
+}
+@keyframes playon-osd-fabric-wave {
+  0% {
+    background-position:0% 50%,0% 45%,center;
+    clip-path:polygon(0 4%,12% 0,24% 5%,36% 10%,48% 5%,60% 0,72% 5%,84% 10%,100% 5%,100% 95%,88% 100%,76% 95%,64% 90%,52% 95%,40% 100%,28% 95%,16% 90%,0 95%);
+  }
+  100% {
+    background-position:100% 50%,100% 55%,center;
+    clip-path:polygon(0 10%,12% 5%,24% 0,36% 5%,48% 10%,60% 5%,72% 0,84% 5%,100% 10%,100% 90%,88% 95%,76% 100%,64% 95%,52% 90%,40% 95%,28% 100%,16% 95%,0 90%);
+  }
 }
 @keyframes playon-osd-flag-wave {
   0%,100% {
