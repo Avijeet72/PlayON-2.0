@@ -1223,6 +1223,12 @@ async function loadAllServers() {
 function updateChannelCount() {
     if (!channelCount) return;
 
+    if (playONActiveCategory === "favorites") {
+        const count = channelList.filter(isFavoriteChannel).length;
+        channelCount.textContent = `${count.toLocaleString()} FAVOURITES`;
+        return;
+    }
+
     const count = getActiveChannels().length;
     channelCount.textContent = `${count.toLocaleString()} CHANNELS`;
 }
