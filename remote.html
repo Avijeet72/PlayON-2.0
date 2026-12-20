@@ -61,6 +61,14 @@ button{border:0;border-radius:11px;color:#fff;background:#242a35;font:inherit;fo
       <button id="vol-plus" aria-label="Volume up">+</button>
     </div>
     <div style="margin-top:17px">
+      <label for="channel-number">DIRECT CHANNEL JUMP</label>
+      <div class="search">
+        <input id="channel-number" type="number" inputmode="numeric" min="1" step="1" placeholder="Enter channel number">
+        <button id="jump-btn" type="button">Go</button>
+      </div>
+      <div class="status" id="jump-status">Enter a channel number, for example 50.</div>
+    </div>
+    <div style="margin-top:17px">
       <label for="channel-search">Find a channel</label>
       <div class="search"><input id="channel-search" placeholder="Search channel name…" autocomplete="off"><button id="search-btn">Search</button></div>
       <div class="results" id="results"></div>
@@ -175,6 +183,23 @@ document.querySelectorAll("[data-action]").forEach(button =>
   button.addEventListener("click", () => send(button.dataset.action))
 );
 $("search-btn").addEventListener("click", search);
+function jumpToChannel() {
+  const field = $("channel-number");
+  const channelNumber = Number(field.value);
+  if (!Number.isInteger(channelNumber) || channelNumber < 1) {
+    $("jump-status").textContent = "Enter a valid channel number.";
+    return;
+  }
+  $("jump-status").textContent = "Opening channel " + channelNumber + "…";
+  send("jumpChannel", {channelNumber});
+}
+$("jump-btn").addEventListener("click", jumpToChannel);
+$("channel-number").addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    jumpToChannel();
+  }
+});
 $("channel-search").addEventListener("input", () => {
   clearTimeout(debounce); debounce=setTimeout(search, 300);
 });
