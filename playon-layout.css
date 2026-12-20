@@ -397,3 +397,67 @@ body > main.page.playon-home .video-container > video {
   height: 100% !important;
   object-fit: contain !important;
 }
+
+
+/* Laptop / desktop: full-width player frame with undistorted 16:9 video.
+   Keep the mobile layout above unchanged and leave the remaining viewport
+   to the channel browser. */
+@media (min-width: 701px) {
+  body > main.page.playon-home > .watch-section {
+    width: 100% !important;
+    align-items: stretch !important;
+  }
+
+  body > main.page.playon-home .player-shell {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body > main.page.playon-home .video-container {
+    width: 100% !important;
+    height: clamp(260px, 42vh, 420px) !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+    background: #000 !important;
+  }
+
+  body > main.page.playon-home .video-container > video {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    object-position: center center !important;
+  }
+
+  body > main.page.playon-home .player-details {
+    width: 100% !important;
+    min-height: 76px !important;
+  }
+
+  body > main.page.playon-home > .channel-categories {
+    flex: 0 0 40px !important;
+    min-height: 40px !important;
+    max-height: 40px !important;
+  }
+
+  body > main.page.playon-home > .guide-section {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body > main.page.playon-home .guide-layout,
+  body > main.page.playon-home .channels-panel {
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body > main.page.playon-home #channels {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) !important;
+    min-height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+}
