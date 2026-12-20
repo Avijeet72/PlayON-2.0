@@ -3885,24 +3885,33 @@ document.addEventListener("keydown", event => {
     const channelFocused = isTVChannelFocused(active);
     const playerFocused = isTVPlayerFocused(active);
 
-    // UP / DOWN: Move through the channel list.
-    // FULLSCREEN: Arrow UP / DOWN changes channel immediately.
-if (
-    document.fullscreenElement &&
-    (key === "ArrowUp" || key === "ArrowDown")
-) {
-    event.preventDefault();
-    event.stopPropagation();
+    // FULLSCREEN: Left/Right changes channel; Up/Down adjusts volume.
+    if (isPlayerFullscreen()) {
+        if (
+            key === "ArrowLeft" ||
+            key === "ArrowRight" ||
+            key === "ArrowUp" ||
+            key === "ArrowDown"
+        ) {
+            event.preventDefault();
+            event.stopPropagation();
 
-    if (key === "ArrowDown") {
-        nextChannel();
-    } else {
-        previousChannel();
+            if (key === "ArrowLeft") {
+                previousChannel();
+            } else if (key === "ArrowRight") {
+                nextChannel();
+            } else if (key === "ArrowUp") {
+                video.muted = false;
+                video.volume = Math.min(1, video.volume + 0.1);
+            } else if (key === "ArrowDown") {
+                video.muted = false;
+                video.volume = Math.max(0, video.volume - 0.1);
+            }
+
+            showPlayerNavigation();
+            return;
+        }
     }
-
-    showPlayerNavigation();
-    return;
-}
 
 // NORMAL SCREEN: Move through channel list.
 if (key === "ArrowDown" || key === "ArrowUp") {
