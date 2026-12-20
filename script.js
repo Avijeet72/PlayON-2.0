@@ -3439,6 +3439,17 @@ function handlePlayONRemoteCommand(message) {
             }
             break;
 
+        case "jumpChannel": {
+            const active = getActiveChannels();
+            const channelNumber = Number(message.channelNumber);
+            if (!Number.isInteger(channelNumber) || channelNumber < 1 || channelNumber > active.length) {
+                playONRemoteToast("Channel " + message.channelNumber + " not found. Available: 1–" + active.length);
+                return;
+            }
+            playChannel(active[channelNumber - 1].index);
+            break;
+        }
+
         case "searchChannels": {
             const query = String(message.query || "")
                 .trim()
