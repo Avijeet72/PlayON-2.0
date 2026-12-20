@@ -1360,10 +1360,8 @@ function rankStreamUrls(urls) {
         const ma = getStreamMetric(a);
         const mb = getStreamMetric(b);
         // Unknown streams retain playlist order until real playback data exists.
-        if (!ma && !mb) return 0;
-        if (!ma) return 1;
-        if (!mb) return -1;
         const score = metric => {
+            if (!metric) return 0;
             const speed = Math.log2(1 + Math.max(0, metric.throughputMbps || 0));
             const startup = Math.max(0, metric.startupMs || 0);
             const reliability = Math.max(0, Math.min(1, metric.reliability ?? 0.5));
@@ -1753,6 +1751,7 @@ function startChannelAttempt(index, session, streamUrl = null) {
                 lowDelayStallCount++;
 
                 if (lowDelayStallCount >= 3) {
+                    recordStreamFailure(attemptChannel.url);
                     lowDelayFallbackForSession = true;
                     lowDelayStallCount = 0;
                     lowDelayStallWindowStart = 0;
