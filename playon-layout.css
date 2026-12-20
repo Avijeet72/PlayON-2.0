@@ -377,3 +377,23 @@ body > main.page.playon-home .playlist-panel {
     padding-inline: clamp(24px, 2vw, 36px) !important;
   }
 }
+
+
+/* Widen the player frame without taking height away from the channel grid.
+   Keep the existing player height, expand horizontally, and stretch video pixels. */
+body > main.page.playon-home .player-shell {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+body > main.page.playon-home .video-container {
+  width: 100% !important;
+  height: calc(100dvh - var(--playon-header-height) - var(--playon-player-chrome) - var(--playon-channel-space)) !important;
+  aspect-ratio: auto !important;
+}
+
+body > main.page.playon-home .video-container > video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: fill !important;
+}
