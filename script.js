@@ -55,6 +55,46 @@ const NAVIGATION_HIDE_DELAY = 3000;
 const PLAYON_CHANNEL_LOGO = "./PlayON.svg";
 let playONActiveCategory = "all";
 
+const PLAYON_FAVORITES_KEY = "playon_favourite_channels_v1";
+let playONFavoriteKeys = (() => {
+    try {
+        const saved = JSON.parse(localStorage.getItem(PLAYON_FAVORITES_KEY) || "[]");
+        return new Set(Array.isArray(saved) ? saved.filter(key => typeof key === "string") : []);
+    } catch (_) {
+        return new Set();
+    }
+})();
+
+function getChannelFavoriteKey(channel) {
+    if (!channel) return "";
+    return JSON.stringify([
+        String(channel.serverId || ""),
+        String(channel.url || channel.name || "")
+    ]);
+}
+
+function isFavoriteChannel(channel) {
+    return playONFavoriteKeys.has(getChannelFavoriteKey(channel));
+}
+
+function savePlayONFavorites() {
+    try {
+        localStorage.setItem(PLAYON_FAVORITES_KEY, JSON.stringify([...playONFavoriteKeys]));
+    } catch (error) {
+        console.warn("PlayON favourites could not be saved", error);
+    }
+}
+
+function toggleFavoriteChannel(channel) {
+    const key = getChannelFavoriteKey(channel);
+    if (!key) return;
+    if (playONFavoriteKeys.has(key)) playONFavoriteKeys.delete(key);
+    else playONFavoriteKeys.add(key);
+    savePlayONFavorites();
+    renderChannels();
+}
+
+
 const STREAM_START_TIMEOUT = 1800;
 const NETWORK_RETRY_DELAY = 500;
 const MAX_NETWORK_RETRIES = 2;
@@ -1230,10 +1270,14 @@ function renderChannels() {
 
     channelsBox.innerHTML = "";
 
-    const filtered = getActiveChannels().filter(channel => {
-        const name = channel.name.toLowerCase();
+    const sourceChannels = playONActiveCategory === "favorites"
+        ? channelList.map((channel, index) => ({ ...channel, index })).filter(isFavoriteChannel)
+        : getActiveChannels();
+
+    const filtered = sourceChannels.filter(channel => {
+        const name = String(channel.name || "").toLowerCase();
         if (!name.includes(query)) return false;
-        if (playONActiveCategory === "all") return true;
+        if (playONActiveCategory === "favorites" || playONActiveCategory === "all") return true;
         const rules = {
             bangla: /bangla|bangladesh|jamuna|somoy|btv|atn|ntv|channel i|ekhon|boishakhi|ananda|asian tv|bijoy|independent|dbc| maasranga|r tv|gazi|deepto|desh tv|news24/,
             indian: /india|indian|star |sony|zee|colors|sun tv|tamil|telugu|malayalam|kannada|marathi|bengali|hindi|&tv|aaj tak|ndtv|republic|abp|sadhna/,
@@ -1271,8 +1315,24 @@ function renderChannels() {
 
         const heart = document.createElement("span");
         heart.className = "channel-heart";
-        heart.textContent = "♡";
-        heart.setAttribute("aria-hidden", "true");
+        const favorite = isFavoriteChannel(channel);
+        heart.classList.toggle("is-favorite", favorite);
+        heart.textContent = favorite ? "♥" : "♡";
+        heart.setAttribute("role", "button");
+        heart.setAttribute("tabindex", "0");
+        heart.setAttribute("aria-label", favorite ? "Remove from favourites" : "Add to favourites");
+        heart.setAttribute("aria-pressed", String(favorite));
+        heart.addEventListener("click", event => {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleFavoriteChannel(channel);
+        });
+        heart.addEventListener("keydown", event => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            event.stopPropagation();
+            toggleFavoriteChannel(channel);
+        });
 
         const server = document.createElement("small");
         server.className = "channel-server";
@@ -1293,22 +1353,23 @@ function renderChannels() {
         empty.className = "empty-state";
 
         const heading = document.createElement("h3");
-        heading.textContent = query
-            ? "No matching channels"
-            : "No channels loaded";
+        heading.textContent = playONActiveCategory === "favorites"
+            ? (query ? "No matching favourite channels" : "No favourite channels yet")
+            : query ? "No matching channels" : "No channels loaded";
 
         const message = document.createElement("p");
-        message.textContent = query
-            ? "Try another channel."
-            : "Load a playlist to see channels.";
+        message.textContent = playONActiveCategory === "favorites"
+            ? "Tap the heart on any channel to add it here."
+            : query ? "Try another channel." : "Load a playlist to see channels.";
 
         empty.append(heading, message);
         channelsBox.appendChild(empty);
     }
 
     if (searchStatus) {
-        searchStatus.textContent = query
-            ? `${filtered.length} matching channels`
+        searchStatus.textContent = playONActiveCategory === "favorites"
+            ? `${filtered.length} favourite channels`
+            : query ? `${filtered.length} matching channels`
             : `${getActiveChannels().length} channels available`;
     }
 }
@@ -3767,6 +3828,15 @@ function setupPlaylistDrawer() {
             const action = item.dataset.menuAction;
             closeMenu();
 
+            if (action === "favorites") {
+                playONActiveCategory = "favorites";
+                if (searchInput) searchInput.value = "";
+                updateClearButton();
+                menu.querySelectorAll(".category-tab").forEach(tab => tab.classList.remove("active"));
+                renderChannels();
+                channelsBox?.scrollTo({ top: 0, behavior: "instant" });
+                return;
+            }
             if (action === "tv-mode") {
                 const enabled = !document.body.classList.contains("playon-tv-mode");
                 document.body.classList.toggle("playon-tv-mode", enabled);
