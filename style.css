@@ -2367,7 +2367,7 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
   background:linear-gradient(90deg,transparent,rgba(255,255,255,.08) 25%,rgba(255,255,255,.88) 50%,rgba(75,196,255,.22) 72%,transparent);
   filter:blur(1px);
   mix-blend-mode:screen;
-  animation:playon-logo-shine 4.8s ease-in-out infinite;
+  animation:playon-logo-shine 3.6s ease-in-out 1 forwards;
 }
 @keyframes playon-ring-rotate { to { transform:rotate(360deg); } }
 @keyframes playon-logo-shine {
