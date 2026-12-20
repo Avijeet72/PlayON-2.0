@@ -3962,6 +3962,19 @@ document.addEventListener("keydown", event => {
     const channelFocused = isTVChannelFocused(active);
     const playerFocused = isTVPlayerFocused(active);
 
+    // FULLSCREEN: Space toggles playback; arrows control channels and volume.
+    if (isPlayerFullscreen() && (key === " " || key === "Space" || event.code === "Space")) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (video.paused) {
+            video.play().catch(error => console.warn("PlayON: playback could not resume", error));
+        } else {
+            video.pause();
+        }
+        showPlayerNavigation();
+        return;
+    }
+
     // FULLSCREEN: Left/Right changes channel; Up/Down adjusts volume.
     if (isPlayerFullscreen()) {
         if (
