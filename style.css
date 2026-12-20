@@ -2383,28 +2383,5 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
   .brand.brand-wordmark { font-size:13px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .brand-orbit,.brand.brand-wordmark::after,.brand.brand-wordmark { animation:none; }
-}
-
-
-/* Subtle blue halo + one-time header logo entrance */
-.brand.brand-wordmark {
-  animation: playon-logo-enter .9s cubic-bezier(.2,.75,.25,1) both;
-  filter:
-    drop-shadow(0 0 3px rgba(55,174,255,.42))
-    drop-shadow(0 1px 7px rgba(15,111,255,.24));
-}
-.brand.brand-wordmark::before {
-  content:"";
-  position:absolute;
-  z-index:0;
-  inset:8% 5%;
-  border-radius:50%;
-  pointer-events:none;
-  background:radial-gradient(ellipse at center,rgba(32,151,255,.20) 0%,rgba(22,119,255,.09) 42%,transparent 76%);
-  filter:blur(7px);
-}
-@keyframes playon-logo-enter {
-  from { opacity:0; transform:translateY(-5px) scale(.97); }
-  to { opacity:1; transform:translateY(0) scale(1); }
+  .brand-orbit,.brand.brand-wordmark::after { animation:none; }
 }
