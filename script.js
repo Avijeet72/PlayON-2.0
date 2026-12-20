@@ -17,19 +17,19 @@ const DEFAULT_SERVERS = [
     },
        {
         name: "Server 2-Bypass",
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Tvchit.m3u"
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Tvchit-active.m3u"
     },
     {
         name: "Server 3 -BDIX",
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Bypass-3.m3u"
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Bypass-3-active.m3u"
     },
     {
         name: "Server 4 - BD IPTV",
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/neoxinic.m3u"
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/neoxinic-active.m3u"
     },
     {
         name: "Server 5 - FreeHunter",
-        url: "https://raw.githubusercontent.com/ahan443/FreeHunter/6818129ff8cae015282f65acbf25dce1b927d673/uyycbr.m3u"
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/FreeHunter-active.m3u"
     },
     {
         name: "Server 6 - SHIPTV",
