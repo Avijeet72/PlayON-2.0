@@ -2627,3 +2627,13 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
   .playon-channel-osd-meta { font-size:7px; margin-top:2px; }
   .playon-channel-osd-status { padding:4px 5px; font-size:7px; }
 }
+
+
+/* Remove the moving colored perimeter completely; retain the static neutral OSD border and inner flag fabric animation. */
+#player-shell .playon-channel-info-osd::before {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+  background: none !important;
+  filter: none !important;
+}
