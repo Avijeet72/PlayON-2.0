@@ -55,7 +55,7 @@ const NAVIGATION_HIDE_DELAY = 3000;
 const PLAYON_CHANNEL_LOGO = "./PlayON.svg";
 let playONActiveCategory = "all";
 
-const STREAM_START_TIMEOUT = 5000;
+const STREAM_START_TIMEOUT = 1800;
 const NETWORK_RETRY_DELAY = 500;
 const MAX_NETWORK_RETRIES = 2;
 
@@ -1701,15 +1701,15 @@ function startChannelAttempt(index, session, streamUrl = null) {
 
             // Keep Main Server retry behaviour unchanged. Backup streams
             // fail over sooner instead of waiting through long retry windows.
-            manifestLoadingMaxRetry: isMainServer ? 2 : 1,
-            manifestLoadingRetryDelay: isMainServer ? 800 : 400,
-            manifestLoadingTimeOut: isMainServer ? 10000 : 7000,
-            levelLoadingMaxRetry: isMainServer ? 2 : 1,
-            levelLoadingRetryDelay: isMainServer ? 800 : 400,
-            levelLoadingTimeOut: isMainServer ? 10000 : 7000,
-            fragLoadingMaxRetry: isMainServer ? 3 : 2,
-            fragLoadingRetryDelay: isMainServer ? 800 : 400,
-            fragLoadingTimeOut: isMainServer ? 12000 : 8000,
+            manifestLoadingMaxRetry: 0,
+            manifestLoadingRetryDelay: 0,
+            manifestLoadingTimeOut: 2500,
+            levelLoadingMaxRetry: 0,
+            levelLoadingRetryDelay: 0,
+            levelLoadingTimeOut: 2500,
+            fragLoadingMaxRetry: 1,
+            fragLoadingRetryDelay: 250,
+            fragLoadingTimeOut: 3500,
 
             startFragPrefetch: true,
             initialLiveManifestSize: 1,
