@@ -55,7 +55,7 @@ const NAVIGATION_HIDE_DELAY = 3000;
 const PLAYON_CHANNEL_LOGO = "./PlayON.svg";
 let playONActiveCategory = "all";
 
-const STREAM_START_TIMEOUT = 8000;
+const STREAM_START_TIMEOUT = 5000;
 const NETWORK_RETRY_DELAY = 500;
 const MAX_NETWORK_RETRIES = 2;
 
@@ -809,18 +809,23 @@ function warmNextChannelConnection(currentIndex) {
             : null
     ].filter(channel => channel?.url);
 
-    // Preconnect to the current and next stream hosts. This prepares DNS,
-    // TCP and TLS without downloading video data or consuming stream bandwidth.
+    // Preconnect to the current/next channel endpoints, including alternate
+    // URLs grouped under the same EXTINF entry. This only prepares connections.
     const origins = [];
     for (const channel of candidates) {
-        try {
-            const parsed = new URL(channel.url, window.location.href);
-            if (["http:", "https:"].includes(parsed.protocol) &&
-                !origins.includes(parsed.origin)) {
-                origins.push(parsed.origin);
+        const urls = Array.isArray(channel.streamUrls)
+            ? channel.streamUrls
+            : [channel.url];
+        for (const streamUrl of urls) {
+            try {
+                const parsed = new URL(streamUrl, window.location.href);
+                if (["http:", "https:"].includes(parsed.protocol) &&
+                    !origins.includes(parsed.origin)) {
+                    origins.push(parsed.origin);
+                }
+            } catch {
+                // Ignore malformed or non-HTTP stream URLs.
             }
-        } catch {
-            // Ignore malformed or non-HTTP stream URLs.
         }
     }
 
@@ -1361,7 +1366,7 @@ function onPlaybackStarted(session, player) {
 
     clearStartupTimer();
 
-    fallbackQueue = [];
+    // Keep backup URLs available after startup for later fatal stalls.
     networkRetryCount = 0;
     mediaRecoveryUsed = false;
 
