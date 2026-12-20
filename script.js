@@ -3962,6 +3962,14 @@ document.addEventListener("keydown", event => {
     const channelFocused = isTVChannelFocused(active);
     const playerFocused = isTVPlayerFocused(active);
 
+    // F: Toggle between fullscreen and the normal embedded (mini) player.
+    if (key.toLowerCase() === "f") {
+        event.preventDefault();
+        event.stopPropagation();
+        enterPlayerFullscreen();
+        return;
+    }
+
     // FULLSCREEN: Space toggles playback; arrows control channels and volume.
     if (isPlayerFullscreen() && (key === " " || key === "Space" || event.code === "Space")) {
         event.preventDefault();
