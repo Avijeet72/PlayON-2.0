@@ -1309,10 +1309,7 @@ body.playlist-drawer-open::after {
   #channels .channel .channel-logo { width:clamp(48px,16vw,68px) !important;height:clamp(48px,16vw,68px) !important; }
   .footer { margin-bottom:0 !important; }
 }
-@media (min-width:701px) {
-  .page.playon-home { padding-top:0 !important; }
-  #channels { grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
-}
+/* Desktop channel columns are controlled by playon-layout.css auto-fit. */
 
 
 /* Unified responsive layout lives in playon-layout.css. */
@@ -1903,77 +1900,6 @@ body.playon-tv-mode input:focus-visible {
 body.playon-tv-mode .mobile-nav { display:none !important; }
 
 
-/* Responsive viewport fit: retain the existing PlayON layout and controls. */
-html, body { width:100%; max-width:100%; }
-body { overflow-x:hidden; }
-.page.playon-home {
-  width:100% !important;
-  max-width:none !important;
-  margin-inline:0 !important;
-  padding-inline:clamp(12px,2.2vw,36px) !important;
-}
-@media (min-width:1051px) {
-  .page.playon-home { padding-inline:clamp(20px,2.5vw,48px) !important; }
-  .promo-banner { width:100%; }
-  .watch-section, .guide-section { min-width:0; }
-  .player-shell, .channels-panel, .playlist-panel { min-width:0; }
-  .video-container { width:100%; }
-}
-@media (min-width:701px) and (max-width:1050px) {
-  .page.playon-home { padding-inline:14px !important; }
-  .promo-banner { min-height:clamp(150px,22vw,230px); }
-  .player-shell { padding:clamp(10px,1.5vw,18px); }
-}
-@media (max-width:700px) {
-  .page.playon-home {
-    width:100% !important;
-    max-width:100% !important;
-    padding-left:6px !important;
-    padding-right:6px !important;
-  }
-  .promo-banner { width:100%; min-width:0; }
-  .video-container { max-width:100%; }
-  .player-shell, .guide-section, .channels-panel { min-width:0; }
-}
-@media (max-width:380px) {
-  .page.playon-home { padding-left:4px !important; padding-right:4px !important; }
-}
-@media (min-width:1600px) {
-  .page.playon-home { padding-inline:clamp(40px,3vw,72px) !important; }
-}
-
-
-/* Desktop player sizing: remove the old 38vh cap that made the video tiny. */
-@media (min-width:701px) {
-  .watch-section {
-    width:100% !important;
-    min-width:0 !important;
-  }
-  .player-shell {
-    width:100% !important;
-    min-width:0 !important;
-  }
-  .video-container {
-    width:min(100%, 1280px) !important;
-    max-width:1280px !important;
-    height:auto !important;
-    max-height:min(72vh, 720px) !important;
-    aspect-ratio:16 / 9 !important;
-    margin-inline:auto !important;
-    flex:0 1 auto !important;
-  }
-  .video-container > video {
-    width:100% !important;
-    height:100% !important;
-    object-fit:contain !important;
-  }
-  .player-details {
-    width:min(100%, 1280px) !important;
-    margin-inline:auto !important;
-  }
-}
-
-
 /* Fit / Stretch live alongside the channel category tabs, not in the player controls. */
 .channel-categories {
   display:flex !important;
@@ -2063,7 +1989,6 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
 ========================================================= */
 @media (min-width: 1100px) and (max-width: 1499px) {
   #channels {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 12px !important;
   }
   #channels .channel {
@@ -2077,7 +2002,6 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
 }
 @media (min-width: 1500px) {
   #channels {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
     gap: 14px !important;
   }
   #channels .channel {
