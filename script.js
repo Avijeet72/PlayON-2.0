@@ -1752,10 +1752,9 @@ function startChannelAttempt(index, session, streamUrl = null) {
 
         const player = new Hls({
             startPosition: -1,
-            // Backup playlists start at their lowest available quality so
-            // the first picture can arrive sooner on slower stream hosts.
-            // Main server keeps its original automatic quality selection.
-            startLevel: isMainServer ? -1 : 0,
+            // Start with the lowest available rendition so the first
+            // frame can arrive sooner; hls.js ABR can upgrade quality afterward.
+            startLevel: 0,
 
             // Keep Main Server's tuned buffer unchanged. Use a smaller
             // initial buffer for backup sources to reduce startup delay.
