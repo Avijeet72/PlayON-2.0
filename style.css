@@ -2554,7 +2554,8 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
 
 /* PlayON signature: a subtle flag-like flowing neon border around channel OSD. */
 .playon-channel-info-osd::before {
-  content:""; position:absolute; z-index:-1; inset:-1.5px; padding:1.5px;
+  content:""; position:absolute; z-index:-1; inset:-5px; padding:2px;
+  filter:url(#playon-osd-wave);
   border-radius:inherit; pointer-events:none;
   background:linear-gradient(115deg,#22d3ee 0%,#2563eb 22%,#a855f7 48%,#22d3ee 72%,#14b8a6 100%);
   background-size:260% 180%;
