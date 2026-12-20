@@ -1269,6 +1269,11 @@ function renderChannels() {
     if (!channelsBox) return;
 
     const query = (searchInput?.value || "").trim().toLowerCase();
+    const favouritesView = playONActiveCategory === "favorites";
+    const guideTitle = document.querySelector(".guide-heading h2");
+    const guideLabel = document.querySelector(".guide-heading .small-label");
+    if (guideTitle) guideTitle.textContent = favouritesView ? "Favourites" : "All Channels";
+    if (guideLabel) guideLabel.textContent = favouritesView ? "YOUR SAVED CHANNELS" : "EXPLORE YOUR PLAYLIST";
 
     channelsBox.innerHTML = "";
 
@@ -1368,8 +1373,14 @@ function renderChannels() {
         channelsBox.appendChild(empty);
     }
 
+    if (channelCount) {
+        channelCount.textContent = favouritesView
+            ? `${filtered.length} FAVOURITES`
+            : `${getActiveChannels().length} CHANNELS`;
+    }
+
     if (searchStatus) {
-        searchStatus.textContent = playONActiveCategory === "favorites"
+        searchStatus.textContent = favouritesView
             ? `${filtered.length} favourite channels`
             : query ? `${filtered.length} matching channels`
             : `${getActiveChannels().length} channels available`;
@@ -3836,7 +3847,7 @@ function setupPlaylistDrawer() {
                 updateClearButton();
                 document.querySelectorAll(".category-tab").forEach(tab => tab.classList.remove("active"));
                 renderChannels();
-                channelsBox?.scrollTo({ top: 0, behavior: "instant" });
+                if (channelsBox) channelsBox.scrollTop = 0;
                 return;
             }
             if (action === "tv-mode") {
