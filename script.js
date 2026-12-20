@@ -726,59 +726,68 @@ function parseM3U(data, playlistUrl, server) {
     const parsed = [];
     const lines = data.split(/\r?\n/);
 
-    let name = "Unknown Channel";
-    let logo = "";
+    let current = null;
+
+    const flushChannel = () => {
+        if (!current || !current.streamUrls.length) {
+            current = null;
+            return;
+        }
+
+        const uniqueUrls = [...new Set(current.streamUrls)];
+        parsed.push({
+            id: makeId(),
+            name: current.name,
+            url: uniqueUrls[0],
+            streamUrls: uniqueUrls,
+            logo: current.logo,
+            server: server.name,
+            serverId: server.id
+        });
+        current = null;
+    };
 
     for (const raw of lines) {
         const line = raw.trim();
         if (!line) continue;
 
         if (line.startsWith("#EXTINF:")) {
-            const comma = line.lastIndexOf(",");
+            flushChannel();
 
-            name = comma >= 0
+            const comma = line.lastIndexOf(",");
+            const name = comma >= 0
                 ? line.slice(comma + 1).trim()
                 : "Unknown Channel";
-
             const match = line.match(/tvg-logo="([^"]*)"/i);
-            logo = match ? match[1] : "";
+
+            current = {
+                name: name || "Unknown Channel",
+                logo: match ? match[1] : "",
+                streamUrls: []
+            };
             continue;
         }
 
         if (line.startsWith("#")) continue;
+        if (!current) continue;
 
         try {
             if (server.type === "file" && !/^https?:\/\//i.test(line)) {
                 console.warn("Skipping relative stream:", line);
-                name = "Unknown Channel";
-                logo = "";
                 continue;
             }
 
             const url = new URL(line, playlistUrl);
-
             if (!["http:", "https:"].includes(url.protocol)) continue;
-
-            parsed.push({
-                id: makeId(),
-                name,
-                url: url.href,
-                logo,
-                server: server.name,
-                serverId: server.id
-            });
-
+            current.streamUrls.push(url.href);
         } catch (error) {
             console.warn("Invalid stream:", line);
         }
-
-        name = "Unknown Channel";
-        logo = "";
     }
 
+    flushChannel();
     return parsed;
 }
-
 
 /* ==========================================
    SMART NEXT-CHANNEL CONNECTION WARMUP
@@ -1300,44 +1309,35 @@ function cancelFallback() {
 
 function buildFallbackQueue(originalIndex) {
     const original = channelList[originalIndex];
-
     if (!original) return [];
 
     const queue = [];
+    const usedURLs = new Set();
+    const addUrl = (index, url) => {
+        if (!url || usedURLs.has(url)) return;
+        usedURLs.add(url);
+        queue.push({ index, url });
+    };
+
+    // Try every URL attached to this EXTINF entry before moving to
+    // equivalent channels supplied by another playlist server.
+    const originalUrls = Array.isArray(original.streamUrls)
+        ? original.streamUrls
+        : [original.url];
+    originalUrls.slice(1).forEach(url => addUrl(originalIndex, url));
 
     const targetName = normalizeChannelName(original.name);
-
-    const sameChannelMatches = channelList
-        .map((channel, index) => ({
-            ...channel,
-            index
-        }))
-        .filter(channel =>
+    channelList.forEach((channel, index) => {
+        if (
             channel.serverId !== original.serverId &&
             normalizeChannelName(channel.name) === targetName
-        );
-
-    const usedURLs = new Set([original.url]);
-
-    sameChannelMatches.forEach(channel => {
-        if (!usedURLs.has(channel.url)) {
-            usedURLs.add(channel.url);
-            queue.push(channel.index);
+        ) {
+            const urls = Array.isArray(channel.streamUrls)
+                ? channel.streamUrls
+                : [channel.url];
+            urls.forEach(url => addUrl(index, url));
         }
     });
-
-    const originalServerChannels = channelList
-        .map((channel, index) => ({
-            ...channel,
-            index
-        }))
-        .filter(channel => channel.serverId === original.serverId);
-
-    const currentPosition = originalServerChannels.findIndex(
-        channel => channel.index === originalIndex
-    );
-
-
 
     return queue;
 }
@@ -1383,18 +1383,24 @@ function tryNextFallback(session) {
     video.load();
 
     if (fallbackQueue.length > 0) {
-        const nextIndex = fallbackQueue.shift();
-
+        const nextAttempt = fallbackQueue.shift();
+        const nextIndex = typeof nextAttempt === "number"
+            ? nextAttempt
+            : nextAttempt.index;
         const nextChannel = channelList[nextIndex];
+        const nextUrl = typeof nextAttempt === "number"
+            ? nextChannel?.url
+            : nextAttempt.url;
 
-        if (nextChannel) {
+        if (nextChannel && nextUrl) {
             console.info(
                 "PlayON: Trying fallback:",
                 nextChannel.name,
-                nextChannel.server
+                nextChannel.server,
+                nextUrl
             );
 
-            startChannelAttempt(nextIndex, session);
+            startChannelAttempt(nextIndex, session, nextUrl);
             return;
         }
     }
@@ -1483,7 +1489,7 @@ function tryNativeEngineFallback(channel, session) {
     return true;
 }
 
-function startChannelAttempt(index, session) {
+function startChannelAttempt(index, session, streamUrl = null) {
     if (session !== playbackSession) return;
 
     const channel = channelList[index];
@@ -1492,6 +1498,8 @@ function startChannelAttempt(index, session) {
         tryNextFallback(session);
         return;
     }
+
+    const attemptChannel = streamUrl ? { ...channel, url: streamUrl } : channel;
 
     currentAttemptIndex = index;
     currentChannelIndex = index;
@@ -1516,7 +1524,7 @@ function startChannelAttempt(index, session) {
 
     // Direct MPEG-TS streams need an MPEG-TS demuxer in browsers that
     // do not natively understand the transport stream container.
-    if (isDirectTransportStream(channel.url) &&
+    if (isDirectTransportStream(attemptChannel.url) &&
         window.mpegts &&
         mpegts.isSupported()) {
 
@@ -1524,7 +1532,7 @@ function startChannelAttempt(index, session) {
             const player = mpegts.createPlayer({
                 type: "mpegts",
                 isLive: true,
-                url: channel.url
+                url: attemptChannel.url
             }, {
                 enableWorker: true,
                 enableStashBuffer: true,
@@ -1539,7 +1547,7 @@ function startChannelAttempt(index, session) {
             player.on(mpegts.Events.ERROR, (type, detail, info) => {
                 if (session !== playbackSession || mpegtsPlayer !== player) return;
                 console.warn("PlayON MPEG-TS error:", type, detail, info || "");
-                if (!tryNativeEngineFallback(channel, session)) {
+                if (!tryNativeEngineFallback(attemptChannel, session)) {
                     tryNextFallback(session);
                 }
             });
@@ -1556,7 +1564,7 @@ function startChannelAttempt(index, session) {
             });
         } catch (error) {
             console.warn("PlayON: MPEG-TS engine could not start:", error);
-            if (!tryNativeEngineFallback(channel, session)) {
+            if (!tryNativeEngineFallback(attemptChannel, session)) {
                 tryNextFallback(session);
             }
         }
@@ -1660,12 +1668,12 @@ function startChannelAttempt(index, session) {
                 return;
             }
 
-            if (!tryNativeEngineFallback(channel, session)) {
+            if (!tryNativeEngineFallback(attemptChannel, session)) {
                 tryNextFallback(session);
             }
         });
 
-        player.loadSource(channel.url);
+        player.loadSource(attemptChannel.url);
         player.attachMedia(video);
 
         video.addEventListener("playing", () => {
@@ -1674,7 +1682,7 @@ function startChannelAttempt(index, session) {
 
     } else {
         // Native HLS path (Safari/iOS) and browser-native MP4/audio streams.
-        startNativeStream(channel, session);
+        startNativeStream(attemptChannel, session);
     }
 
     showPlayerNavigation();
