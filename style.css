@@ -2292,3 +2292,96 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
 .playon-menu-favorite-icon {
   color: #ff3158 !important;
 }
+
+
+/* PlayON animated glass wordmark */
+.brand.brand-wordmark {
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:0;
+  flex-shrink:0;
+  isolation:isolate;
+  overflow:hidden;
+  padding:3px 5px;
+  color:#eaf8ff;
+  font-size:clamp(18px,2vw,23px);
+  line-height:1;
+  letter-spacing:-1.1px;
+  font-weight:900;
+  text-decoration:none;
+  white-space:nowrap;
+  background:linear-gradient(180deg,#ffffff 4%,#b9e7ff 34%,#6b9dc9 53%,#f5fbff 72%,#83bfff 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 1px 5px rgba(35,151,255,.38));
+}
+.brand-word { position:relative; z-index:1; }
+.brand-word-n { margin-left:1px; }
+.brand-orbit {
+  position:relative;
+  z-index:1;
+  display:inline-grid;
+  place-items:center;
+  width:1.12em;
+  height:1.12em;
+  margin:0 .015em;
+  flex:0 0 1.12em;
+  border:2px solid transparent;
+  border-radius:50%;
+  background:
+    linear-gradient(#07101d,#07101d) padding-box,
+    conic-gradient(from 0deg,#12d9ff 0deg,#f4fdff 55deg,#167dff 115deg,#062c72 190deg,#20dfff 270deg,#12d9ff 360deg) border-box;
+  box-shadow:0 0 5px rgba(0,174,255,.75),inset 0 0 5px rgba(0,174,255,.38);
+  animation:playon-ring-rotate 7s linear infinite;
+}
+.brand-orbit::before {
+  content:"";
+  position:absolute;
+  inset:3px;
+  border:1px solid rgba(112,218,255,.65);
+  border-radius:50%;
+  box-shadow:0 0 5px rgba(35,174,255,.8);
+}
+.brand-play-triangle {
+  width:0;
+  height:0;
+  margin-left:2px;
+  border-top:.22em solid transparent;
+  border-bottom:.22em solid transparent;
+  border-left:.34em solid #9beaff;
+  filter:drop-shadow(0 0 3px #0aaeff);
+}
+.brand.brand-wordmark::after {
+  content:"";
+  position:absolute;
+  z-index:3;
+  top:-35%;
+  bottom:-35%;
+  left:-45%;
+  width:28%;
+  pointer-events:none;
+  transform:skewX(-22deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.08) 25%,rgba(255,255,255,.88) 50%,rgba(75,196,255,.22) 72%,transparent);
+  filter:blur(1px);
+  mix-blend-mode:screen;
+  animation:playon-logo-shine 4.8s ease-in-out infinite;
+}
+@keyframes playon-ring-rotate { to { transform:rotate(360deg); } }
+@keyframes playon-logo-shine {
+  0%,12% { left:-45%; opacity:0; }
+  22% { opacity:.95; }
+  48%,100% { left:125%; opacity:0; }
+}
+@media (max-width:700px) {
+  .brand.brand-wordmark { font-size:15px; padding:2px 2px; letter-spacing:-.9px; }
+  .brand-orbit { border-width:1.6px; }
+}
+@media (max-width:380px) {
+  .brand.brand-wordmark { font-size:13px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .brand-orbit,.brand.brand-wordmark::after { animation:none; }
+}
