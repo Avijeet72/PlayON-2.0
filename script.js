@@ -1475,24 +1475,25 @@ function buildFallbackQueue(originalIndex, selectedUrl = null) {
     return queue;
 }
 
+function retryFirstPrimaryStartup(session, index, url) {
+    const retry = firstPrimaryStartupRetry;
+    if (!retry || retry.used || retry.session !== session ||
+        retry.index !== index || retry.url !== url) return false;
+
+    retry.used = true;
+    console.info("PlayON: Retrying first Main Server channel after startup failure.");
+    startChannelAttempt(index, session, url);
+    return true;
+}
+
 function startFallbackTimer(session) {
     clearStartupTimer();
 
     startupTimer = setTimeout(() => {
         if (session !== playbackSession) return;
 
-        // The first Main Server channel gets one same-URL retry. The normal
-        // 1.8s timeout remains unchanged, and all other channel starts are untouched.
-        if (firstPrimaryStartupRetry &&
-            firstPrimaryStartupRetry.session === session &&
-            firstPrimaryStartupRetry.index === currentAttemptIndex &&
-            firstPrimaryStartupRetry.url === currentAttemptURL &&
-            !firstPrimaryStartupRetry.used) {
-            firstPrimaryStartupRetry.used = true;
-            console.info("PlayON: Retrying the first Main Server channel once.");
-            startChannelAttempt(firstPrimaryStartupRetry.index, session, firstPrimaryStartupRetry.url);
-            return;
-        }
+        // Retry only the first automatic Main Server channel once.
+        if (retryFirstPrimaryStartup(session, currentAttemptIndex, currentAttemptURL)) return;
 
         console.warn("Stream startup timeout. Trying fallback.");
         recordStreamFailure(currentAttemptURL);
@@ -1607,7 +1608,9 @@ function startNativeStream(channel, session) {
     video.addEventListener("error", () => {
         if (session === playbackSession) {
             console.warn("PlayON: Native media playback failed.", video.error?.code);
-            tryNextFallback(session);
+            if (!retryFirstPrimaryStartup(session, currentAttemptIndex, currentAttemptURL)) {
+                tryNextFallback(session);
+            }
         }
     }, { once: true });
 
@@ -1832,6 +1835,8 @@ function startChannelAttempt(index, session, streamUrl = null) {
                 player.recoverMediaError();
                 return;
             }
+
+            if (retryFirstPrimaryStartup(session, index, attemptChannel.url)) return;
 
             if (!tryNativeEngineFallback(attemptChannel, session)) {
                 tryNextFallback(session);
