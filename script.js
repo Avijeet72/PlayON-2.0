@@ -1494,7 +1494,10 @@ function startFallbackTimer(session) {
     const isFirstAutomaticPrimaryStartup =
         firstPrimaryStartupRetry?.session === session &&
         firstPrimaryStartupRetry.index === currentAttemptIndex;
-    const timeout = isFirstAutomaticPrimaryStartup ? 5000 : STREAM_START_TIMEOUT;
+    // Give HLS enough time to fetch its manifest before declaring a healthy
+    // channel unavailable. The first automatic channel keeps its 5s window;
+    // manually selected channels use 3s, not 5s.
+    const timeout = isFirstAutomaticPrimaryStartup ? 5000 : 3000;
 
     startupTimer = setTimeout(() => {
         if (session !== playbackSession) return;
@@ -1971,10 +1974,9 @@ function playChannel(index) {
     navigationChannelIndex = index;
     warmNextChannelConnection(index);
 
-    const rankedUrls = rankStreamUrls(Array.isArray(channel.streamUrls)
-        ? channel.streamUrls
-        : [channel.url]);
-    const selectedUrl = rankedUrls[0] || channel.url;
+    // Always try the exact URL supplied for this channel first.
+    // Historical speed/failure scores must never push a backup ahead of it.
+    const selectedUrl = channel.url;
     fallbackQueue = buildFallbackQueue(index, selectedUrl);
     if (firstPrimaryStartupRetry?.session === session) {
         firstPrimaryStartupRetry.url = selectedUrl;
