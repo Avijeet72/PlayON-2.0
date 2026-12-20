@@ -30,11 +30,8 @@ const DEFAULT_SERVERS = [
     {
         name: "Server 5 - FreeHunter",
         url: "https://raw.githubusercontent.com/ahan443/FreeHunter/6818129ff8cae015282f65acbf25dce1b927d673/uyycbr.m3u"
-    },
-    {
-        name: "Server 6 - SHIPTV",
-        url: "https://raw.githubusercontent.com/shiptv75/SHIPTV/c7d7b3488ce6dc137d5a4d5f246fd4562cd4af2a/playlist.m3u"
     }
+   
 ];
 
 const PROXY_URL =
