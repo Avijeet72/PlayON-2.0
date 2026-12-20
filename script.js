@@ -407,6 +407,8 @@ async function showMainServerChannels() {
     }
 
     activeServerId = mainServer.id;
+    playONActiveCategory = "all";
+    document.querySelectorAll(".category-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.category === "all"));
     if (searchInput) searchInput.value = "";
     updateClearButton();
     renderServerTabs();
