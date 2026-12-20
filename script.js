@@ -82,6 +82,7 @@ const clearSearchButton = $("clear-search");
 
 let hls = null;
 let mpegtsPlayer = null;
+let dashPlayer = null;
 let engineFallbackTried = false;
 let servers = [];
 let channelList = [];
@@ -1638,14 +1639,23 @@ function destroyPlaybackEngines() {
         mpegtsPlayer = null;
     }
 }
-
-function isDirectTransportStream(url) {
-    try {
-        const path = new URL(url, window.location.href).pathname.toLowerCase();
-        return /\.(ts|m2ts|mts)$/.test(path);
-    } catch {
-        return /\.(ts|m2ts|mts)(?:$|[?#])/i.test(String(url));
+    if (dashPlayer) {
+        try { dashPlayer.reset(); } catch (error) { console.warn("DASH cleanup:", error); }
+        dashPlayer = null;
     }
+
+function getStreamFormat(url) {
+    let path = "";
+    try { path = new URL(url, window.location.href).pathname.toLowerCase(); }
+    catch { path = String(url).split(/[?#]/)[0].toLowerCase(); }
+    if (/\.(m3u8)$/.test(path)) return "hls";
+    if (/\.(mpd)$/.test(path)) return "dash";
+    if (/\.(ts|m2ts|mts|mp2t)$/.test(path)) return "mpegts";
+    if (/\.(mp4|m4v|webm|ogv|mov|mp3|m4a|aac|ogg|oga|wav)$/.test(path)) return "native";
+    return "hls"; // Keep extensionless IPTV URLs on the existing HLS path.
+}
+function isDirectTransportStream(url) {
+    return getStreamFormat(url) === "mpegts";
 }
 
 function startNativeStream(channel, session) {
@@ -1748,7 +1758,31 @@ function startChannelAttempt(index, session, streamUrl = null) {
 
     // Direct MPEG-TS streams need an MPEG-TS demuxer in browsers that
     // do not natively understand the transport stream container.
-    if (isDirectTransportStream(attemptChannel.url) &&
+    const streamFormat = getStreamFormat(attemptChannel.url);
+
+    if (streamFormat === "dash" && window.dashjs) {
+        try {
+            const player = dashjs.MediaPlayer().create();
+            dashPlayer = player;
+            player.initialize(video, attemptChannel.url, true);
+            player.on(dashjs.MediaPlayer.events.ERROR, event => {
+                if (session !== playbackSession || dashPlayer !== player) return;
+                console.warn("PlayON DASH error:", event);
+                tryNextFallback(session);
+            });
+            video.addEventListener("playing", () => {
+                if (session === playbackSession && dashPlayer === player) onPlaybackStarted(session, null);
+            }, { once: true });
+        } catch (error) {
+            console.warn("PlayON: DASH engine could not start:", error);
+            tryNextFallback(session);
+        }
+    } else if (streamFormat === "dash") {
+        console.warn("PlayON: DASH.js unavailable.");
+        tryNextFallback(session);
+    } else if (streamFormat === "native") {
+        startNativeStream(attemptChannel, session);
+    } else if (streamFormat === "mpegts" &&
         window.mpegts &&
         mpegts.isSupported()) {
 
@@ -1923,8 +1957,74 @@ function startChannelAttempt(index, session, streamUrl = null) {
             onPlaybackStarted(session, player);
         }, { once: true });
 
+    } else if (streamFormat === "mpegts") {
+        if (video.canPlayType("video/mp2t")) startNativeStream(attemptChannel, session);
+        else {
+            console.warn("PlayON: Browser cannot decode direct MPEG-TS.");
+            tryNextFallback(session);
+        }
+    } else if (window.Hls && Hls.isSupported()) {
+        // HLS playback for .m3u8 and extensionless IPTV endpoints.
+        const player = new Hls({
+            startPosition: -1, startLevel: 0,
+            maxBufferLength: isMainServer ? 6 : 3,
+            maxMaxBufferLength: isMainServer ? 12 : 8,
+            maxBufferSize: isMainServer ? 15 * 1000 * 1000 : 10 * 1000 * 1000,
+            backBufferLength: 3, lowLatencyMode: false,
+            liveSyncDurationCount: lowDelayFallbackForSession ? 2 : 1.5,
+            liveMaxLatencyDurationCount: lowDelayFallbackForSession ? 6 : 4,
+            maxLiveSyncPlaybackRate: lowDelayFallbackForSession ? 1.2 : 1.08,
+            manifestLoadingMaxRetry: 0, manifestLoadingRetryDelay: 0,
+            manifestLoadingTimeOut: 2500, levelLoadingMaxRetry: 0,
+            levelLoadingRetryDelay: 0, levelLoadingTimeOut: 2500,
+            fragLoadingMaxRetry: 1, fragLoadingRetryDelay: 250,
+            fragLoadingTimeOut: 3500, startFragPrefetch: true,
+            initialLiveManifestSize: 1, enableWorker: true
+        });
+        hls = player;
+        ["MEDIA_ATTACHED", "MANIFEST_LOADING", "MANIFEST_LOADED", "MANIFEST_PARSED", "LEVEL_LOADED", "FRAG_LOADING", "FRAG_LOADED", "BUFFER_APPENDED"].forEach(eventName => {
+            const eventKey = Hls.Events[eventName];
+            if (eventKey) player.on(eventKey, () => logPlaybackTiming(session, "hls:" + eventName));
+        });
+        if (Hls.Events.FRAG_LOADED) player.on(Hls.Events.FRAG_LOADED, (_event, data) => {
+            if (session === playbackSession && hls === player) recordHlsFragment(attemptChannel.url, data);
+        });
+        player.on(Hls.Events.MANIFEST_PARSED, () => {
+            if (session === playbackSession && hls === player) video.play().catch(error => console.warn("PlayON HLS play request failed:", error));
+        });
+        player.on(Hls.Events.ERROR, (_event, data) => {
+            if (session !== playbackSession || hls !== player) return;
+            if (!data.fatal && !lowDelayFallbackForSession && data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) {
+                const now = Date.now();
+                if (!lowDelayStallWindowStart || now - lowDelayStallWindowStart > 30000) {
+                    lowDelayStallWindowStart = now; lowDelayStallCount = 0;
+                }
+                lowDelayStallCount++;
+                if (lowDelayStallCount >= 3) {
+                    recordStreamFailure(attemptChannel.url); lowDelayFallbackForSession = true;
+                    lowDelayStallCount = 0; lowDelayStallWindowStart = 0;
+                    destroyPlaybackEngines(); video.pause(); video.removeAttribute("src"); video.load();
+                    startChannelAttempt(index, session); return;
+                }
+            }
+            if (!data.fatal) return;
+            console.warn("PlayON HLS fatal error:", data.type, data.details);
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) recordStreamFailure(attemptChannel.url);
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetryCount < MAX_NETWORK_RETRIES) {
+                networkRetryCount++;
+                setTimeout(() => { if (session === playbackSession && hls === player) player.startLoad(); }, NETWORK_RETRY_DELAY * networkRetryCount);
+                return;
+            }
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaRecoveryUsed) {
+                mediaRecoveryUsed = true; player.recoverMediaError(); return;
+            }
+            if (retryFirstPrimaryStartup(session, index, attemptChannel.url)) return;
+            if (!tryNativeEngineFallback(attemptChannel, session)) tryNextFallback(session);
+        });
+        player.loadSource(attemptChannel.url);
+        player.attachMedia(video);
+        video.addEventListener("playing", () => onPlaybackStarted(session, player), { once: true });
     } else {
-        // Native HLS path (Safari/iOS) and browser-native MP4/audio streams.
         startNativeStream(attemptChannel, session);
     }
 
