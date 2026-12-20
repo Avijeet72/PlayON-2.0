@@ -1489,17 +1489,21 @@ function retryFirstPrimaryStartup(session, index, url) {
 function startFallbackTimer(session) {
     clearStartupTimer();
 
+    // Give the Main Server enough time to complete its HLS manifest request.
+    // This is a failure timeout only: successful playback clears it immediately.
+    const currentChannel = channelList[currentAttemptIndex];
+    const isPrimaryServer = currentChannel &&
+        currentChannel.serverId === servers[0]?.id;
+    const timeout = isPrimaryServer ? 5000 : STREAM_START_TIMEOUT;
+
     startupTimer = setTimeout(() => {
         if (session !== playbackSession) return;
-
-        // Retry only the first automatic Main Server channel once.
-        if (retryFirstPrimaryStartup(session, currentAttemptIndex, currentAttemptURL)) return;
 
         console.warn("Stream startup timeout. Trying fallback.");
         recordStreamFailure(currentAttemptURL);
         tryNextFallback(session);
 
-    }, STREAM_START_TIMEOUT);
+    }, timeout);
 }
 
 function onPlaybackStarted(session, player) {
