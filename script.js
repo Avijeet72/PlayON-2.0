@@ -1367,6 +1367,8 @@ function rankStreamUrls(urls) {
             const speed = Math.log2(1 + Math.max(0, metric.throughputMbps || 0));
             const startup = Math.max(0, metric.startupMs || 0);
             const reliability = Math.max(0, Math.min(1, metric.reliability ?? 0.5));
+            const hasPlaybackEvidence = (metric.successes || 0) > 0 || (metric.fragmentSamples || 0) > 0;
+            if (!hasPlaybackEvidence) return -5 - (metric.failures || 0);
             return speed * 2 + reliability * 3 - Math.min(startup, 15000) / 5000;
         };
         return score(mb) - score(ma);
