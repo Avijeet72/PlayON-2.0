@@ -93,6 +93,9 @@ let navigationTimer = null;
 
 let playbackSession = 0;
 let fallbackQueue = [];
+// Give only the first automatic Main Server startup one same-URL retry.
+let firstPrimaryStartupRetryPending = false;
+let firstPrimaryStartupRetry = null;
 let startupTimer = null;
 let networkRetryCount = 0;
 let mediaRecoveryUsed = false;
@@ -1012,6 +1015,7 @@ async function loadAllServers() {
 
                     const cachedFirst = getActiveChannels()[0];
                     if (currentChannelIndex === -1 && cachedFirst) {
+                        firstPrimaryStartupRetryPending = true;
                         autoStartedPrimaryChannelName = cachedFirst.name;
                         video.muted = true;
                         video.autoplay = true;
@@ -1052,6 +1056,7 @@ async function loadAllServers() {
             }
 
             if (firstChannel) {
+                firstPrimaryStartupRetryPending = true;
                 autoStartedPrimaryChannelName = firstChannel.name;
                 video.muted = true;
                 video.autoplay = true;
@@ -1476,6 +1481,19 @@ function startFallbackTimer(session) {
     startupTimer = setTimeout(() => {
         if (session !== playbackSession) return;
 
+        // The first Main Server channel gets one same-URL retry. The normal
+        // 1.8s timeout remains unchanged, and all other channel starts are untouched.
+        if (firstPrimaryStartupRetry &&
+            firstPrimaryStartupRetry.session === session &&
+            firstPrimaryStartupRetry.index === currentAttemptIndex &&
+            firstPrimaryStartupRetry.url === currentAttemptURL &&
+            !firstPrimaryStartupRetry.used) {
+            firstPrimaryStartupRetry.used = true;
+            console.info("PlayON: Retrying the first Main Server channel once.");
+            startChannelAttempt(firstPrimaryStartupRetry.index, session, firstPrimaryStartupRetry.url);
+            return;
+        }
+
         console.warn("Stream startup timeout. Trying fallback.");
         recordStreamFailure(currentAttemptURL);
         tryNextFallback(session);
@@ -1488,6 +1506,9 @@ function onPlaybackStarted(session, player) {
     if (player && hls !== player) return;
 
     clearStartupTimer();
+    if (firstPrimaryStartupRetry?.session === session) {
+        firstPrimaryStartupRetry = null;
+    }
 
     // Keep backup URLs available after startup for later fatal stalls.
     recordStreamPlaybackStarted(currentAttemptURL, currentAttemptStartedAt);
@@ -1925,6 +1946,14 @@ function playChannel(index) {
 
     const session = playbackSession;
 
+    // Arm the one-time retry only for an automatic first-channel startup.
+    if (firstPrimaryStartupRetryPending) {
+        firstPrimaryStartupRetry = { session, index, url: null, used: false };
+        firstPrimaryStartupRetryPending = false;
+    } else {
+        firstPrimaryStartupRetry = null;
+    }
+
     // Remember the originally requested channel.
     // Fallback must not change Next/Previous navigation.
     navigationChannelIndex = index;
@@ -1935,6 +1964,9 @@ function playChannel(index) {
         : [channel.url]);
     const selectedUrl = rankedUrls[0] || channel.url;
     fallbackQueue = buildFallbackQueue(index, selectedUrl);
+    if (firstPrimaryStartupRetry?.session === session) {
+        firstPrimaryStartupRetry.url = selectedUrl;
+    }
 
     console.info(
         "PlayON: Fallback candidates:",
