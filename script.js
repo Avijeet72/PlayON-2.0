@@ -3874,6 +3874,83 @@ function isTextInputFocused(element) {
     );
 }
 
+function showFullscreenVolumeOSD() {
+    if (!isPlayerFullscreen()) return;
+
+    let osd = document.getElementById("playon-volume-osd");
+    if (!osd) {
+        osd = document.createElement("div");
+        osd.id = "playon-volume-osd";
+        osd.setAttribute("role", "status");
+        osd.setAttribute("aria-live", "polite");
+        Object.assign(osd.style, {
+            position: "fixed",
+            left: "50%",
+            bottom: "8%",
+            transform: "translateX(-50%)",
+            zIndex: "2147483647",
+            display: "flex",
+            alignItems: "center",
+            gap: "14px",
+            minWidth: "220px",
+            padding: "13px 18px",
+            borderRadius: "14px",
+            background: "rgba(12, 16, 24, 0.88)",
+            border: "1px solid rgba(255,255,255,0.16)",
+            boxShadow: "0 8px 30px rgba(0,0,0,0.35)",
+            color: "#fff",
+            font: "600 15px/1.2 system-ui, sans-serif",
+            opacity: "0",
+            transition: "opacity 160ms ease",
+            pointerEvents: "none",
+            backdropFilter: "blur(12px)"
+        });
+
+        const icon = document.createElement("span");
+        icon.id = "playon-volume-osd-icon";
+        icon.style.fontSize = "21px";
+        const details = document.createElement("div");
+        details.style.flex = "1";
+        const value = document.createElement("div");
+        value.id = "playon-volume-osd-value";
+        value.style.marginBottom = "8px";
+        const track = document.createElement("div");
+        Object.assign(track.style, {
+            height: "5px",
+            borderRadius: "99px",
+            overflow: "hidden",
+            background: "rgba(255,255,255,0.22)"
+        });
+        const fill = document.createElement("div");
+        fill.id = "playon-volume-osd-fill";
+        Object.assign(fill.style, {
+            height: "100%",
+            width: "0%",
+            borderRadius: "99px",
+            background: "#fff",
+            transition: "width 100ms ease"
+        });
+        track.appendChild(fill);
+        details.append(value, track);
+        osd.append(icon, details);
+        document.body.appendChild(osd);
+    }
+
+    const percent = Math.round(video.volume * 100);
+    osd.querySelector("#playon-volume-osd-icon").textContent =
+        video.muted || percent === 0 ? "🔇" : percent < 50 ? "🔉" : "🔊";
+    osd.querySelector("#playon-volume-osd-value").textContent =
+        video.muted ? "Muted" : "Volume " + percent + "%";
+    osd.querySelector("#playon-volume-osd-fill").style.width =
+        (video.muted ? 0 : percent) + "%";
+    osd.style.opacity = "1";
+
+    if (window.playONVolumeOSDTimer) clearTimeout(window.playONVolumeOSDTimer);
+    window.playONVolumeOSDTimer = setTimeout(() => {
+        osd.style.opacity = "0";
+    }, 1500);
+}
+
 document.addEventListener("keydown", event => {
     const key = event.key;
     const active = document.activeElement;
@@ -3903,9 +3980,11 @@ document.addEventListener("keydown", event => {
             } else if (key === "ArrowUp") {
                 video.muted = false;
                 video.volume = Math.min(1, video.volume + 0.1);
+                showFullscreenVolumeOSD();
             } else if (key === "ArrowDown") {
                 video.muted = false;
                 video.volume = Math.max(0, video.volume - 0.1);
+                showFullscreenVolumeOSD();
             }
 
             showPlayerNavigation();
