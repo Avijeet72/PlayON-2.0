@@ -1570,6 +1570,7 @@ function onPlaybackStarted(session, player) {
     mediaRecoveryUsed = false;
 
     console.info("PlayON: Playback started successfully.");
+    updateChannelInfoOverlay("PLAYING", 2600);
 
     // Prepare only the next HLS manifest after the current channel is live.
     prefetchNextChannelManifest(navigationChannelIndex);
@@ -1836,10 +1837,18 @@ function startChannelAttempt(index, session, streamUrl = null) {
 
             // Keep Main Server's tuned buffer unchanged. Use a smaller
             // initial buffer for backup sources to reduce startup delay.
-            maxBufferLength: isMainServer ? 6 : 3,
-            maxMaxBufferLength: isMainServer ? 12 : 8,
-            maxBufferSize: isMainServer ? 15 * 1000 * 1000 : 10 * 1000 * 1000,
-            backBufferLength: 3,
+            // Start lean for fast channel changes; after repeated stalls,
+            // retry with a deeper buffer to ride through network jitter.
+            maxBufferLength: lowDelayFallbackForSession
+                ? (isMainServer ? 10 : 6)
+                : (isMainServer ? 6 : 3),
+            maxMaxBufferLength: lowDelayFallbackForSession
+                ? (isMainServer ? 20 : 12)
+                : (isMainServer ? 12 : 8),
+            maxBufferSize: lowDelayFallbackForSession
+                ? (isMainServer ? 24 : 16) * 1000 * 1000
+                : (isMainServer ? 15 : 10) * 1000 * 1000,
+            backBufferLength: lowDelayFallbackForSession ? 5 : 3,
             lowLatencyMode: false,
             liveSyncDurationCount: lowDelayFallbackForSession ? 2 : 1.5,
             liveMaxLatencyDurationCount: lowDelayFallbackForSession ? 6 : 4,
@@ -1967,10 +1976,18 @@ function startChannelAttempt(index, session, streamUrl = null) {
         // HLS playback for .m3u8 and extensionless IPTV endpoints.
         const player = new Hls({
             startPosition: -1, startLevel: 0,
-            maxBufferLength: isMainServer ? 6 : 3,
-            maxMaxBufferLength: isMainServer ? 12 : 8,
-            maxBufferSize: isMainServer ? 15 * 1000 * 1000 : 10 * 1000 * 1000,
-            backBufferLength: 3, lowLatencyMode: false,
+            // Start lean for fast channel changes; after repeated stalls,
+            // retry with a deeper buffer to ride through network jitter.
+            maxBufferLength: lowDelayFallbackForSession
+                ? (isMainServer ? 10 : 6)
+                : (isMainServer ? 6 : 3),
+            maxMaxBufferLength: lowDelayFallbackForSession
+                ? (isMainServer ? 20 : 12)
+                : (isMainServer ? 12 : 8),
+            maxBufferSize: lowDelayFallbackForSession
+                ? (isMainServer ? 24 : 16) * 1000 * 1000
+                : (isMainServer ? 15 : 10) * 1000 * 1000,
+            backBufferLength: lowDelayFallbackForSession ? 5 : 3, lowLatencyMode: false,
             liveSyncDurationCount: lowDelayFallbackForSession ? 2 : 1.5,
             liveMaxLatencyDurationCount: lowDelayFallbackForSession ? 6 : 4,
             maxLiveSyncPlaybackRate: lowDelayFallbackForSession ? 1.2 : 1.08,
@@ -2028,6 +2045,7 @@ function startChannelAttempt(index, session, streamUrl = null) {
         startNativeStream(attemptChannel, session);
     }
 
+    updateChannelInfoOverlay("CONNECTING", 0);
     showPlayerNavigation();
 
     if (window.matchMedia("(max-width: 700px)").matches) {
@@ -2039,71 +2057,107 @@ function startChannelAttempt(index, session, streamUrl = null) {
    PLAYON PREMIUM CHANNEL NAME OVERLAY
 ========================================== */
 
+function getChannelBufferAheadSeconds() {
+    try {
+        const time = video.currentTime;
+        for (let i = 0; i < video.buffered.length; i++) {
+            const start = video.buffered.start(i);
+            const end = video.buffered.end(i);
+            if (time >= start - 0.25 && time <= end + 0.25) return Math.max(0, end - time);
+        }
+    } catch (_) {}
+    return 0;
+}
+
+function updateChannelInfoOverlay(status = "CONNECTING", visibleFor = 3200) {
+    const overlay = document.getElementById("playon-channel-overlay");
+    if (!overlay) return;
+    const channel = overlay.channelInfo || getPlayingChannel();
+    const statusNode = overlay.querySelector(".playon-channel-osd-status");
+    const metaNode = overlay.querySelector(".playon-channel-osd-meta");
+    if (!channel || !statusNode || !metaNode) return;
+
+    const resolution = video.videoHeight
+        ? (video.videoHeight >= 2160 ? "4K" : video.videoHeight >= 1080 ? "1080P" :
+            video.videoHeight >= 720 ? "720P" : video.videoHeight + "P")
+        : "QUALITY —";
+    const buffer = getChannelBufferAheadSeconds();
+    const bufferText = buffer > 0 ? "BUFFER " + buffer.toFixed(1) + "s" : "BUFFER —";
+    const server = channel.server || "PLAYLIST";
+    const elapsed = status === "PLAYING" && currentAttemptStartedAt
+        ? " • START " + ((Date.now() - currentAttemptStartedAt) / 1000).toFixed(1) + "s" : "";
+
+    statusNode.textContent = status;
+    statusNode.classList.toggle("is-live", status === "PLAYING");
+    statusNode.classList.toggle("is-buffering", status === "BUFFERING" || status === "RETRYING");
+    metaNode.textContent = server + "  •  " + resolution + "  •  " + bufferText + elapsed;
+    clearTimeout(overlay.hideTimer);
+    overlay.classList.add("is-visible");
+    if (visibleFor > 0) overlay.hideTimer = setTimeout(() => overlay.classList.remove("is-visible"), visibleFor);
+}
+
 function showChannelNameOverlay(channel) {
     const container = document.querySelector(".video-container");
     if (!container || !channel) return;
-
     let overlay = container.querySelector("#playon-channel-overlay");
 
     if (!overlay) {
         overlay = document.createElement("div");
         overlay.id = "playon-channel-overlay";
+        overlay.className = "playon-channel-info-osd";
+        overlay.setAttribute("role", "status");
+        overlay.setAttribute("aria-live", "polite");
 
-        Object.assign(overlay.style, {
-            position: "absolute",
-            top: "18px",
-            left: "18px",
-            zIndex: "30",
-            maxWidth: "75%",
-            padding: "11px 17px",
-            background: "rgba(12, 14, 20, 0.88)",
-            border: "1px solid rgba(255,255,255,0.13)",
-            borderLeft: "3px solid #e50914",
-            borderRadius: "7px",
-            color: "#ffffff",
-            fontSize: "15px",
-            fontWeight: "700",
-            letterSpacing: "0.3px",
-            fontFamily: "Inter, Arial, sans-serif",
-            boxShadow: "0 5px 22px rgba(0,0,0,0.35)",
-            backdropFilter: "blur(12px)",
-            WebkitBackdropFilter: "blur(12px)",
-            opacity: "0",
-            transform: "translateY(-8px)",
-            transition: "opacity 350ms ease, transform 350ms ease",
-            pointerEvents: "none",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap"
-        });
+        const logo = document.createElement("img");
+        logo.className = "playon-channel-osd-logo";
+        logo.alt = "";
+        logo.hidden = true;
+        const fallback = document.createElement("span");
+        fallback.className = "playon-channel-osd-logo-fallback";
+        fallback.textContent = "▶";
 
+        const details = document.createElement("div");
+        details.className = "playon-channel-osd-details";
+        const name = document.createElement("div");
+        name.className = "playon-channel-osd-name";
+        const meta = document.createElement("div");
+        meta.className = "playon-channel-osd-meta";
+        details.append(name, meta);
+
+        const status = document.createElement("span");
+        status.className = "playon-channel-osd-status";
+        overlay.append(logo, fallback, details, status);
         container.appendChild(overlay);
+
+        if (!video.dataset.channelInfoListeners) {
+            video.dataset.channelInfoListeners = "1";
+            video.addEventListener("waiting", () => updateChannelInfoOverlay("BUFFERING", 2600));
+            video.addEventListener("stalled", () => updateChannelInfoOverlay("BUFFERING", 2600));
+            video.addEventListener("playing", () => updateChannelInfoOverlay("PLAYING", 2200));
+        }
     }
 
-    const name =
-        channel.name ||
-        channel.title ||
-        channel.channelName ||
-        channel.tvgName ||
-        "Channel";
-
-    overlay.textContent = String(name);
-
-    clearTimeout(overlay.hideTimer);
-
-    overlay.style.display = "block";
-    overlay.style.opacity = "0";
-    overlay.style.transform = "translateY(-8px)";
-
-    requestAnimationFrame(() => {
-        overlay.style.opacity = "1";
-        overlay.style.transform = "translateY(0)";
-    });
-
-    overlay.hideTimer = setTimeout(() => {
-        overlay.style.opacity = "0";
-        overlay.style.transform = "translateY(-8px)";
-    }, 3200);
+    overlay.channelInfo = channel;
+    overlay.querySelector(".playon-channel-osd-name").textContent =
+        String(channel.name || channel.title || channel.channelName || "Channel");
+    const logo = overlay.querySelector(".playon-channel-osd-logo");
+    const fallback = overlay.querySelector(".playon-channel-osd-logo-fallback");
+    let safeLogo = "";
+    try {
+        const parsed = new URL(String(channel.logo || ""), window.location.href);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") safeLogo = parsed.href;
+    } catch (_) {}
+    logo.onerror = () => { logo.hidden = true; fallback.hidden = false; };
+    if (safeLogo) {
+        logo.src = safeLogo;
+        logo.hidden = false;
+        fallback.hidden = true;
+    } else {
+        logo.removeAttribute("src");
+        logo.hidden = true;
+        fallback.hidden = false;
+    }
+    updateChannelInfoOverlay("CONNECTING", 0);
 }
 
 
