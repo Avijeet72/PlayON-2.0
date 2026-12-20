@@ -1,6 +1,11 @@
-/* PlayON unified responsive layout
-   One viewport-fitted page: fixed header/player, internally scrolling channel grid.
-   Loaded after style.css so legacy component styling remains intact. */
+/* PlayON unified layout — player and channel grid share the viewport.
+   Keep this file after style.css in index.html. */
+
+:root {
+  --playon-header-height: 64px;
+  --playon-player-chrome: 110px;
+  --playon-channel-space: 290px;
+}
 
 html,
 body {
@@ -11,20 +16,26 @@ body {
 }
 
 body {
-  display: flex !important;
-  flex-direction: column !important;
+  display: block !important;
   overscroll-behavior: none !important;
 }
 
-.topbar {
-  flex: 0 0 64px !important;
-  height: 64px !important;
-  min-height: 0 !important;
+body > .topbar {
+  position: fixed !important;
+  inset: 0 0 auto 0 !important;
+  z-index: 1000 !important;
+  width: 100% !important;
+  height: var(--playon-header-height) !important;
+  min-height: var(--playon-header-height) !important;
 }
 
-.page.playon-home {
+body > main.page.playon-home {
+  position: fixed !important;
+  top: var(--playon-header-height) !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
   display: flex !important;
-  flex: 1 1 auto !important;
   flex-direction: column !important;
   gap: 0 !important;
   width: 100% !important;
@@ -33,19 +44,26 @@ body {
   min-height: 0 !important;
   max-height: none !important;
   margin: 0 auto !important;
-  padding: 0 clamp(10px, 2vw, 28px) !important;
+  padding: 0 clamp(8px, 1.5vw, 22px) !important;
   overflow: hidden !important;
+  transform: none !important;
 }
 
-.page.playon-home > .promo-banner {
+body > main.page.playon-home > .promo-banner,
+body > main.page.playon-home > .watch-section > .section-heading,
+body > main.page.playon-home .player-top,
+body > main.page.playon-home .channel-panel-heading,
+body > .footer,
+body > .mobile-nav {
   display: none !important;
 }
 
-.page.playon-home > .watch-section {
+body > main.page.playon-home > .watch-section {
   order: 1 !important;
   display: flex !important;
   flex: 0 0 auto !important;
   flex-direction: column !important;
+  align-items: center !important;
   width: 100% !important;
   min-width: 0 !important;
   min-height: 0 !important;
@@ -54,19 +72,15 @@ body {
   gap: 0 !important;
 }
 
-.page.playon-home > .watch-section > .section-heading,
-.page.playon-home .player-top {
-  display: none !important;
-}
-
-.page.playon-home .player-shell {
+body > main.page.playon-home .player-shell {
   display: flex !important;
   flex: 0 0 auto !important;
   flex-direction: column !important;
-  width: 100% !important;
+  width: min(100%, calc((100dvh - var(--playon-header-height) - var(--playon-player-chrome) - var(--playon-channel-space)) * 16 / 9)) !important;
+  max-width: 100% !important;
   min-width: 0 !important;
   min-height: 0 !important;
-  margin: 0 !important;
+  margin: 0 auto !important;
   padding: 0 !important;
   overflow: visible !important;
   border: 0 !important;
@@ -75,8 +89,9 @@ body {
   box-shadow: none !important;
 }
 
-.page.playon-home .video-container {
+body > main.page.playon-home .video-container {
   position: relative !important;
+  isolation: isolate !important;
   flex: 0 0 auto !important;
   width: 100% !important;
   max-width: none !important;
@@ -91,33 +106,37 @@ body {
   background: #000 !important;
 }
 
-.page.playon-home .video-container > video {
+body > main.page.playon-home .video-container > video {
+  position: relative !important;
   display: block !important;
   width: 100% !important;
   height: 100% !important;
   object-fit: contain !important;
 }
 
-.page.playon-home .screen-controls {
+body > main.page.playon-home .screen-controls {
+  display: flex !important;
   flex: 0 0 auto !important;
   padding: 6px 9px 0 !important;
 }
 
-.page.playon-home .player-details {
-  flex: 0 0 auto !important;
-  width: 100% !important;
-  margin: 0 !important;
-  padding: 6px 10px 7px !important;
-}
-
-.page.playon-home > .channel-categories {
-  order: 2 !important;
+body > main.page.playon-home .player-details {
   display: flex !important;
   flex: 0 0 auto !important;
   width: 100% !important;
   min-width: 0 !important;
+  margin: 0 !important;
+  padding: 6px 10px 7px !important;
+}
+
+body > main.page.playon-home > .channel-categories {
+  order: 2 !important;
+  display: flex !important;
+  flex: 0 0 40px !important;
+  width: 100% !important;
+  min-width: 0 !important;
   min-height: 40px !important;
-  max-height: 44px !important;
+  max-height: 40px !important;
   margin: 0 !important;
   padding: 0 12px !important;
   overflow-x: auto !important;
@@ -125,10 +144,10 @@ body {
   white-space: nowrap !important;
 }
 
-.page.playon-home > .guide-section {
+body > main.page.playon-home > .guide-section {
   order: 3 !important;
   display: flex !important;
-  flex: 1 1 0 !important;
+  flex: 1 1 0% !important;
   flex-direction: column !important;
   width: 100% !important;
   min-width: 0 !important;
@@ -140,26 +159,32 @@ body {
   overflow: hidden !important;
 }
 
-.page.playon-home .guide-heading {
+body > main.page.playon-home .guide-heading {
+  display: flex !important;
   flex: 0 0 auto !important;
-  margin: 7px 10px 5px !important;
+  margin: 6px 10px 5px !important;
 }
 
-.page.playon-home .guide-layout {
+body > main.page.playon-home .guide-heading p {
+  display: none !important;
+}
+
+body > main.page.playon-home .guide-layout {
   display: flex !important;
-  flex: 1 1 0 !important;
+  flex: 1 1 0% !important;
   flex-direction: column !important;
   width: 100% !important;
   min-width: 0 !important;
   min-height: 0 !important;
   height: auto !important;
   max-height: none !important;
+  gap: 0 !important;
   overflow: hidden !important;
 }
 
-.page.playon-home .channels-panel {
+body > main.page.playon-home .channels-panel {
   display: flex !important;
-  flex: 1 1 0 !important;
+  flex: 1 1 0% !important;
   flex-direction: column !important;
   width: 100% !important;
   min-width: 0 !important;
@@ -168,20 +193,21 @@ body {
   max-height: none !important;
   padding: 0 10px !important;
   overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
-.page.playon-home .channel-panel-heading {
-  display: none !important;
-}
-
-.page.playon-home .search-box {
+body > main.page.playon-home .search-box {
+  display: flex !important;
   flex: 0 0 auto !important;
-  margin: 0 0 7px !important;
+  margin: 0 0 6px !important;
 }
 
-.page.playon-home #channels {
+body > main.page.playon-home #channels {
   display: grid !important;
-  flex: 1 1 0 !important;
+  flex: 1 1 0% !important;
   grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)) !important;
   align-content: start !important;
   gap: clamp(7px, 1vw, 12px) !important;
@@ -199,259 +225,155 @@ body {
   scrollbar-width: thin !important;
 }
 
-.page.playon-home #channels .channel {
+body > main.page.playon-home #channels .channel {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  width: 100% !important;
   min-width: 0 !important;
-  min-height: clamp(112px, 16vh, 178px) !important;
+  min-height: clamp(112px, 16vh, 150px) !important;
   margin: 0 !important;
+  padding: 12px 6px !important;
+  text-align: center !important;
 }
 
-.page.playon-home .search-status {
+body > main.page.playon-home #channels .channel .channel-logo {
   flex: 0 0 auto !important;
-  min-height: 18px !important;
-  padding: 2px 0 4px !important;
+  width: clamp(42px, 5vw, 62px) !important;
+  height: clamp(42px, 5vw, 62px) !important;
+  object-fit: contain !important;
 }
 
-.page.playon-home .playlist-panel {
+body > main.page.playon-home #channels .channel .channel-title {
+  width: 100% !important;
+  font-size: clamp(9px, 1vw, 12px) !important;
+  text-align: center !important;
+}
+
+body > main.page.playon-home .search-status {
+  flex: 0 0 auto !important;
+  min-height: 16px !important;
+  margin-top: 3px !important;
+  padding: 0 0 3px !important;
+}
+
+body > main.page.playon-home .playlist-panel {
   position: fixed !important;
 }
 
-.page.playon-home .footer,
-.page.playon-home .mobile-nav {
-  display: none !important;
-}
-
 @media (max-width: 700px) {
-  .topbar {
-    flex-basis: 56px !important;
-    height: 56px !important;
+  :root {
+    --playon-header-height: 56px;
+    --playon-player-chrome: 92px;
+    --playon-channel-space: 250px;
   }
 
-  .page.playon-home {
-    padding: 0 0 4px !important;
+  body > main.page.playon-home {
+    padding: 0 0 3px !important;
   }
 
-  .page.playon-home .screen-controls {
+  body > main.page.playon-home .screen-controls {
     gap: 5px !important;
-    padding: 5px 8px 0 !important;
+    padding: 4px 7px 0 !important;
   }
 
-  .page.playon-home .screen-controls button {
+  body > main.page.playon-home .screen-controls button {
     flex: 1 1 0 !important;
     min-width: 0 !important;
-    padding: 7px 4px !important;
+    padding: 6px 4px !important;
     font-size: 9px !important;
   }
 
-  .page.playon-home .player-details {
+  body > main.page.playon-home .player-details {
     gap: 5px !important;
-    padding: 5px 9px 6px !important;
+    padding: 4px 8px 5px !important;
   }
 
-  .page.playon-home .current-channel h2 {
+  body > main.page.playon-home .current-channel h2 {
     font-size: clamp(12px, 3.5vw, 15px) !important;
   }
 
-  .page.playon-home .player-navigation {
+  body > main.page.playon-home .current-channel p {
+    display: none !important;
+  }
+
+  body > main.page.playon-home .player-navigation {
     width: auto !important;
     gap: 4px !important;
   }
 
-  .page.playon-home .player-navigation button {
-    padding: 7px 6px !important;
+  body > main.page.playon-home .player-navigation button {
+    padding: 6px 5px !important;
     font-size: 9px !important;
   }
 
-  .page.playon-home > .channel-categories {
-    min-height: 39px !important;
-    max-height: 42px !important;
-    gap: 18px !important;
-    padding: 0 10px !important;
-  }
-
-  .page.playon-home .category-tab {
-    padding: 10px 1px 11px !important;
-    font-size: 11px !important;
-  }
-
-  .page.playon-home .guide-heading {
-    margin: 6px 10px 4px !important;
-  }
-
-  .page.playon-home .guide-heading h2 {
-    font-size: 15px !important;
-  }
-
-  .page.playon-home .guide-heading p {
-    display: none !important;
-  }
-
-  .page.playon-home .channels-panel {
+  body > main.page.playon-home > .channel-categories {
+    flex-basis: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    gap: 16px !important;
     padding: 0 9px !important;
   }
 
-  .page.playon-home .search-box {
-    margin-bottom: 6px !important;
+  body > main.page.playon-home .category-tab {
+    padding: 9px 1px !important;
+    font-size: 10px !important;
   }
 
-  .page.playon-home #channels .channel {
-    min-height: clamp(105px, 17vh, 138px) !important;
-    padding: 18px 5px 8px !important;
-    gap: 6px !important;
+  body > main.page.playon-home .guide-heading {
+    margin: 5px 9px 4px !important;
   }
 
-  .page.playon-home #channels .channel .channel-logo {
-    width: clamp(42px, 13vw, 62px) !important;
-    height: clamp(42px, 13vw, 62px) !important;
+  body > main.page.playon-home .guide-heading h2 {
+    font-size: 14px !important;
   }
 
-  .page.playon-home #channels .channel .channel-title {
+  body > main.page.playon-home .channels-panel {
+    padding-inline: 8px !important;
+  }
+
+  body > main.page.playon-home #channels .channel {
+    min-height: clamp(100px, 15vh, 132px) !important;
+    padding: 10px 4px !important;
+  }
+
+  body > main.page.playon-home #channels .channel .channel-logo {
+    width: clamp(38px, 12vw, 56px) !important;
+    height: clamp(38px, 12vw, 56px) !important;
+  }
+
+  body > main.page.playon-home #channels .channel .channel-title {
     font-size: clamp(9px, 2.8vw, 11px) !important;
   }
 
-  .page.playon-home .playlist-panel {
-    top: 62px !important;
+  body > main.page.playon-home .playlist-panel {
+    top: 60px !important;
   }
 }
 
 @media (max-width: 380px) {
-  .page.playon-home .player-details {
-    padding-left: 7px !important;
-    padding-right: 7px !important;
+  :root {
+    --playon-channel-space: 225px;
   }
 
-  .page.playon-home .player-navigation button {
-    padding: 6px 4px !important;
+  body > main.page.playon-home .player-details {
+    padding-inline: 6px !important;
+  }
+
+  body > main.page.playon-home .player-navigation button {
+    padding: 5px 4px !important;
     font-size: 8px !important;
   }
 
-  .page.playon-home #channels {
+  body > main.page.playon-home #channels {
     gap: 6px !important;
   }
 }
 
 @media (min-width: 1600px) {
-  .page.playon-home {
-    padding-inline: clamp(24px, 2vw, 36px) !important;
-  }
-}
-
-/* The footer and mobile navigation are siblings of <main>, not its children. */
-body > .footer,
-body > .mobile-nav {
-  display: none !important;
-}
-
-.page.playon-home {
-  flex: 1 1 0% !important;
-  min-height: 0 !important;
-}
-
-
-/* Viewport balance: preserve 16:9 while reserving visible space for channels. */
-html,
-body {
-  height: 100% !important;
-  min-height: 0 !important;
-  overflow: hidden !important;
-}
-
-body {
-  display: block !important;
-}
-
-body > .topbar {
-  position: fixed !important;
-  top: 0 !important;
-  right: 0 !important;
-  left: 0 !important;
-  z-index: 1000 !important;
-  flex: none !important;
-  width: 100% !important;
-}
-
-body > main.page.playon-home {
-  position: fixed !important;
-  top: 64px !important;
-  right: auto !important;
-  bottom: 0 !important;
-  left: 50% !important;
-  display: flex !important;
-  flex-direction: column !important;
-  width: 100% !important;
-  height: auto !important;
-  max-width: 1800px !important;
-  min-height: 0 !important;
-  margin: 0 !important;
-  padding: 0 clamp(8px, 1.5vw, 22px) !important;
-  overflow: hidden !important;
-  transform: translateX(-50%) !important;
-}
-
-body > main.page.playon-home > .watch-section {
-  flex: 0 0 auto !important;
-  min-height: 0 !important;
-}
-
-body > main.page.playon-home .player-shell {
-  width: 100% !important;
-  min-height: 0 !important;
-}
-
-body > main.page.playon-home .video-container {
-  width: min(100%, max(220px, calc((100dvh - 64px - 130px - 180px) * 16 / 9))) !important;
-  max-width: 100% !important;
-  height: auto !important;
-  margin-inline: auto !important;
-  aspect-ratio: 16 / 9 !important;
-  flex: 0 0 auto !important;
-}
-
-body > main.page.playon-home > .channel-categories {
-  flex: 0 0 40px !important;
-  min-height: 40px !important;
-  max-height: 40px !important;
-}
-
-body > main.page.playon-home > .guide-section {
-  flex: 1 1 0% !important;
-  min-height: 0 !important;
-  height: auto !important;
-  overflow: hidden !important;
-}
-
-body > main.page.playon-home .guide-layout,
-body > main.page.playon-home .channels-panel {
-  flex: 1 1 0% !important;
-  min-height: 0 !important;
-  height: auto !important;
-  overflow: hidden !important;
-}
-
-body > main.page.playon-home #channels {
-  flex: 1 1 0% !important;
-  height: auto !important;
-  min-height: 0 !important;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-}
-
-@media (max-width: 700px) {
-  body > .topbar {
-    height: 56px !important;
-  }
-
   body > main.page.playon-home {
-    top: 56px !important;
-    padding-inline: 0 !important;
-  }
-
-  body > main.page.playon-home .video-container {
-    width: min(100%, max(220px, calc((100dvh - 56px - 125px - 150px) * 16 / 9))) !important;
-  }
-
-  body > main.page.playon-home > .channel-categories {
-    flex-basis: 39px !important;
-    min-height: 39px !important;
-    max-height: 39px !important;
+    padding-inline: clamp(24px, 2vw, 36px) !important;
   }
 }
