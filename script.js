@@ -1340,6 +1340,7 @@ function cancelFallback() {
 const STREAM_METRICS_KEY = "playon_stream_metrics_v1";
 let currentAttemptURL = "";
 let currentAttemptStartedAt = 0;
+let currentAttemptDiagnostic = null;
 
 function streamMetricKey(url) {
     // Store only a stable hash, not signed stream URLs or access tokens.
@@ -1653,6 +1654,13 @@ function tryNativeEngineFallback(channel, session) {
     return true;
 }
 
+function logPlaybackTiming(session, stage, details = "") {
+    const diagnostic = currentAttemptDiagnostic;
+    if (!diagnostic || diagnostic.session !== session) return;
+    const elapsed = Math.round(performance.now() - diagnostic.startedAt);
+    console.info(`PlayON timing [${diagnostic.channel}] ${stage}: ${elapsed}ms`, details);
+}
+
 function startChannelAttempt(index, session, streamUrl = null) {
     if (session !== playbackSession) return;
 
@@ -1668,6 +1676,11 @@ function startChannelAttempt(index, session, streamUrl = null) {
     currentAttemptIndex = index;
     currentAttemptURL = attemptChannel.url;
     currentAttemptStartedAt = Date.now();
+    currentAttemptDiagnostic = { session, channel: channel.name, startedAt: performance.now() };
+    logPlaybackTiming(session, "attempt-start", attemptChannel.url);
+    ["loadstart", "loadedmetadata", "loadeddata", "canplay", "playing"].forEach(eventName => {
+        video.addEventListener(eventName, () => logPlaybackTiming(session, eventName), { once: true });
+    });
     currentChannelIndex = index;
     networkRetryCount = 0;
     mediaRecoveryUsed = false;
@@ -1773,6 +1786,13 @@ function startChannelAttempt(index, session, streamUrl = null) {
         });
 
         hls = player;
+
+        // Diagnostic-only milestones: measure HLS startup without changing playback behaviour.
+        ["MEDIA_ATTACHED", "MANIFEST_LOADING", "MANIFEST_LOADED", "MANIFEST_PARSED", "LEVEL_LOADED", "FRAG_LOADING", "FRAG_LOADED", "BUFFER_APPENDED"].forEach(eventName => {
+            const eventKey = Hls.Events[eventName];
+            if (!eventKey) return;
+            player.on(eventKey, () => logPlaybackTiming(session, "hls:" + eventName));
+        });
 
         if (Hls.Events.FRAG_LOADED) {
             player.on(Hls.Events.FRAG_LOADED, (_event, data) => {
