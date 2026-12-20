@@ -1312,7 +1312,110 @@ function cancelFallback() {
     lowDelayStallWindowStart = 0;
 }
 
-function buildFallbackQueue(originalIndex) {
+const STREAM_METRICS_KEY = "playon_stream_metrics_v1";
+let currentAttemptURL = "";
+let currentAttemptStartedAt = 0;
+
+function streamMetricKey(url) {
+    // Store only a stable hash, not signed stream URLs or access tokens.
+    let hash = 2166136261;
+    for (let i = 0; i < String(url).length; i++) {
+        hash ^= String(url).charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(36);
+}
+
+function readStreamMetrics() {
+    try {
+        const value = JSON.parse(localStorage.getItem(STREAM_METRICS_KEY) || "{}");
+        return value && typeof value === "object" ? value : {};
+    } catch {
+        return {};
+    }
+}
+
+function updateStreamMetric(url, patch) {
+    if (!url) return;
+    try {
+        const metrics = readStreamMetrics();
+        const key = streamMetricKey(url);
+        const old = metrics[key] || {};
+        metrics[key] = { ...old, ...patch, updatedAt: Date.now() };
+        const entries = Object.entries(metrics)
+            .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0))
+            .slice(0, 300);
+        localStorage.setItem(STREAM_METRICS_KEY, JSON.stringify(Object.fromEntries(entries)));
+    } catch (_) {
+        // Metrics are optional; storage failures must never affect playback.
+    }
+}
+
+function getStreamMetric(url) {
+    return readStreamMetrics()[streamMetricKey(url)] || null;
+}
+
+function rankStreamUrls(urls) {
+    return [...new Set((urls || []).filter(Boolean))].sort((a, b) => {
+        const ma = getStreamMetric(a);
+        const mb = getStreamMetric(b);
+        // Unknown streams retain playlist order until real playback data exists.
+        if (!ma && !mb) return 0;
+        if (!ma) return 1;
+        if (!mb) return -1;
+        const score = metric => {
+            const speed = Math.log2(1 + Math.max(0, metric.throughputMbps || 0));
+            const startup = Math.max(0, metric.startupMs || 0);
+            const reliability = Math.max(0, Math.min(1, metric.reliability ?? 0.5));
+            return speed * 2 + reliability * 3 - Math.min(startup, 15000) / 5000;
+        };
+        return score(mb) - score(ma);
+    });
+}
+
+function recordStreamPlaybackStarted(url, startedAt) {
+    const previous = getStreamMetric(url) || {};
+    const startupMs = Math.max(0, Date.now() - (startedAt || Date.now()));
+    const oldReliability = Number.isFinite(previous.reliability) ? previous.reliability : 0.5;
+    updateStreamMetric(url, {
+        startupMs: previous.startupMs
+            ? Math.round(previous.startupMs * 0.65 + startupMs * 0.35)
+            : startupMs,
+        reliability: Math.min(1, oldReliability * 0.75 + 0.25),
+        successes: (previous.successes || 0) + 1
+    });
+}
+
+function recordStreamFailure(url) {
+    if (!url) return;
+    const previous = getStreamMetric(url) || {};
+    const reliability = Number.isFinite(previous.reliability) ? previous.reliability : 0.5;
+    updateStreamMetric(url, {
+        reliability: Math.max(0, reliability * 0.55),
+        failures: (previous.failures || 0) + 1
+    });
+}
+
+function recordHlsFragment(url, data) {
+    const stats = data?.stats || data?.frag?.stats;
+    const loaded = Number(stats?.loaded || stats?.total || 0);
+    const started = Number(stats?.loading?.start || 0);
+    const ended = Number(stats?.loading?.end || 0);
+    const durationMs = ended - started;
+    if (!url || loaded <= 0 || durationMs <= 0) return;
+
+    const throughputMbps = (loaded * 8) / durationMs / 1000;
+    if (!Number.isFinite(throughputMbps) || throughputMbps <= 0) return;
+
+    const previous = getStreamMetric(url) || {};
+    const old = Number(previous.throughputMbps || 0);
+    updateStreamMetric(url, {
+        throughputMbps: old ? old * 0.65 + throughputMbps * 0.35 : throughputMbps,
+        fragmentSamples: (previous.fragmentSamples || 0) + 1
+    });
+}
+
+function buildFallbackQueue(originalIndex, selectedUrl = null) {
     const original = channelList[originalIndex];
     if (!original) return [];
 
@@ -1326,10 +1429,10 @@ function buildFallbackQueue(originalIndex) {
 
     // Try every URL attached to this EXTINF entry before moving to
     // equivalent channels supplied by another playlist server.
-    const originalUrls = Array.isArray(original.streamUrls)
+    const originalUrls = rankStreamUrls(Array.isArray(original.streamUrls)
         ? original.streamUrls
-        : [original.url];
-    originalUrls.slice(1).forEach(url => addUrl(originalIndex, url));
+        : [original.url]);
+    originalUrls.filter(url => url !== selectedUrl).forEach(url => addUrl(originalIndex, url));
 
     const targetName = normalizeChannelName(original.name);
     channelList.forEach((channel, index) => {
@@ -1337,9 +1440,9 @@ function buildFallbackQueue(originalIndex) {
             channel.serverId !== original.serverId &&
             normalizeChannelName(channel.name) === targetName
         ) {
-            const urls = Array.isArray(channel.streamUrls)
+            const urls = rankStreamUrls(Array.isArray(channel.streamUrls)
                 ? channel.streamUrls
-                : [channel.url];
+                : [channel.url]);
             urls.forEach(url => addUrl(index, url));
         }
     });
@@ -1354,7 +1457,7 @@ function startFallbackTimer(session) {
         if (session !== playbackSession) return;
 
         console.warn("Stream startup timeout. Trying fallback.");
-
+        recordStreamFailure(currentAttemptURL);
         tryNextFallback(session);
 
     }, STREAM_START_TIMEOUT);
@@ -1367,6 +1470,7 @@ function onPlaybackStarted(session, player) {
     clearStartupTimer();
 
     // Keep backup URLs available after startup for later fatal stalls.
+    recordStreamPlaybackStarted(currentAttemptURL, currentAttemptStartedAt);
     networkRetryCount = 0;
     mediaRecoveryUsed = false;
 
@@ -1507,6 +1611,8 @@ function startChannelAttempt(index, session, streamUrl = null) {
     const attemptChannel = streamUrl ? { ...channel, url: streamUrl } : channel;
 
     currentAttemptIndex = index;
+    currentAttemptURL = attemptChannel.url;
+    currentAttemptStartedAt = Date.now();
     currentChannelIndex = index;
     networkRetryCount = 0;
     mediaRecoveryUsed = false;
@@ -1612,6 +1718,13 @@ function startChannelAttempt(index, session, streamUrl = null) {
 
         hls = player;
 
+        if (Hls.Events.FRAG_LOADED) {
+            player.on(Hls.Events.FRAG_LOADED, (_event, data) => {
+                if (session !== playbackSession || hls !== player) return;
+                recordHlsFragment(attemptChannel.url, data);
+            });
+        }
+
         player.on(Hls.Events.MANIFEST_PARSED, () => {
             if (session !== playbackSession || hls !== player) return;
 
@@ -1655,6 +1768,9 @@ function startChannelAttempt(index, session, streamUrl = null) {
             if (!data.fatal) return;
 
             console.warn("PlayON HLS fatal error:", data.type, data.details);
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+                recordStreamFailure(attemptChannel.url);
+            }
 
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR &&
                 networkRetryCount < MAX_NETWORK_RETRIES) {
@@ -1791,14 +1907,18 @@ function playChannel(index) {
     navigationChannelIndex = index;
     warmNextChannelConnection(index);
 
-    fallbackQueue = buildFallbackQueue(index);
+    const rankedUrls = rankStreamUrls(Array.isArray(channel.streamUrls)
+        ? channel.streamUrls
+        : [channel.url]);
+    const selectedUrl = rankedUrls[0] || channel.url;
+    fallbackQueue = buildFallbackQueue(index, selectedUrl);
 
     console.info(
         "PlayON: Fallback candidates:",
         fallbackQueue.length
     );
 
-    startChannelAttempt(index, session);
+    startChannelAttempt(index, session, selectedUrl);
     setTimeout(publishPlayONRemoteState, 350);
 }
 
