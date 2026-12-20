@@ -2674,3 +2674,13 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
   .playon-channel-osd-meta { font-size:6px; margin-top:2px; }
   .playon-channel-osd-status { padding:3px 4px; font-size:6px; }
 }
+
+/* Make the channel number immediately visible beside the OSD channel name. */
+.playon-channel-osd-number {
+  display:inline-block;
+  margin-right:7px;
+  color:#fff;
+  font-weight:950;
+  letter-spacing:.5px;
+  text-shadow:0 1px 5px rgba(0,0,0,.9);
+}
