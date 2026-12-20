@@ -1489,7 +1489,8 @@ function tryNextFallback(session) {
 
     video.pause();
     video.removeAttribute("src");
-    video.load();
+    // Do not force an extra empty-media reload between fallback attempts.
+    // The next playback engine will load its own source when attached.
 
     if (fallbackQueue.length > 0) {
         const nextAttempt = fallbackQueue.shift();
@@ -1628,7 +1629,8 @@ function startChannelAttempt(index, session, streamUrl = null) {
     destroyPlaybackEngines();
     video.pause();
     video.removeAttribute("src");
-    video.load();
+    // Avoid an unnecessary video.load() reset before attaching the next
+    // HLS/MPEG-TS engine. The new source/engine performs its own load.
 
     startFallbackTimer(session);
     video.preload = "auto";
