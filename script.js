@@ -2139,7 +2139,7 @@ function showChannelNameOverlay(channel) {
 
     overlay.channelInfo = channel;
     const nameNode = overlay.querySelector(".playon-channel-osd-name");
-    const channelNumber = getActiveChannels().findIndex(item => item.index === currentChannelIndex) + 1;
+    const channelNumber = getActiveChannels().findIndex(item => item.id === channel.id) + 1;
     const numberNode = document.createElement("span");
     numberNode.className = "playon-channel-osd-number";
     numberNode.textContent = channelNumber > 0 ? String(channelNumber).padStart(2, "0") : "--";
