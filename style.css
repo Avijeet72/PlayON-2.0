@@ -2541,7 +2541,7 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
 
 /* Premium channel information OSD: logo, live state, quality and buffer health. */
 #player-shell .playon-channel-info-osd {
-  position:absolute; z-index:88; top:16px; left:16px; display:flex; align-items:center;
+  position:absolute; z-index:88; isolation:isolate; top:16px; left:16px; display:flex; align-items:center;
   gap:11px; max-width:min(88%,560px); min-width:0; padding:10px 13px;
   border:1px solid rgba(148,163,184,.24); border-left:3px solid #20d6b0;
   border-radius:12px; background:rgba(8,13,20,.86); color:#f8fafc;
@@ -2551,6 +2551,35 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
   transition:opacity .22s ease,transform .22s ease,visibility .22s ease;
 }
 #player-shell .playon-channel-info-osd.is-visible { opacity:1; visibility:visible; transform:translateY(0); }
+
+/* PlayON signature: a subtle flag-like flowing neon border around channel OSD. */
+.playon-channel-info-osd::before {
+  content:""; position:absolute; z-index:-1; inset:-1.5px; padding:1.5px;
+  border-radius:inherit; pointer-events:none;
+  background:linear-gradient(115deg,#22d3ee 0%,#2563eb 22%,#a855f7 48%,#22d3ee 72%,#14b8a6 100%);
+  background-size:260% 180%;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor; mask-composite:exclude;
+  animation:playon-osd-flag-wave 4.8s ease-in-out infinite;
+}
+.playon-channel-info-osd::after {
+  content:""; position:absolute; z-index:-1; inset:0; border-radius:inherit;
+  pointer-events:none; opacity:.16;
+  background:linear-gradient(105deg,transparent 20%,rgba(255,255,255,.32) 48%,transparent 72%);
+  background-size:220% 100%; animation:playon-osd-sheen 6s ease-in-out infinite;
+}
+@keyframes playon-osd-flag-wave {
+  0%,100% { background-position:0% 50%; border-radius:12px 11px 13px 10px; }
+  50% { background-position:100% 50%; border-radius:10px 14px 9px 13px; }
+}
+@keyframes playon-osd-sheen {
+  0%,18% { background-position:120% 0; opacity:0; }
+  45% { opacity:.2; }
+  75%,100% { background-position:-120% 0; opacity:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .playon-channel-info-osd::before,.playon-channel-info-osd::after { animation:none; }
+}
 .playon-channel-osd-logo,.playon-channel-osd-logo-fallback {
   width:42px; height:42px; flex:0 0 42px; object-fit:contain;
   border-radius:8px; background:rgba(255,255,255,.08);
