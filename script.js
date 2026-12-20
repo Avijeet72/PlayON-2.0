@@ -13,19 +13,19 @@
 const DEFAULT_SERVERS = [
     {
         name: "Server 1 - Main",
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/20-11-26.m3u"
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/bdix.m3u"
     },
        {
         name: "Server 2-Bypass",
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Tvchit.m3u"
     },
     {
-        name: "Server 3 - BDIX IPTV",
-        url: "https://raw.githubusercontent.com/saeidrahmanbd/BDIX-IPTV/main/IPTV-Playlist.m3u"
+        name: "Server 3 -BDIX",
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Bypass-3.m3u"
     },
     {
         name: "Server 4 - BD IPTV",
-        url: "https://raw.githubusercontent.com/abusaeeidx/Mrgify-BDIX-IPTV/main/playlist.m3u"
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/neoxinic.m3u"
     },
     {
         name: "Server 5 - FreeHunter",
@@ -51,9 +51,22 @@ const OLD_IPTV_ORG_URL =
 
 const NAVIGATION_HIDE_DELAY = 3000;
 
+// Temporary branding: show the PlayON logo on every channel row.
+const PLAYON_CHANNEL_LOGO = "./PlayON.svg";
+let playONActiveCategory = "all";
+
 const STREAM_START_TIMEOUT = 8000;
 const NETWORK_RETRY_DELAY = 500;
-const MAX_NETWORK_RETRIES = 1;
+const MAX_NETWORK_RETRIES = 2;
+
+
+// Persistent PlayON preferences. Stored locally in this browser only.
+const PLAYON_SETTINGS_KEY = "playon_preferences_v1";
+const playONSettingsDefaults = { volume:70, remember:true, autoFullscreen:false, reconnect:true, shortcuts:true, lightTheme:false, amoledTheme:false, autoNext:false, compactList:false, videoMode:"stretch" };
+let playONSettings = (() => { try { return { ...playONSettingsDefaults, ...JSON.parse(localStorage.getItem(PLAYON_SETTINGS_KEY) || "{}") }; } catch { return { ...playONSettingsDefaults }; } })();
+function savePlayONSettings() { try { localStorage.setItem(PLAYON_SETTINGS_KEY, JSON.stringify(playONSettings)); } catch (error) { console.warn("PlayON settings could not be saved", error); } }
+function applyPlayONTheme() { document.body.classList.toggle("playon-light-theme", !!playONSettings.lightTheme); }
+function applyPlayONAmoledTheme() { document.body.classList.toggle("playon-amoled-theme", !!playONSettings.amoledTheme); }
 
 const $ = id => document.getElementById(id);
 
@@ -68,6 +81,8 @@ const searchStatus = $("search-status");
 const clearSearchButton = $("clear-search");
 
 let hls = null;
+let mpegtsPlayer = null;
+let engineFallbackTried = false;
 let servers = [];
 let channelList = [];
 let activeServerId = null;
@@ -323,6 +338,45 @@ function getActiveChannels() {
         .filter(channel => channel.serverId === activeServerId);
 }
 
+// The All Channels navigation always displays the primary Main server,
+// regardless of which playlist tab was selected previously.
+async function showMainServerChannels() {
+    const mainServer = servers.find(server =>
+        server.name === DEFAULT_SERVERS[0]?.name
+    ) || servers[0];
+
+    if (!mainServer) {
+        if (searchStatus) searchStatus.textContent = "No playlist servers are configured yet.";
+        return;
+    }
+
+    const alreadyLoaded = channelList.some(channel => channel.serverId === mainServer.id);
+
+    if (!alreadyLoaded) {
+        if (searchStatus) searchStatus.textContent = "Loading Main server channels...";
+        try {
+            await loadOneServer(mainServer, false, false);
+        } catch (error) {
+            if (searchStatus) searchStatus.textContent = "Main server could not be loaded: " + (error?.message || "Unknown error");
+            return;
+        }
+    }
+
+    activeServerId = mainServer.id;
+    if (searchInput) searchInput.value = "";
+    updateClearButton();
+    renderServerTabs();
+    renderChannels();
+    updateChannelCount();
+
+    const count = getActiveChannels().length;
+    if (searchStatus) {
+        searchStatus.textContent = count
+            ? `Showing ${count.toLocaleString()} channels from ${mainServer.name}.`
+            : "The Main server playlist loaded, but it contains no channels.";
+    }
+}
+
 function getPlayingChannel() {
     return currentChannelIndex >= 0
         ? channelList[currentChannelIndex]
@@ -342,20 +396,21 @@ function createServerManager() {
     manager.id = "playon-server-manager";
 
     manager.innerHTML = `
-        <h3 class="server-heading">Playlist Servers</h3>
+        <div class="server-manager-heading"><h3 class="server-heading">My Playlists &amp; Servers</h3><button type="button" id="playlist-drawer-close" class="playlist-drawer-close" aria-label="Close My Playlists">×</button></div>
+        <p class="server-hint">Add your own IPTV playlist by URL or upload an M3U / M3U8 file. Your saved playlists stay on this device.</p>
 
         <form id="server-add-form">
             <input id="server-name-input"
-                type="text" placeholder="Server name" required>
+                type="text" placeholder="Playlist name" required>
 
             <input id="server-url-input"
-                type="url" placeholder="Paste M3U playlist URL" required>
+                type="url" placeholder="Paste your M3U / M3U8 playlist URL" required>
 
-            <button type="submit" class="load-btn">+ Add Server</button>
+            <button type="submit" class="load-btn">＋ Add My Playlist</button>
         </form>
 
         <div class="local-playlist-box">
-            <h4>Upload Local Playlist</h4>
+            <h4>Upload Your Playlist File</h4>
 
             <input id="local-playlist-name"
                 type="text" placeholder="Playlist name (optional)">
@@ -368,7 +423,7 @@ function createServerManager() {
                 accept=".m3u,.m3u8" hidden>
 
             <p id="local-upload-status">
-                Select a playlist file from your computer.
+                Choose an M3U / M3U8 file from this device.
             </p>
         </div>
 
@@ -379,11 +434,15 @@ function createServerManager() {
         <div id="server-list"></div>
 
         <p class="server-hint">
-            Five default servers included. Add unlimited playlists.
+            Your custom playlists are saved on this device. Default servers are also available.
         </p>
     `;
 
     panel.appendChild(manager);
+
+    $("playlist-drawer-close")?.addEventListener("click", () => {
+        document.body.classList.remove("playlist-drawer-open");
+    });
 
     $("server-add-form").addEventListener("submit", event => {
         event.preventDefault();
@@ -644,6 +703,14 @@ function renderServerTabs() {
             renderServerTabs();
             renderChannels();
             updateChannelCount();
+
+            // Switching server should immediately start its first channel.
+            const firstChannel = getActiveChannels()[0];
+            if (firstChannel) {
+                video.autoplay = true;
+                video.playsInline = true;
+                playChannel(firstChannel.index);
+            }
         });
 
         tabs.appendChild(button);
@@ -726,38 +793,49 @@ function warmNextChannelConnection(currentIndex) {
     if (!active.length) return;
 
     const position = active.findIndex(item => item.index === currentIndex);
-    const nextItem = position >= 0 ? active[position + 1] : null;
-    const nextChannel = nextItem?.index !== undefined
-        ? channelList[nextItem.index]
-        : null;
+    const candidates = [
+        channelList[currentIndex],
+        position >= 0 && active[position + 1]
+            ? channelList[active[position + 1].index]
+            : null
+    ].filter(channel => channel?.url);
 
-    if (!nextChannel?.url) return;
-
-    let origin;
-    try {
-        const parsed = new URL(nextChannel.url, window.location.href);
-        if (!["http:", "https:"].includes(parsed.protocol)) return;
-        origin = parsed.origin;
-    } catch {
-        return;
+    // Preconnect to the current and next stream hosts. This prepares DNS,
+    // TCP and TLS without downloading video data or consuming stream bandwidth.
+    const origins = [];
+    for (const channel of candidates) {
+        try {
+            const parsed = new URL(channel.url, window.location.href);
+            if (["http:", "https:"].includes(parsed.protocol) &&
+                !origins.includes(parsed.origin)) {
+                origins.push(parsed.origin);
+            }
+        } catch {
+            // Ignore malformed or non-HTTP stream URLs.
+        }
     }
 
-    // Keep only a tiny number of hints. This opens no media request and
-    // does not fetch the next channel's manifest or video segments.
     const existing = [...document.head.querySelectorAll(
         `link[${PRECONNECT_LINK_ATTRIBUTE}]`
     )];
+    const existingOrigins = new Set(existing.map(link => link.href));
 
-    if (existing.some(link => link.href === origin + "/")) return;
+    for (const origin of origins) {
+        if (existingOrigins.has(origin + "/")) continue;
 
-    existing.forEach(link => link.remove());
+        const link = document.createElement("link");
+        link.rel = "preconnect";
+        link.href = origin;
+        link.crossOrigin = "anonymous";
+        link.setAttribute(PRECONNECT_LINK_ATTRIBUTE, "true");
+        document.head.appendChild(link);
+    }
 
-    const link = document.createElement("link");
-    link.rel = "preconnect";
-    link.href = origin;
-    link.crossOrigin = "anonymous";
-    link.setAttribute(PRECONNECT_LINK_ATTRIBUTE, "true");
-    document.head.appendChild(link);
+    // Keep the hint list small so it does not waste browser connections.
+    const links = [...document.head.querySelectorAll(
+        `link[${PRECONNECT_LINK_ATTRIBUTE}]`
+    )];
+    links.slice(0, Math.max(0, links.length - 2)).forEach(link => link.remove());
 }
 
 
@@ -801,15 +879,30 @@ async function loadOneServer(server, activate = false, silent = false) {
                 ? getProxyURL(server.url)
                 : server.url;
 
-            const response = await fetch(playlistURL, {
-                cache: "no-store"
-            });
+            // Never let a slow custom playlist server hold PlayON indefinitely.
+            // The full request, including reading the response body, has a 5-second limit.
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
+            try {
+                const response = await fetch(playlistURL, {
+                    cache: "no-store",
+                    signal: controller.signal
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                data = await response.text();
+            } catch (error) {
+                if (error?.name === "AbortError") {
+                    throw new Error("Server response timed out after 5 seconds. Check the playlist URL or server.");
+                }
+                throw error;
+            } finally {
+                clearTimeout(timeoutId);
             }
-
-            data = await response.text();
         }
 
         if (!data.includes("#EXTM3U")) {
@@ -1011,6 +1104,44 @@ function updateChannelCount() {
     channelCount.textContent = `${count.toLocaleString()} CHANNELS`;
 }
 
+(function setupPlayONTVMode() {
+    let saved = false;
+    try { saved = localStorage.getItem("playon_tv_mode") === "1"; } catch (_) {}
+    document.body.classList.toggle("playon-tv-mode", saved);
+    document.addEventListener("keydown", event => {
+        if (!document.body.classList.contains("playon-tv-mode")) return;
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target?.isContentEditable) return;
+        const key = event.key;
+        if (key === "Escape") return;
+        if (key === "Backspace" || key === "BrowserBack") {
+            event.preventDefault();
+            if (document.fullscreenElement) document.exitFullscreen?.().catch?.(() => {});
+            else document.querySelector("#playlist-menu-btn")?.click();
+            return;
+        }
+        // Let the dedicated player-control navigation handle arrows while
+        // focus is inside the player. Do not force focus back to channel cards.
+        if (event.target?.closest?.("#player-shell")) return;
+        const items = [...document.querySelectorAll("#channels .channel")];
+        if (!items.length) return;
+        let index = items.indexOf(document.activeElement?.closest?.("#channels .channel"));
+        if (index < 0) index = Math.max(0, items.findIndex(el => el.classList.contains("selected")));
+        const grid = document.querySelector("#channels");
+        const columns = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length);
+        let next = index;
+        if (key === "ArrowRight") next = Math.min(items.length - 1, index + 1);
+        else if (key === "ArrowLeft") next = Math.max(0, index - 1);
+        else if (key === "ArrowDown") next = Math.min(items.length - 1, index + columns);
+        else if (key === "ArrowUp") next = Math.max(0, index - columns);
+        else if (key === "Enter" || key === " ") { event.preventDefault(); items[index]?.click(); return; }
+        else return;
+        event.preventDefault();
+        items[next]?.focus({preventScroll:true});
+        items[next]?.scrollIntoView({block:"nearest",inline:"nearest"});
+    });
+})();
+
 function renderChannels() {
     if (!channelsBox) return;
 
@@ -1018,9 +1149,19 @@ function renderChannels() {
 
     channelsBox.innerHTML = "";
 
-    const filtered = getActiveChannels().filter(channel =>
-        channel.name.toLowerCase().includes(query)
-    );
+    const filtered = getActiveChannels().filter(channel => {
+        const name = channel.name.toLowerCase();
+        if (!name.includes(query)) return false;
+        if (playONActiveCategory === "all") return true;
+        const rules = {
+            bangla: /bangla|bangladesh|jamuna|somoy|btv|atn|ntv|channel i|ekhon|boishakhi|ananda|asian tv|bijoy|independent|dbc| maasranga|r tv|gazi|deepto|desh tv|news24/,
+            indian: /india|indian|star |sony|zee|colors|sun tv|tamil|telugu|malayalam|kannada|marathi|bengali|hindi|&tv|aaj tak|ndtv|republic|abp|sadhna/,
+            news: /news|cnn|bbc|al jazeera|republic|ndtv|aaj tak|times now|zee news|abp/,
+            sports: /sport|espn|star sports|ten |sony sports|willow|ptv sports|fox sports/,
+            entertainment: /movie|cinema|movies|music|mtv|zee |star |sony |colors|nat geo|discovery|animal planet|cartoon|kids|comedy/
+        };
+        return rules[playONActiveCategory]?.test(name) || false;
+    });
 
     filtered.forEach(channel => {
         const item = document.createElement("button");
@@ -1031,15 +1172,35 @@ function renderChannels() {
             item.classList.add("selected");
         }
 
+        const logo = document.createElement("img");
+        logo.className = "channel-logo";
+        logo.src = PLAYON_CHANNEL_LOGO;
+        logo.alt = "PlayON";
+        logo.loading = "lazy";
+        logo.decoding = "async";
+        logo.referrerPolicy = "no-referrer";
+
         const title = document.createElement("span");
         title.className = "channel-title";
         title.textContent = channel.name;
+
+        const number = document.createElement("span");
+        number.className = "channel-number";
+        number.textContent = String(filtered.indexOf(channel) + 1).padStart(2, "0");
+
+        const heart = document.createElement("span");
+        heart.className = "channel-heart";
+        heart.textContent = "♡";
+        heart.setAttribute("aria-hidden", "true");
 
         const server = document.createElement("small");
         server.className = "channel-server";
         server.textContent = channel.server;
 
-        item.append(title, server);
+        const meta = document.createElement("span");
+        meta.className = "channel-meta";
+        meta.append(number, title);
+        item.append(heart, logo, meta, server);
 
         item.addEventListener("click", () => playChannel(channel.index));
 
@@ -1215,10 +1376,7 @@ function tryNextFallback(session) {
 
     clearStartupTimer();
 
-    if (hls) {
-        hls.destroy();
-        hls = null;
-    }
+    destroyPlaybackEngines();
 
     video.pause();
     video.removeAttribute("src");
@@ -1249,6 +1407,82 @@ function tryNextFallback(session) {
     renderServerTabs();
 }
 
+function destroyPlaybackEngines() {
+    if (hls) {
+        try { hls.destroy(); } catch (error) { console.warn("HLS cleanup:", error); }
+        hls = null;
+    }
+
+    if (mpegtsPlayer) {
+        try {
+            mpegtsPlayer.pause();
+            mpegtsPlayer.unload();
+            mpegtsPlayer.detachMediaElement();
+            mpegtsPlayer.destroy();
+        } catch (error) {
+            console.warn("MPEG-TS cleanup:", error);
+        }
+        mpegtsPlayer = null;
+    }
+}
+
+function isDirectTransportStream(url) {
+    try {
+        const path = new URL(url, window.location.href).pathname.toLowerCase();
+        return /\.(ts|m2ts|mts)$/.test(path);
+    } catch {
+        return /\.(ts|m2ts|mts)(?:$|[?#])/i.test(String(url));
+    }
+}
+
+function startNativeStream(channel, session) {
+    video.src = channel.url;
+
+    video.addEventListener("loadedmetadata", () => {
+        if (session !== playbackSession) return;
+        seekToLiveEdge();
+    }, { once: true });
+
+    video.addEventListener("playing", () => {
+        onPlaybackStarted(session, null);
+    }, { once: true });
+
+    video.addEventListener("error", () => {
+        if (session === playbackSession) {
+            console.warn("PlayON: Native media playback failed.", video.error?.code);
+            tryNextFallback(session);
+        }
+    }, { once: true });
+
+    video.play().catch(error => {
+        console.warn("PlayON: Native playback request failed:", error);
+        // The media error event or startup timer will move to the next option.
+    });
+}
+
+function tryNativeEngineFallback(channel, session) {
+    if (engineFallbackTried || session !== playbackSession) return false;
+
+    const nativeHls = video.canPlayType("application/vnd.apple.mpegurl") ||
+        video.canPlayType("application/x-mpegURL");
+
+    // Direct TS may be natively supported by some browsers/devices.
+    const nativeDirect = isDirectTransportStream(channel.url) &&
+        video.canPlayType("video/mp2t");
+
+    if (!nativeHls && !nativeDirect) return false;
+
+    engineFallbackTried = true;
+    console.info("PlayON: Trying browser-native playback engine.");
+
+    destroyPlaybackEngines();
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    startNativeStream(channel, session);
+    return true;
+}
+
 function startChannelAttempt(index, session) {
     if (session !== playbackSession) return;
 
@@ -1259,14 +1493,12 @@ function startChannelAttempt(index, session) {
         return;
     }
 
-currentAttemptIndex = index;
-currentChannelIndex = index;
-
-// Keep the originally selected server for channel navigation.
-// Fallback servers are used only for the current channel.
-
-networkRetryCount = 0;
-mediaRecoveryUsed = false;;
+    currentAttemptIndex = index;
+    currentChannelIndex = index;
+    networkRetryCount = 0;
+    mediaRecoveryUsed = false;
+    engineFallbackTried = false;
+    const isMainServer = channel.serverId === servers[0]?.id;
 
     channelName.textContent = channel.name;
 
@@ -1274,57 +1506,96 @@ mediaRecoveryUsed = false;;
     renderChannels();
     updateChannelCount();
 
-    if (hls) {
-        hls.destroy();
-        hls = null;
-    }
-
+    destroyPlaybackEngines();
     video.pause();
     video.removeAttribute("src");
     video.load();
 
     startFallbackTimer(session);
+    video.preload = "auto";
 
-    if (window.Hls && Hls.isSupported()) {
+    // Direct MPEG-TS streams need an MPEG-TS demuxer in browsers that
+    // do not natively understand the transport stream container.
+    if (isDirectTransportStream(channel.url) &&
+        window.mpegts &&
+        mpegts.isSupported()) {
+
+        try {
+            const player = mpegts.createPlayer({
+                type: "mpegts",
+                isLive: true,
+                url: channel.url
+            }, {
+                enableWorker: true,
+                enableStashBuffer: true,
+                stashInitialSize: isMainServer ? 128 * 1024 : 64 * 1024,
+                autoCleanupSourceBuffer: true,
+                lazyLoad: false
+            });
+
+            mpegtsPlayer = player;
+            player.attachMediaElement(video);
+
+            player.on(mpegts.Events.ERROR, (type, detail, info) => {
+                if (session !== playbackSession || mpegtsPlayer !== player) return;
+                console.warn("PlayON MPEG-TS error:", type, detail, info || "");
+                if (!tryNativeEngineFallback(channel, session)) {
+                    tryNextFallback(session);
+                }
+            });
+
+            video.addEventListener("playing", () => {
+                if (session === playbackSession && mpegtsPlayer === player) {
+                    onPlaybackStarted(session, null);
+                }
+            }, { once: true });
+
+            player.load();
+            player.play().catch(error => {
+                console.warn("PlayON MPEG-TS play request failed:", error);
+            });
+        } catch (error) {
+            console.warn("PlayON: MPEG-TS engine could not start:", error);
+            if (!tryNativeEngineFallback(channel, session)) {
+                tryNextFallback(session);
+            }
+        }
+    } else if (window.Hls && Hls.isSupported()) {
 
         const player = new Hls({
-    startPosition: -1,
+            startPosition: -1,
+            // Backup playlists start at their lowest available quality so
+            // the first picture can arrive sooner on slower stream hosts.
+            // Main server keeps its original automatic quality selection.
+            startLevel: isMainServer ? -1 : 0,
 
-    // Buffer optimization
-    maxBufferLength: 10,
-    maxMaxBufferLength: 20,
-    maxBufferSize: 20 * 1000 * 1000,
-    backBufferLength: 5,
+            // Keep Main Server's tuned buffer unchanged. Use a smaller
+            // initial buffer for backup sources to reduce startup delay.
+            maxBufferLength: isMainServer ? 6 : 3,
+            maxMaxBufferLength: isMainServer ? 12 : 8,
+            maxBufferSize: isMainServer ? 15 * 1000 * 1000 : 10 * 1000 * 1000,
+            backBufferLength: 3,
+            lowLatencyMode: false,
+            liveSyncDurationCount: lowDelayFallbackForSession ? 2 : 1.5,
+            liveMaxLatencyDurationCount: lowDelayFallbackForSession ? 6 : 4,
+            maxLiveSyncPlaybackRate: lowDelayFallbackForSession ? 1.2 : 1.08,
 
-    // Live stream settings.
-    // This source uses ordinary 9-second MPEG-TS segments, not LL-HLS parts.
-    // Trial target: 1.5 segments (about 13.5 seconds for this source).
-    // If repeated stalls occur, the session is restarted with the safer 2-segment target.
-    lowLatencyMode: false,
-    liveSyncDurationCount: lowDelayFallbackForSession ? 2 : 1.5,
-    liveMaxLatencyDurationCount: lowDelayFallbackForSession ? 6 : 4,
-    maxLiveSyncPlaybackRate: lowDelayFallbackForSession ? 1.2 : 1.08,
+            // Keep Main Server retry behaviour unchanged. Backup streams
+            // fail over sooner instead of waiting through long retry windows.
+            manifestLoadingMaxRetry: isMainServer ? 2 : 1,
+            manifestLoadingRetryDelay: isMainServer ? 800 : 400,
+            manifestLoadingTimeOut: isMainServer ? 10000 : 7000,
+            levelLoadingMaxRetry: isMainServer ? 2 : 1,
+            levelLoadingRetryDelay: isMainServer ? 800 : 400,
+            levelLoadingTimeOut: isMainServer ? 10000 : 7000,
+            fragLoadingMaxRetry: isMainServer ? 3 : 2,
+            fragLoadingRetryDelay: isMainServer ? 800 : 400,
+            fragLoadingTimeOut: isMainServer ? 12000 : 8000,
 
-    // Faster manifest connection
-    manifestLoadingMaxRetry: 1,
-    manifestLoadingRetryDelay: 500,
-    manifestLoadingTimeOut: 7000,
-
-    // Faster quality-level loading
-    levelLoadingMaxRetry: 1,
-    levelLoadingRetryDelay: 500,
-    levelLoadingTimeOut: 7000,
-
-    // Faster segment recovery
-    fragLoadingMaxRetry: 2,
-    fragLoadingRetryDelay: 500,
-    fragLoadingTimeOut: 8000,
-
-    // Prepare first segment early
-    startFragPrefetch: true,
-
-    enableWorker: true
-});
+            startFragPrefetch: true,
+            initialLiveManifestSize: 1,
+            enableWorker: true
+        });
 
         hls = player;
 
@@ -1332,15 +1603,13 @@ mediaRecoveryUsed = false;;
             if (session !== playbackSession || hls !== player) return;
 
             video.play().catch(error => {
-                console.warn("Playback error:", error);
+                console.warn("PlayON HLS play request failed:", error);
             });
         });
 
         player.on(Hls.Events.ERROR, (_event, data) => {
             if (session !== playbackSession || hls !== player) return;
 
-            // Auto-rollback only after repeated stalls during the experimental
-            // low-delay trial. One isolated stall is not enough to trigger it.
             if (
                 !data.fatal &&
                 !lowDelayFallbackForSession &&
@@ -1355,28 +1624,16 @@ mediaRecoveryUsed = false;;
 
                 lowDelayStallCount++;
 
-                console.warn(
-                    "PlayON: Experimental low-delay buffer stall",
-                    lowDelayStallCount,
-                    "/ 3"
-                );
-
                 if (lowDelayStallCount >= 3) {
                     lowDelayFallbackForSession = true;
                     lowDelayStallCount = 0;
                     lowDelayStallWindowStart = 0;
 
-                    console.warn(
-                        "PlayON: Repeated stalls detected. Returning to the safer 2-segment live target."
-                    );
-
-                    player.destroy();
-                    if (hls === player) hls = null;
-
+                    console.warn("PlayON: Repeated stalls. Retrying with the existing safer live target.");
+                    destroyPlaybackEngines();
                     video.pause();
                     video.removeAttribute("src");
                     video.load();
-
                     startChannelAttempt(index, session);
                     return;
                 }
@@ -1384,40 +1641,26 @@ mediaRecoveryUsed = false;;
 
             if (!data.fatal) return;
 
-            console.warn(
-                "HLS fatal error:",
-                data.type,
-                data.details
-            );
+            console.warn("PlayON HLS fatal error:", data.type, data.details);
 
-            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR &&
+                networkRetryCount < MAX_NETWORK_RETRIES) {
+                networkRetryCount++;
+                setTimeout(() => {
+                    if (session === playbackSession && hls === player) {
+                        player.startLoad();
+                    }
+                }, NETWORK_RETRY_DELAY * networkRetryCount);
+                return;
+            }
 
-                if (networkRetryCount < MAX_NETWORK_RETRIES) {
-                    networkRetryCount++;
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaRecoveryUsed) {
+                mediaRecoveryUsed = true;
+                player.recoverMediaError();
+                return;
+            }
 
-                    console.log("Retrying network connection...");
-
-                    setTimeout(() => {
-                        if (session === playbackSession && hls === player) {
-                            player.startLoad();
-                        }
-                    }, NETWORK_RETRY_DELAY);
-
-                } else {
-                    tryNextFallback(session);
-                }
-
-            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
-
-                if (!mediaRecoveryUsed) {
-                    mediaRecoveryUsed = true;
-                    player.recoverMediaError();
-
-                } else {
-                    tryNextFallback(session);
-                }
-
-            } else {
+            if (!tryNativeEngineFallback(channel, session)) {
                 tryNextFallback(session);
             }
         });
@@ -1430,27 +1673,8 @@ mediaRecoveryUsed = false;;
         }, { once: true });
 
     } else {
-
-        video.src = channel.url;
-
-        video.addEventListener("loadedmetadata", () => {
-            if (session !== playbackSession) return;
-            seekToLiveEdge();
-        }, { once: true });
-
-        video.addEventListener("playing", () => {
-            onPlaybackStarted(session, null);
-        }, { once: true });
-
-        video.addEventListener("error", () => {
-            if (session === playbackSession) {
-                tryNextFallback(session);
-            }
-        }, { once: true });
-
-        video.play().catch(error => {
-            console.warn("Native playback error:", error);
-        });
+        // Native HLS path (Safari/iOS) and browser-native MP4/audio streams.
+        startNativeStream(channel, session);
     }
 
     showPlayerNavigation();
@@ -1542,6 +1766,8 @@ function playChannel(index) {
 
     // Show premium channel name overlay
     showChannelNameOverlay(channel);
+    if (playONSettings.remember) { try { localStorage.setItem("playon_last_channel", JSON.stringify({ name: channel.name, serverId: channel.serverId })); } catch (_) {} }
+    if (playONSettings.autoFullscreen && !isPlayerFullscreen()) enterPlayerFullscreen().catch(() => {});
 
     cancelFallback();
 
@@ -1572,10 +1798,7 @@ function playChannel(index) {
 function stopPlayer() {
     cancelFallback();
 
-    if (hls) {
-        hls.destroy();
-        hls = null;
-    }
+    destroyPlaybackEngines();
 
     video.pause();
     video.removeAttribute("src");
@@ -1648,6 +1871,7 @@ function setVideoMode(mode) {
     if (!["fit", "stretch"].includes(mode)) return;
 
     currentVideoMode = mode;
+    if (typeof playONSettings !== "undefined") { playONSettings.videoMode = mode; savePlayONSettings(); }
 
     const fitValue = mode === "fit" ? "contain" : "fill";
 
@@ -1879,13 +2103,12 @@ function hidePlayerNavigation() {
 }
 
 function handleFullscreenChange() {
+    updateFullscreenToggle();
     if (isPlayerFullscreen()) {
         showPlayerNavigation();
-
         if (screen.orientation?.lock) {
             screen.orientation.lock("landscape").catch(() => {});
         }
-
     } else {
         unlockScreenOrientation();
         hidePlayerNavigation();
@@ -1963,39 +2186,180 @@ function prepareScreenControls() {
     const stretchButton = $("stretch-btn");
     const fullscreenButton = $("fullscreen-btn");
 
-    if (!fitButton || !stretchButton || !fullscreenButton) {
-        console.warn("PlayOn: Player control buttons not found.");
+    if (!fitButton || !stretchButton || !fullscreenButton || !videoContainer) {
+        console.warn("PlayON: Player controls not found.");
         return;
     }
 
-    const existing = playerShell.querySelector(".screen-controls");
-
-    if (existing &&
-        existing.contains(fitButton) &&
-        existing.contains(stretchButton) &&
-        existing.contains(fullscreenButton)) {
-        return;
+    // Fit and Stretch stay below the video. Fullscreen sits inside its bottom-right corner.
+    fullscreenButton.classList.add("player-fullscreen-toggle");
+    fullscreenButton.textContent = "⛶";
+    fullscreenButton.setAttribute("aria-label", "Enter landscape full screen");
+    fullscreenButton.title = "Full screen";
+    if (fullscreenButton.parentElement !== videoContainer) {
+        videoContainer.appendChild(fullscreenButton);
     }
+}
 
-    let parent = fitButton.parentElement;
+function setupTouchVolumeGesture() {
+    if (!videoContainer || $("playon-volume-hud")) return;
 
-    while (parent && parent !== playerShell) {
-        if (
-            parent.contains(stretchButton) &&
-            parent.contains(fullscreenButton)
-        ) {
-            parent.classList.add("screen-controls");
+    const hud = document.createElement("div");
+    hud.id = "playon-volume-hud";
+    hud.className = "playon-volume-hud";
+    hud.setAttribute("aria-live", "polite");
+    hud.innerHTML = '<span class="playon-volume-hud-icon">🔊</span><strong class="playon-volume-hud-value">100%</strong><span class="playon-volume-hud-track"><span class="playon-volume-hud-fill"></span></span>';
+    videoContainer.appendChild(hud);
+
+    const icon = hud.querySelector(".playon-volume-hud-icon");
+    const value = hud.querySelector(".playon-volume-hud-value");
+    const fill = hud.querySelector(".playon-volume-hud-fill");
+    let gesture = null;
+    let hideTimer = null;
+    let audioContext = null;
+    let gainNode = null;
+    let mediaSource = null;
+    let audioGain = 1;
+
+    const canUseAudioGraph = () => {
+        // HLS.js and MPEG-TS fetch media through CORS-enabled requests.
+        // Native cross-origin media is left untouched because Web Audio
+        // would otherwise silence streams whose origin does not allow CORS.
+        if (hls || mpegtsPlayer) return true;
+        try {
+            const channel = getPlayingChannel();
+            return !!channel && new URL(channel.url, location.href).origin === location.origin;
+        } catch (_) {
+            return false;
+        }
+    };
+
+    const ensureAudioGraph = () => {
+        if (gainNode && audioContext) {
+            if (audioContext.state === "suspended") audioContext.resume().catch(console.warn);
+            return true;
+        }
+        if (!canUseAudioGraph()) return false;
+
+        try {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return false;
+
+            audioContext = new AudioContextClass();
+            mediaSource = audioContext.createMediaElementSource(video);
+            gainNode = audioContext.createGain();
+            mediaSource.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            audioGain = video.muted ? 0 : Math.max(0, video.volume);
+            gainNode.gain.value = audioGain;
+            video.volume = 1;
+            video.muted = false;
+
+            if (audioContext.state === "suspended") {
+                audioContext.resume().catch(error => console.warn("PlayON audio context resume failed:", error));
+            }
+            return true;
+        } catch (error) {
+            console.warn("PlayON touch volume audio graph unavailable:", error);
+            try { mediaSource?.disconnect(); } catch (_) {}
+            try { gainNode?.disconnect(); } catch (_) {}
+            try { audioContext?.close(); } catch (_) {}
+            audioContext = null;
+            gainNode = null;
+            mediaSource = null;
+            return false;
+        }
+    };
+
+    const applyGain = next => {
+        audioGain = Math.max(0, Math.min(2.5, next));
+        if (gainNode && audioContext) {
+            gainNode.gain.setTargetAtTime(audioGain, audioContext.currentTime, 0.025);
+            video.volume = 1;
+            video.muted = false;
+        }
+        render();
+    };
+
+    const render = () => {
+        const percent = Math.round(audioGain * 100);
+        value.textContent = percent + "%";
+        fill.style.width = Math.min(100, percent / 2.5 * 100) + "%";
+        icon.textContent = percent === 0 ? "🔇" : percent < 50 ? "🔉" : "🔊";
+    };
+
+    const reveal = () => {
+        clearTimeout(hideTimer);
+        hud.classList.add("is-visible");
+        render();
+        hideTimer = setTimeout(() => hud.classList.remove("is-visible"), 1200);
+    };
+
+    video.addEventListener("volumechange", () => {
+        if (!gainNode) {
+            audioGain = video.muted ? 0 : video.volume;
+            render();
+        }
+    });
+
+    videoContainer.addEventListener("pointerdown", event => {
+        if (event.pointerType !== "touch" || event.button !== 0) return;
+        const rect = videoContainer.getBoundingClientRect();
+        if (event.clientX < rect.right - rect.width * 0.22) return;
+        if (event.target.closest("button, input, .playon-volume-hud")) return;
+
+        // Initialize/resume Web Audio directly from the user's gesture.
+        if (!ensureAudioGraph()) {
+            hud.querySelector(".playon-volume-hud-value").textContent = "N/A";
+            hud.classList.add("is-visible");
+            clearTimeout(hideTimer);
+            hideTimer = setTimeout(() => hud.classList.remove("is-visible"), 1600);
             return;
         }
 
-        parent = parent.parentElement;
-    }
+        gesture = {
+            id: event.pointerId,
+            startY: event.clientY,
+            startVolume: audioGain,
+            active: false
+        };
+    }, { passive: true });
 
-    console.warn(
-        "PlayOn: Could not find a common parent for player controls."
-    );
+    videoContainer.addEventListener("pointermove", event => {
+        if (!gesture || gesture.id !== event.pointerId) return;
+        const deltaY = gesture.startY - event.clientY;
+        if (!gesture.active && Math.abs(deltaY) < 12) return;
+
+        gesture.active = true;
+        event.preventDefault();
+
+        const rect = videoContainer.getBoundingClientRect();
+        const change = deltaY / Math.max(180, rect.height) * 1.8;
+        applyGain(gesture.startVolume + change);
+        reveal();
+    }, { passive: false });
+
+    const finish = event => {
+        if (gesture && gesture.id === event.pointerId) {
+            if (gesture.active) reveal();
+            gesture = null;
+        }
+    };
+
+    videoContainer.addEventListener("pointerup", finish, { passive: true });
+    videoContainer.addEventListener("pointercancel", finish, { passive: true });
+    render();
 }
 
+function updateFullscreenToggle() {
+    const button = $("fullscreen-btn");
+    if (!button) return;
+    const active = isPlayerFullscreen();
+    button.textContent = active ? "▣" : "⛶";
+    button.setAttribute("aria-label", active ? "Return to normal window" : "Enter landscape full screen");
+    button.title = active ? "Normal window" : "Full screen";
+}
 
 
 /* ==========================================
@@ -2044,40 +2408,25 @@ function installNavigationCSS() {
         }
 
         /* SCREEN CONTROLS */
+        /* Fit and Stretch stay fixed below the player in normal mode. */
         #player-shell .screen-controls {
             display: flex !important;
             position: relative !important;
             z-index: 9999 !important;
             flex-shrink: 0 !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+            pointer-events: auto !important;
+            transition: none !important;
+        }
+
+        /* Do not show Fit/Stretch in fullscreen mode. */
+        #player-shell:fullscreen .screen-controls,
+        #player-shell:-webkit-full-screen .screen-controls {
+            display: none !important;
             opacity: 0 !important;
             visibility: hidden !important;
             pointer-events: none !important;
-            transition: opacity .25s ease, visibility .25s ease !important;
-        }
-
-        #player-shell.show-navigation .screen-controls {
-            opacity: 1 !important;
-            visibility: visible !important;
-            pointer-events: auto !important;
-        }
-
-        /* FULLSCREEN CONTROLS */
-        #player-shell:fullscreen .screen-controls,
-        #player-shell:-webkit-full-screen .screen-controls {
-            position: absolute !important;
-            bottom: 18px !important;
-            right: 20px !important;
-            z-index: 99999 !important;
-            background: rgba(0,0,0,.65) !important;
-            border-radius: 10px !important;
-            padding: 8px !important;
-        }
-
-        #player-shell:fullscreen.show-navigation .screen-controls,
-        #player-shell:-webkit-full-screen.show-navigation .screen-controls {
-            opacity: 1 !important;
-            visibility: visible !important;
-            pointer-events: auto !important;
         }
 
         /* VIDEO NAVIGATION */
@@ -2179,78 +2528,119 @@ function installNavigationCSS() {
             #video-container .video-navigation #video-next-btn {
                 width: 44px !important;
                 height: 44px !important;
+                font-size: 23px !important;
             }
         }
     `;
-
     document.head.appendChild(style);
 }
 
-
-/* ==========================================
-   PLAYON SOUND CONTROL
-========================================== */
-
 function setupSoundToggle() {
     const button = $("sound-toggle-btn");
-
     if (!button) return;
 
+    // Start muted so autoplay can begin without waiting for a user gesture.
+    // Video playback must never depend on the user enabling sound.
     video.muted = true;
-
+    button.type = "button";
+    button.tabIndex = 0;
+    button.textContent = "Press OK to Enable Sound";
+    button.setAttribute("aria-label", "Press OK to enable sound");
     button.style.cssText = `
         position: absolute;
         top: 14px;
         right: 14px;
-        z-index: 200;
-        padding: 10px 16px;
-        border: 1px solid rgba(255,255,255,.25);
-        border-radius: 8px;
-        background: rgba(0,0,0,.8);
-        color: #fff;
-        font-size: 13px;
-        font-weight: 600;
-        cursor: pointer;
+        z-index: 220;
+        display: none;
         opacity: 1;
-        display: block;
-        transition: opacity .4s ease;
+        visibility: visible;
+        pointer-events: auto;
+        padding: 10px 16px;
+        border: 1px solid rgba(34,211,238,.55);
+        border-radius: 8px;
+        background: rgba(3,15,25,.92);
+        color: #e6fbff;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
     `;
 
-    button.textContent = "🔇 Sound Off";
+    let fallbackUsed = false;
 
-    let hidden = false;
-
-    function hideSoundButton() {
-        if (hidden) return;
-
-        hidden = true;
+    const hideFallback = () => {
         button.style.opacity = "0";
+        button.style.visibility = "hidden";
         button.style.pointerEvents = "none";
+        button.style.display = "none";
+        button.tabIndex = -1;
+    };
 
-        setTimeout(() => {
-            button.style.display = "none";
-        }, 400);
-    }
+    const showFallback = () => {
+        if (fallbackUsed) return;
+        button.style.display = "block";
+        button.style.opacity = "1";
+        button.style.visibility = "visible";
+        button.style.pointerEvents = "auto";
+        button.tabIndex = 0;
+        // Keep the prompt visible until the user presses OK or clicks it.
+    };
 
-   const hideTimer = setTimeout(hideSoundButton, 300000);
+    const enableSoundFromUserGesture = () => {
+        fallbackUsed = true;
+        video.muted = false;
+        if (video.volume === 0) {
+            video.volume = Math.max(0.7, Number(playONSettings?.volume || 70) / 100);
+        }
+        // Only unmute. Never start, pause, or restart video from this button.
+        hideFallback();
+        showPlayerNavigation();
+    };
 
     button.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
+        enableSoundFromUserGesture();
+    });
 
-        clearTimeout(hideTimer);
+    video.addEventListener("playing", () => {
+        // Leave the stream running silently. Sound is optional; enabling it
+        // must never be required for video playback to continue.
+        showFallback();
+    });
 
-        video.muted = false;
-        video.volume = 1;
+    // Preserve hardware volume-key support without offering a mute toggle.
+    document.addEventListener("keydown", event => {
+        const key = String(event.key || "");
+        const keyCode = Number(event.keyCode || event.which || 0);
+        const playerHasFocus = !!event.target?.closest?.("#player-shell") ||
+            document.activeElement === videoContainer ||
+            document.activeElement === playerShell ||
+            document.activeElement === button;
+        const volumeUpKeys = ["AudioVolumeUp", "VolumeUp", "XF86AudioRaiseVolume"];
+        const volumeDownKeys = ["AudioVolumeDown", "VolumeDown", "XF86AudioLowerVolume"];
 
-        if (video.paused) {
-            video.play().catch(console.warn);
+        if (volumeUpKeys.includes(key) || keyCode === 175) {
+            event.preventDefault();
+            video.muted = false;
+            video.volume = Math.min(1, Math.max(0.1, video.volume + 0.1));
+            showPlayerNavigation();
+            return;
         }
-
-        hideSoundButton();
-    }, { once: true });
+        if (volumeDownKeys.includes(key) || keyCode === 174) {
+            event.preventDefault();
+            video.muted = false;
+            video.volume = Math.max(0, video.volume - 0.1);
+            showPlayerNavigation();
+            return;
+        }
+        if (playerHasFocus && (key === "Enter" || key === "NumpadEnter" || keyCode === 23 || keyCode === 66) &&
+            document.activeElement === button) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            enableSoundFromUserGesture();
+        }
+    }, true);
 }
-
 
 /* ==========================================
    BUTTON EVENTS
@@ -2357,7 +2747,7 @@ document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
    Cloudflare Durable Object WebSocket relay
 ========================================== */
 
-const PLAYON_REMOTE_WORKER_URL = "https://playon.playonlive.workers.dev";
+const PLAYON_REMOTE_WORKER_URL = "https://playon2remote.playon2.workers.dev";
 let playONRemoteSocket = null;
 let playONRemoteRoom = null;
 let playONRemoteHostToken = null;
@@ -2472,6 +2862,7 @@ function showPlayONRemoteModal(room, pin, remoteUrl) {
 }
 
 async function startPlayONRemote() {
+    playONRemoteToast("Connecting to PlayON Remote…");
     if (!playONRemoteWorkerReady()) {
         playONRemoteToast("Set your deployed Remote Worker URL in script.js first");
         return;
@@ -2677,7 +3068,14 @@ function setupPlayONRemote() {
     button.type = "button";
     button.id = "playon-remote-connect";
     button.textContent = "📱 Remote";
-    button.addEventListener("click", startPlayONRemote);
+    button.type = "button";
+    button.style.pointerEvents = "auto";
+    button.disabled = false;
+    button.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        startPlayONRemote();
+    });
 
     const live = topbar.querySelector(".header-live");
     topbar.insertBefore(button, live || null);
@@ -2692,12 +3090,323 @@ function setupPlayONRemote() {
 }
 
 
+
+/* Category strip for the card-style channel home. */
+function setupPlayONCategoryTabs() {
+    document.querySelectorAll(".category-tab").forEach(tab => {
+        tab.addEventListener("click", () => {
+            document.querySelectorAll(".category-tab").forEach(item => item.classList.remove("active"));
+            tab.classList.add("active");
+            playONActiveCategory = tab.dataset.category || "all";
+            renderChannels();
+        });
+    });
+}
+
 /* ==========================================
    INITIALIZATION
 ========================================== */
 
+function setupPlaylistDrawer() {
+    const button = $("playlist-menu-btn");
+    const menu = $("playon-menu");
+    const backdrop = $("playon-menu-backdrop");
+    const closeButton = $("playon-menu-close");
+    const aboutBackdrop = $("playon-about-backdrop");
+    const aboutClose = $("playon-about-close");
+    const streamBackdrop = $("playon-stream-backdrop");
+    const settingsBackdrop = $("playon-settings-backdrop");
+    const playlistPanel = $("playlist-panel");
+    if (!button || !menu || !backdrop || button.dataset.ready === "true") return;
+    button.dataset.ready = "true";
+
+    const closeMenu = () => {
+        document.body.classList.remove("playon-menu-open");
+        button.setAttribute("aria-expanded", "false");
+        button.setAttribute("aria-label", "Open main menu");
+        menu.setAttribute("aria-hidden", "true");
+        backdrop.setAttribute("aria-hidden", "true");
+    };
+    const openMenu = () => {
+        document.body.classList.add("playon-menu-open");
+        button.setAttribute("aria-expanded", "true");
+        button.setAttribute("aria-label", "Close main menu");
+        menu.setAttribute("aria-hidden", "false");
+        backdrop.setAttribute("aria-hidden", "false");
+    };
+    const closePlaylistDrawer = () => {
+        document.body.classList.remove("playlist-drawer-open");
+    };
+    const openPlaylistDrawer = () => {
+        closeMenu();
+        if (playlistPanel) document.body.classList.add("playlist-drawer-open");
+    };
+    const closeAbout = () => {
+        aboutBackdrop?.classList.remove("is-open");
+        aboutBackdrop?.setAttribute("aria-hidden", "true");
+    };
+
+    button.addEventListener("click", () => {
+        if (document.body.classList.contains("playon-menu-open")) closeMenu();
+        else openMenu();
+    });
+    backdrop.addEventListener("click", closeMenu);
+    document.addEventListener("pointerdown", event => {
+        if (!document.body.classList.contains("playlist-drawer-open")) return;
+        if (!playlistPanel?.contains(event.target)) closePlaylistDrawer();
+    });
+    closeButton?.addEventListener("click", closeMenu);
+    aboutClose?.addEventListener("click", closeAbout);
+    aboutBackdrop?.addEventListener("click", event => {
+        if (event.target === aboutBackdrop) closeAbout();
+    });
+    aboutBackdrop?.querySelectorAll("[data-about-toggle]").forEach(trigger => {
+        trigger.addEventListener("click", () => {
+            const key = trigger.dataset.aboutToggle;
+            const panel = aboutBackdrop.querySelector('[data-about-panel="' + key + '"]');
+            if (!panel) return;
+            const willOpen = panel.hidden;
+            panel.hidden = !willOpen;
+            trigger.classList.toggle("is-active", willOpen);
+            trigger.setAttribute("aria-expanded", String(willOpen));
+            const indicator = trigger.querySelector("b");
+            if (indicator) indicator.textContent = willOpen ? "−" : "+";
+        });
+    });
+    const closeTool = backdrop => {
+        backdrop?.classList.remove("is-open");
+        backdrop?.setAttribute("aria-hidden", "true");
+    };
+    const formatMonitorTime = value => {
+        const seconds = Math.max(0, Math.floor(value || 0));
+        return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" +
+            String(seconds % 60).padStart(2, "0");
+    };
+    const updateStreamMonitor = () => {
+        const channel = getPlayingChannel();
+        const active = !!channel && !video.paused && video.readyState >= 2;
+        $("monitor-dot")?.classList.toggle("is-live", active);
+        $("monitor-status").textContent = !channel ? "No stream selected" :
+            active ? "Streaming" : video.paused ? "Paused / Buffering" : "Connecting";
+        $("monitor-channel").textContent = channel?.name || "—";
+        $("monitor-playback").textContent = video.paused ? "Paused" :
+            video.readyState >= 3 ? "Playing" : channel ? "Loading" : "Idle";
+        $("monitor-resolution").textContent = video.videoWidth && video.videoHeight
+            ? video.videoWidth + " × " + video.videoHeight : "Not available";
+        $("monitor-time").textContent = formatMonitorTime(video.currentTime);
+        $("monitor-volume").textContent = Math.round(video.volume * 100) + (video.muted ? "% (Muted)" : "%");
+        $("monitor-network").textContent = ["Empty", "Idle", "Loading", "No source", "Ready"][video.networkState] || "Unknown";
+    };
+    let monitorTimer = null;
+    const openStreamMonitor = () => {
+        streamBackdrop?.classList.add("is-open");
+        streamBackdrop?.setAttribute("aria-hidden", "false");
+        updateStreamMonitor();
+        if (monitorTimer) clearInterval(monitorTimer);
+        monitorTimer = setInterval(updateStreamMonitor, 1000);
+    };
+    const openSettings = () => {
+        settingsBackdrop?.classList.add("is-open");
+        settingsBackdrop?.setAttribute("aria-hidden", "false");
+        const values = {
+            "settings-volume": playONSettings.volume,
+            "settings-remember": playONSettings.remember,
+            "settings-autofullscreen": playONSettings.autoFullscreen,
+            "settings-reconnect": playONSettings.reconnect,
+            "settings-shortcuts": playONSettings.shortcuts,
+            "settings-theme": playONSettings.lightTheme,
+            "settings-amoled": playONSettings.amoledTheme,
+            "settings-autonext": playONSettings.autoNext,
+            "settings-compact": playONSettings.compactList
+        };
+        Object.entries(values).forEach(([id,value]) => { const control = $(id); if (control) control.type === "checkbox" ? control.checked = !!value : control.value = value; });
+        $("settings-volume-value").textContent = playONSettings.volume + "%";
+        settingsBackdrop?.querySelectorAll("[data-video-mode]").forEach(option => {
+            option.classList.toggle("active", option.dataset.videoMode === currentVideoMode);
+        });
+    };
+    [streamBackdrop, settingsBackdrop].forEach(backdrop => {
+        backdrop?.querySelector("[data-tool-close]")?.addEventListener("click", () => {
+            closeTool(backdrop);
+            if (backdrop === streamBackdrop && monitorTimer) {
+                clearInterval(monitorTimer);
+                monitorTimer = null;
+            }
+        });
+        backdrop?.addEventListener("click", event => {
+            if (event.target === backdrop) {
+                closeTool(backdrop);
+                if (backdrop === streamBackdrop && monitorTimer) {
+                    clearInterval(monitorTimer);
+                    monitorTimer = null;
+                }
+            }
+        });
+    });
+    // Bind settings controls once, rather than adding duplicate listeners every time the panel opens.
+    $("settings-volume")?.addEventListener("input", event => {
+        playONSettings.volume = Number(event.target.value);
+        $("settings-volume-value").textContent = playONSettings.volume + "%";
+        video.volume = playONSettings.volume / 100;
+        savePlayONSettings();
+    });
+    [["settings-remember","remember"],["settings-autofullscreen","autoFullscreen"],["settings-reconnect","reconnect"],["settings-shortcuts","shortcuts"],["settings-theme","lightTheme"],["settings-amoled","amoledTheme"],["settings-autonext","autoNext"],["settings-compact","compactList"]].forEach(([id,key]) => {
+        $(id)?.addEventListener("change", event => {
+            playONSettings[key] = event.target.checked;
+            if (key === "lightTheme" && event.target.checked) playONSettings.amoledTheme = false;
+            if (key === "amoledTheme" && event.target.checked) playONSettings.lightTheme = false;
+            savePlayONSettings();
+            applyPlayONTheme();
+            applyPlayONAmoledTheme();
+            document.body.classList.toggle("playon-compact-channels", !!playONSettings.compactList);
+            if (key === "lightTheme" || key === "amoledTheme") {
+                const light = $("settings-theme"), amoled = $("settings-amoled");
+                if (light) light.checked = !!playONSettings.lightTheme;
+                if (amoled) amoled.checked = !!playONSettings.amoledTheme;
+            }
+        });
+    });
+    $("settings-export")?.addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify({ app:"PlayON", version:1, preferences:playONSettings }, null, 2)], {type:"application/json"});
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url; link.download = "playon-settings-backup.json"; link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    $("settings-import-trigger")?.addEventListener("click", () => $("settings-import-file")?.click());
+    $("settings-import-file")?.addEventListener("change", async event => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        try {
+            const backup = JSON.parse(await file.text());
+            const imported = backup?.preferences;
+            if (!imported || typeof imported !== "object" || Array.isArray(imported)) throw new Error("Invalid PlayON settings backup");
+            playONSettings = { ...playONSettingsDefaults, ...imported };
+            savePlayONSettings();
+            video.volume = Math.max(0, Math.min(1, Number(playONSettings.volume) / 100));
+            currentVideoMode = playONSettings.videoMode === "fit" ? "fit" : "stretch";
+            setVideoMode(currentVideoMode);
+            applyPlayONTheme();
+            applyPlayONAmoledTheme();
+            document.body.classList.toggle("playon-compact-channels", !!playONSettings.compactList);
+            openSettings();
+            if (typeof playONRemoteToast === "function") playONRemoteToast("Settings restored");
+        } catch (error) {
+            console.warn("PlayON settings import failed:", error);
+            if (typeof playONRemoteToast === "function") playONRemoteToast("Invalid settings backup");
+        }
+        event.target.value = "";
+    });
+    video.addEventListener("ended", () => {
+        if (playONSettings.autoNext) nextChannel();
+    });
+
+    $("monitor-reload")?.addEventListener("click", () => {
+        const channel = getPlayingChannel();
+        if (channel) playChannel(currentChannelIndex);
+        else if (typeof playONRemoteToast === "function") playONRemoteToast("Select a channel first");
+        updateStreamMonitor();
+    });
+    settingsBackdrop?.querySelectorAll("[data-video-mode]").forEach(option => {
+        option.addEventListener("click", () => {
+            setVideoMode(option.dataset.videoMode);
+            settingsBackdrop.querySelectorAll("[data-video-mode]").forEach(button => {
+                button.classList.toggle("active", button === option);
+            });
+        });
+    });
+
+
+    menu.querySelectorAll('a[href^="#"]').forEach(link => {
+        link.addEventListener("click", () => {
+            closeMenu();
+            closePlaylistDrawer();
+        });
+    });
+
+    menu.querySelectorAll("[data-menu-action]").forEach(item => {
+        item.addEventListener("click", async () => {
+            const action = item.dataset.menuAction;
+            closeMenu();
+
+            if (action === "tv-mode") {
+                const enabled = !document.body.classList.contains("playon-tv-mode");
+                document.body.classList.toggle("playon-tv-mode", enabled);
+                try { localStorage.setItem("playon_tv_mode", enabled ? "1" : "0"); } catch (_) {}
+                if (typeof playONRemoteToast === "function") playONRemoteToast(enabled ? "TV Mode enabled · use arrows and OK" : "TV Mode disabled");
+                const target = document.querySelector("#channels .channel.selected") || document.querySelector("#channels .channel");
+                if (enabled) target?.focus();
+                return;
+            }
+            if (action === "servers" || action === "my-playlists") {
+                openPlaylistDrawer();
+                return;
+            }
+            if (action === "refresh") {
+                closePlaylistDrawer();
+                if (typeof loadAllServers === "function") {
+                    try {
+                        await loadAllServers();
+                        if (typeof playONRemoteToast === "function") {
+                            playONRemoteToast("Playlist refresh requested");
+                        }
+                    } catch (error) {
+                        console.error("Playlist refresh failed:", error);
+                        if (typeof playONRemoteToast === "function") {
+                            playONRemoteToast("Could not refresh playlist");
+                        }
+                    }
+                }
+                return;
+            }
+            if (action === "remote") {
+                const remoteButton = $("playon-remote-connect");
+                if (remoteButton) remoteButton.click();
+                else if (typeof playONRemoteToast === "function") {
+                    playONRemoteToast("PlayON Remote is not ready yet");
+                }
+                return;
+            }
+            if (action === "stream-monitor") {
+                openStreamMonitor();
+                return;
+            }
+            if (action === "settings") {
+                openSettings();
+                return;
+            }
+            if (action === "about") {
+                aboutBackdrop?.classList.add("is-open");
+                aboutBackdrop?.setAttribute("aria-hidden", "false");
+            }
+        });
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            closeMenu();
+            closePlaylistDrawer();
+            closeAbout();
+            closeTool(streamBackdrop);
+            closeTool(settingsBackdrop);
+            if (monitorTimer) { clearInterval(monitorTimer); monitorTimer = null; }
+        }
+    });
+}
+
 function initializePlayOn() {
+    // Route every All Channels navigation entry to the Main server playlist.
+    document.querySelectorAll('a[href="#channel-guide"]').forEach(link => {
+        link.addEventListener("click", () => {
+            void showMainServerChannels();
+        });
+    });
+
+    setupPlaylistDrawer();
+setupPlayONCategoryTabs();
     prepareScreenControls();
+    setupTouchVolumeGesture();
+    updateFullscreenToggle();
 
     installNavigationCSS();
 
@@ -2716,6 +3425,11 @@ loadSavedServers();
     renderServerList();
     renderServerTabs();
 
+    currentVideoMode = playONSettings.videoMode || currentVideoMode;
+    video.volume = Math.max(0, Math.min(1, Number(playONSettings.volume) / 100));
+    applyPlayONTheme();
+    applyPlayONAmoledTheme();
+    document.body.classList.toggle("playon-compact-channels", !!playONSettings.compactList);
     setVideoMode(currentVideoMode);
     updateClearButton();
 
@@ -2766,6 +3480,7 @@ function focusTVChannel(direction = 0) {
 
 function focusTVPlayer() {
     const target =
+        $("sound-toggle-btn") ||
         $("fullscreen-btn") ||
         $("fit-btn") ||
         videoContainer;
@@ -2799,6 +3514,7 @@ document.addEventListener("keydown", event => {
 
     // Do not interfere with typing in search or other inputs.
     if (isTextInputFocused(active)) return;
+    if (typeof playONSettings !== "undefined" && !playONSettings.shortcuts) return;
 
     const channelFocused = isTVChannelFocused(active);
     const playerFocused = isTVPlayerFocused(active);

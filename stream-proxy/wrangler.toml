@@ -1,0 +1,7 @@
+name = "playon-custom-stream-proxy"
+main = "index.js"
+compatibility_date = "2026-12-18"
+
+[vars]
+# Replace with exact hostnames used by streams in playlists you are authorized to access.
+ALLOWED_HOSTS = "s1.sm-monirul.top"
