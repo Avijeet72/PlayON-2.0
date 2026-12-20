@@ -2537,3 +2537,36 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
 #playon-server-manager .server-manager-heading .server-heading{margin:0}
 #playlist-panel .playlist-drawer-close{position:absolute;top:0;right:0;width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(32,214,176,.3);border-radius:9px;background:#102631;color:#99f6e4;font-size:25px;line-height:1;cursor:pointer;z-index:5;pointer-events:auto;touch-action:manipulation;transition:background .2s ease,border-color .2s ease}
 #playlist-panel .playlist-drawer-close:hover{background:#168f78;border-color:#20d6b0;color:#fff}
+
+
+/* Premium channel information OSD: logo, live state, quality and buffer health. */
+#player-shell .playon-channel-info-osd {
+  position:absolute; z-index:88; top:16px; left:16px; display:flex; align-items:center;
+  gap:11px; max-width:min(88%,560px); min-width:0; padding:10px 13px;
+  border:1px solid rgba(148,163,184,.24); border-left:3px solid #20d6b0;
+  border-radius:12px; background:rgba(8,13,20,.86); color:#f8fafc;
+  box-shadow:0 10px 32px rgba(0,0,0,.38); backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px); opacity:0; visibility:hidden;
+  transform:translateY(-7px); pointer-events:none;
+  transition:opacity .22s ease,transform .22s ease,visibility .22s ease;
+}
+#player-shell .playon-channel-info-osd.is-visible { opacity:1; visibility:visible; transform:translateY(0); }
+.playon-channel-osd-logo,.playon-channel-osd-logo-fallback {
+  width:42px; height:42px; flex:0 0 42px; object-fit:contain;
+  border-radius:8px; background:rgba(255,255,255,.08);
+}
+.playon-channel-osd-logo-fallback { display:grid; place-items:center; color:#5eead4; font-size:19px; }
+.playon-channel-osd-logo[hidden],.playon-channel-osd-logo-fallback[hidden] { display:none !important; }
+.playon-channel-osd-details { min-width:0; flex:1 1 auto; }
+.playon-channel-osd-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; line-height:1.35; font-weight:800; letter-spacing:.15px; }
+.playon-channel-osd-meta { margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#b8c5d3; font-size:9px; line-height:1.35; font-weight:650; letter-spacing:.25px; }
+.playon-channel-osd-status { flex:0 0 auto; padding:5px 7px; border-radius:6px; background:rgba(245,158,11,.16); color:#fbbf24; font-size:8px; font-weight:900; letter-spacing:.65px; }
+.playon-channel-osd-status.is-live { background:rgba(16,185,129,.16); color:#6ee7b7; }
+.playon-channel-osd-status.is-buffering { background:rgba(245,158,11,.18); color:#fbbf24; }
+@media (max-width:700px) {
+  #player-shell .playon-channel-info-osd { top:9px; left:9px; gap:7px; max-width:calc(100% - 18px); padding:7px 9px; border-radius:9px; }
+  .playon-channel-osd-logo,.playon-channel-osd-logo-fallback { width:32px; height:32px; flex-basis:32px; }
+  .playon-channel-osd-name { font-size:11px; }
+  .playon-channel-osd-meta { font-size:7px; margin-top:2px; }
+  .playon-channel-osd-status { padding:4px 5px; font-size:7px; }
+}
