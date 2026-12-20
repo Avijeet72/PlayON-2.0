@@ -334,3 +334,14 @@ body {
     padding-inline: clamp(24px, 2vw, 36px) !important;
   }
 }
+
+/* The footer and mobile navigation are siblings of <main>, not its children. */
+body > .footer,
+body > .mobile-nav {
+  display: none !important;
+}
+
+.page.playon-home {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+}
