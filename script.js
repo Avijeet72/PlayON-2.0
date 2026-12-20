@@ -978,6 +978,9 @@ async function loadOneServer(server, activate = false, silent = false) {
 
 async function loadAllServers() {
     const button = $("load-all-servers");
+    // Remember the first auto-started primary channel so it can be retried
+    // once backup playlists are available, without slowing normal channel starts.
+    let autoStartedPrimaryChannelName = "";
 
     if (button) {
         button.disabled = true;
@@ -1009,6 +1012,7 @@ async function loadAllServers() {
 
                     const cachedFirst = getActiveChannels()[0];
                     if (currentChannelIndex === -1 && cachedFirst) {
+                        autoStartedPrimaryChannelName = cachedFirst.name;
                         video.muted = true;
                         video.autoplay = true;
                         video.playsInline = true;
@@ -1048,6 +1052,7 @@ async function loadAllServers() {
             }
 
             if (firstChannel) {
+                autoStartedPrimaryChannelName = firstChannel.name;
                 video.muted = true;
                 video.autoplay = true;
                 video.playsInline = true;
@@ -1065,6 +1070,21 @@ async function loadAllServers() {
                     loadOneServer(server, false, true)
                 )
             );
+        }
+
+        // If the first primary auto-start exhausted its early fallback queue,
+        // retry it now that equivalent channels from backup playlists are loaded.
+        // This keeps the 1.8s timeout unchanged for every playback attempt.
+        if (autoStartedPrimaryChannelName &&
+            channelName.textContent === "Stream unavailable") {
+            const retryIndex = channelList.findIndex(channel =>
+                channel.serverId === primary?.id &&
+                normalizeChannelName(channel.name) === normalizeChannelName(autoStartedPrimaryChannelName)
+            );
+            if (retryIndex >= 0) {
+                console.info("PlayON: Retrying the first channel after backup playlists loaded.");
+                playChannel(retryIndex);
+            }
         }
 
         // If the selected playlist was empty or failed, start the first
