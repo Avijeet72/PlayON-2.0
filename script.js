@@ -3832,7 +3832,7 @@ function setupPlaylistDrawer() {
                 playONActiveCategory = "favorites";
                 if (searchInput) searchInput.value = "";
                 updateClearButton();
-                menu.querySelectorAll(".category-tab").forEach(tab => tab.classList.remove("active"));
+                document.querySelectorAll(".category-tab").forEach(tab => tab.classList.remove("active"));
                 renderChannels();
                 channelsBox?.scrollTo({ top: 0, behavior: "instant" });
                 return;
