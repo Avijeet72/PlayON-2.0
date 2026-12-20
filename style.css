@@ -1005,7 +1005,7 @@ body { overflow-x:hidden; }
 .search-box { max-width:420px; margin:0 0 13px; border-color:#26364a; border-radius:9px; background:#0d1726; }
 .search-box input { color:#99f6e4; font-size:12px; }
 #channels {
-  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:11px;
+  display:grid; gap:11px;
   height:auto; max-height:none; min-height:0; overflow:visible;
   padding:0 0 8px; scrollbar-width:none;
 }
@@ -1064,7 +1064,7 @@ body.playlist-drawer-open::after { z-index:1100; }
   .guide-heading h2 { font-size:18px; }
   .guide-heading p { font-size:10px; }
   .search-box { max-width:none; }
-  #channels { grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+  #channels { gap:9px; }
   #channels .channel { min-height:146px; padding:13px 6px 10px; border-radius:15px; gap:8px; }
   #channels .channel .channel-logo { width:clamp(48px,16vw,68px); height:clamp(48px,16vw,68px); }
   #channels .channel .channel-title { font-size:11px; }
@@ -1085,7 +1085,7 @@ body.playlist-drawer-open::after { z-index:1100; }
 @media (min-width:701px) {
   .page.playon-home { padding-top:0; }
   .promo-banner { min-height:230px; }
-  #channels { grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+  #channels { gap:14px; }
   #channels .channel { min-height:178px; }
   #channels .channel .channel-logo { width:82px;height:82px; }
 }
@@ -1164,7 +1164,6 @@ body.playlist-drawer-open::after { z-index:1100; }
 .search-box { margin:0 0 12px !important; }
 #channels {
   display:grid !important;
-  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
   gap:10px !important;
   width:100% !important;
   height:auto !important;
@@ -1272,7 +1271,7 @@ body.playlist-drawer-open::after {
   .category-tab { font-size:12px !important;padding:13px 2px 14px !important; }
   .guide-heading { padding:0 8px !important; }
   .channels-panel { padding:0 10px !important; }
-  #channels { grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:9px !important; }
+  #channels {gap:9px !important; }
   #channels .channel { min-height:138px !important;border-radius:16px !important; }
   #channels .channel .channel-logo { width:clamp(48px,16vw,68px) !important;height:clamp(48px,16vw,68px) !important; }
   .footer { margin-bottom:0 !important; }
