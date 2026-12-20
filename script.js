@@ -856,6 +856,47 @@ function warmNextChannelConnection(currentIndex) {
 }
 
 
+const NEXT_CHANNEL_PREFETCH_ATTRIBUTE = "data-playon-next-prefetch";
+
+function clearNextChannelManifestPrefetch() {
+    document.head.querySelectorAll(
+        `link[${NEXT_CHANNEL_PREFETCH_ATTRIBUTE}]`
+    ).forEach(link => link.remove());
+}
+
+// Hint the browser to fetch only the next HLS playlist (not video segments).
+// This is deliberately skipped on data-saving and very slow connections.
+function prefetchNextChannelManifest(currentIndex) {
+    clearNextChannelManifestPrefetch();
+
+    if (navigator.connection?.saveData ||
+        ["slow-2g", "2g"].includes(navigator.connection?.effectiveType)) return;
+
+    const active = getActiveChannels();
+    const position = active.findIndex(item => item.index === currentIndex);
+    const next = position >= 0 ? channelList[active[position + 1]?.index] : null;
+    const url = next?.url;
+
+    // MPEG-TS and unknown URLs are not prefetched.
+    if (!url || !/\.m3u8(?:$|[?#])/i.test(url)) return;
+
+    try {
+        const parsed = new URL(url, window.location.href);
+        if (!["http:", "https:"].includes(parsed.protocol)) return;
+
+        const link = document.createElement("link");
+        link.rel = "prefetch";
+        link.as = "fetch";
+        link.href = parsed.href;
+        link.crossOrigin = "anonymous";
+        link.referrerPolicy = "no-referrer";
+        link.setAttribute(NEXT_CHANNEL_PREFETCH_ATTRIBUTE, "true");
+        document.head.appendChild(link);
+    } catch {
+        // Prefetch is optional and must never interrupt playback.
+    }
+}
+
 /* ==========================================
    LOAD SERVER
 ========================================== */
@@ -1529,6 +1570,9 @@ function onPlaybackStarted(session, player) {
 
     console.info("PlayON: Playback started successfully.");
 
+    // Prepare only the next HLS manifest after the current channel is live.
+    prefetchNextChannelManifest(navigationChannelIndex);
+
     renderServerTabs();
     renderChannels();
 }
@@ -1991,6 +2035,7 @@ function playChannel(index) {
     // Remember the originally requested channel.
     // Fallback must not change Next/Previous navigation.
     navigationChannelIndex = index;
+    clearNextChannelManifestPrefetch();
     warmNextChannelConnection(index);
 
     // Always try the exact URL supplied for this channel first.
