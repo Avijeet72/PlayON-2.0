@@ -842,3 +842,162 @@ body {
     flex: 0 0 auto !important;
   }
 }
+
+/* Mobile scroll contract:
+   keep the player and category strip in the viewport; scroll only the channel grid. */
+@media (max-width: 700px) {
+  html,
+  body {
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+  }
+
+  body {
+    height: 100dvh !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body > .topbar {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    left: 0 !important;
+    height: var(--playon-header-height) !important;
+    min-height: var(--playon-header-height) !important;
+  }
+
+  body > main.page.playon-home {
+    position: fixed !important;
+    top: var(--playon-header-height) !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 0 env(safe-area-inset-bottom) !important;
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+    box-sizing: border-box !important;
+  }
+
+  body > main.page.playon-home > .watch-section {
+    position: relative !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body > main.page.playon-home .player-shell,
+  body > main.page.playon-home .video-container,
+  body > main.page.playon-home .screen-controls,
+  body > main.page.playon-home .player-details {
+    flex-shrink: 0 !important;
+  }
+
+  body > main.page.playon-home .video-container {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: 16 / 9 !important;
+  }
+
+  body > main.page.playon-home > .channel-categories {
+    flex: 0 0 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    margin: 0 0 6px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    touch-action: pan-x !important;
+  }
+
+  body > main.page.playon-home > .guide-section {
+    display: flex !important;
+    flex: 1 1 0% !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body > main.page.playon-home .guide-heading {
+    flex: 0 0 auto !important;
+    margin: 3px 9px 6px !important;
+  }
+
+  body > main.page.playon-home .guide-layout {
+    display: flex !important;
+    flex: 1 1 0% !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: hidden !important;
+  }
+
+  body > main.page.playon-home .channels-panel {
+    display: flex !important;
+    flex: 1 1 0% !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 8px !important;
+    overflow: hidden !important;
+  }
+
+  body > main.page.playon-home .search-box {
+    flex: 0 0 auto !important;
+    margin: 0 0 6px !important;
+  }
+
+  body > main.page.playon-home #channels {
+    display: grid !important;
+    flex: 1 1 0% !important;
+    grid-template-columns: repeat(auto-fill, minmax(min(100px, 100%), 1fr)) !important;
+    align-content: start !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 0 12px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+  }
+
+  body > main.page.playon-home .search-status {
+    flex: 0 0 auto !important;
+  }
+}
