@@ -2637,3 +2637,40 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
   background: none !important;
   filter: none !important;
 }
+
+
+/* Compact channel information OSD without moving or resizing its text independently. */
+#player-shell .playon-channel-info-osd {
+  gap:8px;
+  max-width:min(82%,460px);
+  padding:8px 10px;
+  border-radius:10px;
+}
+.playon-channel-osd-logo,
+.playon-channel-osd-logo-fallback {
+  width:36px;
+  height:36px;
+  flex-basis:36px;
+}
+.playon-channel-osd-name { font-size:12px; }
+.playon-channel-osd-meta { font-size:8px; margin-top:3px; }
+.playon-channel-osd-status { padding:4px 6px; font-size:7px; }
+@media (max-width:700px) {
+  #player-shell .playon-channel-info-osd {
+    top:8px;
+    left:8px;
+    gap:6px;
+    max-width:calc(100% - 16px);
+    padding:6px 8px;
+    border-radius:8px;
+  }
+  .playon-channel-osd-logo,
+  .playon-channel-osd-logo-fallback {
+    width:28px;
+    height:28px;
+    flex-basis:28px;
+  }
+  .playon-channel-osd-name { font-size:10px; }
+  .playon-channel-osd-meta { font-size:6px; margin-top:2px; }
+  .playon-channel-osd-status { padding:3px 4px; font-size:6px; }
+}
