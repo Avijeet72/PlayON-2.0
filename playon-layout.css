@@ -345,3 +345,113 @@ body > .mobile-nav {
   flex: 1 1 0% !important;
   min-height: 0 !important;
 }
+
+
+/* Viewport balance: preserve 16:9 while reserving visible space for channels. */
+html,
+body {
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+body {
+  display: block !important;
+}
+
+body > .topbar {
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  left: 0 !important;
+  z-index: 1000 !important;
+  flex: none !important;
+  width: 100% !important;
+}
+
+body > main.page.playon-home {
+  position: fixed !important;
+  top: 64px !important;
+  right: auto !important;
+  bottom: 0 !important;
+  left: 50% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  height: auto !important;
+  max-width: 1800px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 clamp(8px, 1.5vw, 22px) !important;
+  overflow: hidden !important;
+  transform: translateX(-50%) !important;
+}
+
+body > main.page.playon-home > .watch-section {
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+}
+
+body > main.page.playon-home .player-shell {
+  width: 100% !important;
+  min-height: 0 !important;
+}
+
+body > main.page.playon-home .video-container {
+  width: min(100%, max(220px, calc((100dvh - 64px - 130px - 180px) * 16 / 9))) !important;
+  max-width: 100% !important;
+  height: auto !important;
+  margin-inline: auto !important;
+  aspect-ratio: 16 / 9 !important;
+  flex: 0 0 auto !important;
+}
+
+body > main.page.playon-home > .channel-categories {
+  flex: 0 0 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+}
+
+body > main.page.playon-home > .guide-section {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  overflow: hidden !important;
+}
+
+body > main.page.playon-home .guide-layout,
+body > main.page.playon-home .channels-panel {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  overflow: hidden !important;
+}
+
+body > main.page.playon-home #channels {
+  flex: 1 1 0% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+@media (max-width: 700px) {
+  body > .topbar {
+    height: 56px !important;
+  }
+
+  body > main.page.playon-home {
+    top: 56px !important;
+    padding-inline: 0 !important;
+  }
+
+  body > main.page.playon-home .video-container {
+    width: min(100%, max(220px, calc((100dvh - 56px - 125px - 150px) * 16 / 9))) !important;
+  }
+
+  body > main.page.playon-home > .channel-categories {
+    flex-basis: 39px !important;
+    min-height: 39px !important;
+    max-height: 39px !important;
+  }
+}
