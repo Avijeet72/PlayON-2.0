@@ -1650,6 +1650,13 @@ function onPlaybackStarted(session, player) {
     mediaRecoveryUsed = false;
 
     hidePlayONDeadChannelFallback();
+    if (playONOfflineChannelIdentity) {
+        const active = channelList[currentChannelIndex];
+        if (active && active.url === playONOfflineChannelIdentity.url) {
+            playONOfflineChannelIdentity = null;
+            playONOfflineChannelIndex = -1;
+        }
+    }
     console.info("PlayON: Playback started successfully.");
     updateChannelInfoOverlay("PLAYING", 2600);
 
@@ -2252,15 +2259,66 @@ function showPlayONNetworkOffline() {
 }
 
 let playONOfflineChannelIndex = -1;
+let playONOfflineChannelIdentity = null;
 let playONNetworkListenersInstalled = false;
+let playONReconnectTimer = null;
+
+function capturePlayONCurrentChannel() {
+    // navigationChannelIndex remains the originally selected channel even when
+    // an engine fallback temporarily changes currentChannelIndex.
+    const preferredIndex = navigationChannelIndex >= 0 &&
+        navigationChannelIndex < channelList.length
+        ? navigationChannelIndex
+        : currentChannelIndex;
+    const channel = preferredIndex >= 0 ? channelList[preferredIndex] : null;
+
+    if (channel) {
+        playONOfflineChannelIndex = preferredIndex;
+        playONOfflineChannelIdentity = {
+            serverId: channel.serverId || null,
+            url: channel.url || "",
+            name: channel.name || "",
+            group: channel.group || ""
+        };
+        return true;
+    }
+
+    // Keep an earlier snapshot if the playlist UI has already refreshed.
+    return !!playONOfflineChannelIdentity;
+}
+
+function resolvePlayONOfflineChannelIndex() {
+    const saved = playONOfflineChannelIdentity;
+    if (saved) {
+        let index = -1;
+        if (saved.serverId && saved.url) {
+            index = channelList.findIndex(channel =>
+                channel.serverId === saved.serverId && channel.url === saved.url
+            );
+        }
+        if (index < 0 && saved.url) {
+            index = channelList.findIndex(channel => channel.url === saved.url);
+        }
+        if (index < 0 && saved.serverId && saved.name) {
+            index = channelList.findIndex(channel =>
+                channel.serverId === saved.serverId && channel.name === saved.name
+            );
+        }
+        if (index >= 0) return index;
+    }
+
+    return playONOfflineChannelIndex >= 0 &&
+        playONOfflineChannelIndex < channelList.length
+        ? playONOfflineChannelIndex
+        : -1;
+}
 
 function setupPlayONNetworkDetection() {
     if (playONNetworkListenersInstalled) return;
     playONNetworkListenersInstalled = true;
 
     window.addEventListener("offline", () => {
-        // Freeze the selected channel and invalidate every in-flight stream callback.
-        if (currentChannelIndex >= 0) playONOfflineChannelIndex = currentChannelIndex;
+        capturePlayONCurrentChannel();
         cancelFallback();
         destroyPlaybackEngines();
         video.pause();
@@ -2269,28 +2327,32 @@ function setupPlayONNetworkDetection() {
     });
 
     window.addEventListener("online", () => {
-        const resumeIndex = playONOfflineChannelIndex >= 0
-            ? playONOfflineChannelIndex
-            : currentChannelIndex;
+        if (playONReconnectTimer) clearTimeout(playONReconnectTimer);
 
-        if (resumeIndex < 0 || resumeIndex >= channelList.length) {
-            hidePlayONNetworkOffline();
-            return;
-        }
-
-        // Keep the offline screen visible briefly while the device restores connectivity.
-        window.setTimeout(() => {
+        // Resolve by stable channel identity, not the old array index.
+        playONReconnectTimer = window.setTimeout(() => {
+            playONReconnectTimer = null;
             if (!navigator.onLine) return;
+
+            const resumeIndex = resolvePlayONOfflineChannelIndex();
+            if (resumeIndex < 0) {
+                // Do not replace the offline state with a false dead-channel message.
+                showPlayONNetworkOffline();
+                console.warn("PlayON: Could not resolve the previously playing channel after reconnect.");
+                return;
+            }
+
             hidePlayONNetworkOffline();
             hidePlayONDeadChannelFallback();
-            playONOfflineChannelIndex = -1;
-            // playChannel creates a fresh session and rebuilds the full fallback queue.
+            playONOfflineChannelIndex = resumeIndex;
+            // Keep the stable identity until playback actually starts.
+            navigationChannelIndex = resumeIndex;
             playChannel(resumeIndex);
         }, 1400);
     });
 
     if (!navigator.onLine) {
-        playONOfflineChannelIndex = currentChannelIndex;
+        capturePlayONCurrentChannel();
         showPlayONNetworkOffline();
     }
 }
