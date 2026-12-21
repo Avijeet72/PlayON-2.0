@@ -13,6 +13,8 @@
 const DEFAULT_SERVERS = [
     {
         name: "Server 1 - Main",
+        // Admin control: false hides the entire server without deleting its playlist URLs.
+        enabled: true,
         // Add backup playlist URLs here. Set enabled to true/false without deleting a URL.
         urls: [
             {
@@ -35,26 +37,32 @@ const DEFAULT_SERVERS = [
     },
        {
         name: "Server 2-Bypass",
+        enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Tvchit-active.m3u"
     },
     {
         name: "Server 3 -BDIX",
+        enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Bypass-3-active.m3u"
     },
     {
         name: "Server 4 - BD IPTV",
+        enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/neoxinic-active.m3u"
     }, 
    {
         name: "Server 4 - Multiple",
+        enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Rokonip.m3u"
     },
     {
         name: "Server 5 - FreeHunter",
+        enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/FreeHunter-active.m3u"
     },
     {
         name: "Server 6 - SHIPTV",
+        enabled: true,
         url: "https://raw.githubusercontent.com/shiptv75/SHIPTV/c7d7b3488ce6dc137d5a4d5f246fd4562cd4af2a/playlist.m3u"
     }
 ];
@@ -368,9 +376,9 @@ function ensureDefaultServers(saved) {
             const savedSource = savedSources.find(saved =>
                 saved && typeof saved.url === "string" && saved.url.trim() === sourceURL
             );
-            const enabled = savedSource
-                ? savedSource.enabled === true
-                : (configuredSources.length === 1 ? existing?.enabled !== false : source.enabled === true);
+            // Default playlist-link switches are controlled by DEFAULT_SERVERS in script.js.
+            // Browser-saved values must not override the code.
+            const enabled = source.enabled === true;
             return { url: sourceURL, enabled };
         });
 
@@ -379,7 +387,8 @@ function ensureDefaultServers(saved) {
             name: item.name,
             url: urls[0]?.url || "",
             urls,
-            enabled: existing?.enabled !== false,
+            // The hard-coded server flag is authoritative for built-in servers.
+            enabled: item.enabled !== false,
             type: "url"
         };
     });
@@ -678,111 +687,43 @@ function renderServerList() {
     if (!list) return;
     list.innerHTML = "";
 
-    servers.forEach((server, index) => {
-        const item = document.createElement("div");
-        item.className = "server-item";
-        item.dataset.serverId = server.id;
-        item.classList.toggle("server-disabled", !isServerAvailable(server));
+    // Hidden built-in servers stay in the internal configuration, but are not shown in PlayON.
+    servers.filter(server => !isDefaultServer(server) || isServerAvailable(server))
+        .forEach(server => {
+            const index = servers.indexOf(server);
+            const item = document.createElement("div");
+            item.className = "server-item";
+            item.dataset.serverId = server.id;
 
-        const info = document.createElement("div");
-        info.className = "server-info";
-        const name = document.createElement("strong");
-        name.textContent = server.name;
-        const type = document.createElement("small");
-        type.textContent = server.type === "file" ? "Local Playlist" : `Server ${index + 1}`;
-        info.append(name, type);
+            const info = document.createElement("div");
+            info.className = "server-info";
+            const name = document.createElement("strong");
+            name.textContent = server.name;
+            const type = document.createElement("small");
+            type.textContent = server.type === "file" ? "Local Playlist" : `Server ${index + 1}`;
+            info.append(name, type);
 
-        const sourceControls = document.createElement("div");
-        sourceControls.className = "server-source-controls";
-        const sources = server.type === "file" ? [] : (
-            Array.isArray(server.urls) ? server.urls : [{ url: server.url, enabled: server.enabled !== false }]
-        );
+            const actions = document.createElement("div");
+            actions.className = "server-buttons";
+            const load = document.createElement("button");
+            load.textContent = "Load";
+            load.type = "button";
+            load.disabled = !isServerAvailable(server);
+            load.addEventListener("click", () => loadOneServer(server, true));
+            actions.appendChild(load);
 
-        sources.forEach((source, sourceIndex) => {
-            if (!source?.url) return;
-            const label = document.createElement("label");
-            label.className = "server-source-toggle";
-            const checkbox = document.createElement("input");
-            checkbox.type = "checkbox";
-            checkbox.checked = server.enabled !== false && source.enabled !== false;
-            checkbox.setAttribute("aria-label", `Enable ${server.name} playlist link ${sourceIndex + 1}`);
-            const caption = document.createElement("span");
-            caption.textContent = sources.length > 1 ? `Link ${sourceIndex + 1}` : "Enabled";
-            checkbox.addEventListener("change", () => {
-                if (Array.isArray(server.urls)) server.urls[sourceIndex].enabled = checkbox.checked;
-                else server.enabled = checkbox.checked;
-                handleServerEnableChange(server);
-            });
-            label.append(checkbox, caption);
-            sourceControls.appendChild(label);
+            if (!isDefaultServer(server)) {
+                const remove = document.createElement("button");
+                remove.textContent = "×";
+                remove.type = "button";
+                remove.className = "server-remove";
+                remove.addEventListener("click", () => removeServer(server));
+                actions.appendChild(remove);
+            }
+
+            item.append(info, actions);
+            list.appendChild(item);
         });
-
-        if (server.type === "file") {
-            const label = document.createElement("label");
-            label.className = "server-source-toggle";
-            const checkbox = document.createElement("input");
-            checkbox.type = "checkbox";
-            checkbox.checked = server.enabled !== false;
-            checkbox.setAttribute("aria-label", `Enable ${server.name}`);
-            checkbox.addEventListener("change", () => {
-                server.enabled = checkbox.checked;
-                handleServerEnableChange(server);
-            });
-            label.append(checkbox, document.createTextNode("Enabled"));
-            sourceControls.appendChild(label);
-        }
-
-        const actions = document.createElement("div");
-        actions.className = "server-buttons";
-        const load = document.createElement("button");
-        load.textContent = "Load";
-        load.type = "button";
-        load.disabled = !isServerAvailable(server);
-        load.addEventListener("click", () => loadOneServer(server, true));
-        actions.appendChild(load);
-
-        if (!isDefaultServer(server)) {
-            const remove = document.createElement("button");
-            remove.textContent = "×";
-            remove.type = "button";
-            remove.className = "server-remove";
-            remove.addEventListener("click", () => removeServer(server));
-            actions.appendChild(remove);
-        }
-
-        item.append(info, sourceControls, actions);
-        list.appendChild(item);
-    });
-}
-
-async function handleServerEnableChange(server) {
-    const playing = getPlayingChannel();
-    let fallbackServer = null;
-
-    if (!isServerAvailable(server)) {
-        channelList = channelList.filter(channel => channel.serverId !== server.id);
-        if (playing?.serverId === server.id) {
-            stopPlayer();
-            currentChannelIndex = -1;
-        }
-        if (activeServerId === server.id) {
-            fallbackServer = getAvailableServers()[0] || null;
-            activeServerId = fallbackServer?.id || null;
-        }
-    } else {
-        void loadOneServer(server, false, true);
-    }
-
-    saveServers();
-    renderServerList();
-    renderServerTabs();
-    renderChannels();
-    updateChannelCount();
-
-    // If the active server was switched off, load the next enabled server quietly.
-    if (fallbackServer && !channelList.some(channel => channel.serverId === fallbackServer.id)) {
-        void loadOneServer(fallbackServer, false, true);
-    }
 }
 
 async function removeServer(server) {
