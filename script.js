@@ -29,7 +29,7 @@ const DEFAULT_SERVERS = [
     },
     {
         name: "Server 5 - FreeHunter",
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/FreeHunter-active.m3u"
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Rokonip-active.m3u"
     },
     {
         name: "Server 6 - SHIPTV",
