@@ -1649,6 +1649,7 @@ function onPlaybackStarted(session, player) {
     networkRetryCount = 0;
     mediaRecoveryUsed = false;
 
+    hidePlayONDeadChannelFallback();
     console.info("PlayON: Playback started successfully.");
     updateChannelInfoOverlay("PLAYING", 2600);
 
@@ -1694,7 +1695,9 @@ function tryNextFallback(session) {
         }
     }
 
-    channelName.textContent = "Stream unavailable";
+    const requestedChannel = channelList[navigationChannelIndex] || channelList[currentAttemptIndex];
+    if (requestedChannel) channelName.textContent = requestedChannel.name;
+    showPlayONDeadChannelFallback(requestedChannel);
 
     console.warn("PlayON: All fallback attempts failed.");
 
@@ -2137,6 +2140,62 @@ function startChannelAttempt(index, session, streamUrl = null) {
    PLAYON PREMIUM CHANNEL NAME OVERLAY
 ========================================== */
 
+function hidePlayONDeadChannelFallback() {
+    const overlay = videoContainer?.querySelector("#playon-dead-channel-fallback");
+    if (overlay) {
+        overlay.classList.remove("is-visible");
+        overlay.setAttribute("aria-hidden", "true");
+    }
+    videoContainer?.classList.remove("has-dead-channel");
+}
+
+function showPlayONDeadChannelFallback(channel) {
+    if (!videoContainer) return;
+
+    let overlay = videoContainer.querySelector("#playon-dead-channel-fallback");
+    if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "playon-dead-channel-fallback";
+        overlay.className = "playon-dead-channel-fallback";
+        overlay.setAttribute("role", "status");
+        overlay.setAttribute("aria-live", "polite");
+        overlay.setAttribute("aria-hidden", "false");
+
+        // Reuse the exact animated PlayON wordmark structure used in the page header.
+        const logo = document.createElement("div");
+        logo.className = "brand brand-wordmark playon-dead-channel-logo";
+        logo.setAttribute("aria-label", "PlayON");
+        const play = document.createElement("span");
+        play.className = "brand-word";
+        play.textContent = "Play";
+        const orbit = document.createElement("span");
+        orbit.className = "brand-orbit";
+        orbit.setAttribute("aria-hidden", "true");
+        const triangle = document.createElement("span");
+        triangle.className = "brand-play-triangle";
+        orbit.appendChild(triangle);
+        const n = document.createElement("span");
+        n.className = "brand-word brand-word-n";
+        n.textContent = "N";
+        logo.append(play, orbit, n);
+
+        const message = document.createElement("span");
+        message.className = "playon-dead-channel-message";
+        message.textContent = "STREAM UNAVAILABLE";
+
+        const detail = document.createElement("span");
+        detail.className = "playon-dead-channel-detail";
+        detail.textContent = "This channel could not be started";
+
+        overlay.append(logo, message, detail);
+        videoContainer.appendChild(overlay);
+    }
+
+    overlay.setAttribute("aria-hidden", "false");
+    videoContainer.classList.add("has-dead-channel");
+    overlay.classList.add("is-visible");
+}
+
 function getChannelBufferAheadSeconds() {
     try {
         const time = video.currentTime;
@@ -2256,6 +2315,8 @@ function playChannel(index) {
 
     if (!channel) return;
 
+    hidePlayONDeadChannelFallback();
+
     // Show premium channel name overlay
     showChannelNameOverlay(channel);
     if (playONSettings.remember) { try { localStorage.setItem("playon_last_channel", JSON.stringify({ name: channel.name, serverId: channel.serverId })); } catch (_) {} }
@@ -2303,6 +2364,7 @@ function playChannel(index) {
 ========================================== */
 
 function stopPlayer() {
+    hidePlayONDeadChannelFallback();
     cancelFallback();
 
     destroyPlaybackEngines();
