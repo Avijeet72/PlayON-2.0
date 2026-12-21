@@ -13,9 +13,7 @@
 const DEFAULT_SERVERS = [
     {
         name: "Server 1 - Main",
-        // Admin control: false hides the entire server without deleting its playlist URLs.
         enabled: true,
-        // Add backup playlist URLs here. Set enabled to true/false without deleting a URL.
         urls: [
             {
                 url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Active-PlayON.m3u",
@@ -32,33 +30,16 @@ const DEFAULT_SERVERS = [
             {
                 url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/21dec26",
                 enabled: false
-            },
-            {
-                url: " ",
-                enabled: false
-            },
-            {
-                url: " ",
-                enabled: false
-            },
-           
+            }
         ]
     },
-       {
-        name: "Server 2-Bypass",
+    {
+        name: "Server 2 - Bypass",
         enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Tvchit-active.m3u"
     },
     {
-                url: " ",
-                enabled: false
-            },
-    {
-                url: " ",
-                enabled: false
-            },
-    {
-        name: "Server 3 -BDIX",
+        name: "Server 3 - BDIX",
         enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Bypass-3-active.m3u"
     },
@@ -68,52 +49,20 @@ const DEFAULT_SERVERS = [
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/neoxinic-active.m3u"
     },
     {
-                url: " ",
-                enabled: false
-            },
-   {
-        name: "Server 4 - Multiple",
+        name: "Server 5 - Multiple",
         enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Rokonip.m3u"
     },
     {
-                url: " ",
-                enabled: false
-        {
-                url: " ",
-                enabled: false
-            },
-            },
-    {
-        name: "Server 5 - FreeHunter",
+        name: "Server 6 - FreeHunter",
         enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/FreeHunter-active.m3u"
     },
     {
-                url: " ",
-                enabled: false
-            },
-    {
-                url: " ",
-                enabled: false
-            },
-    {
-        name: "Server 6 - SHIPTV",
+        name: "Server 7 - SHIPTV",
         enabled: true,
         url: "https://raw.githubusercontent.com/shiptv75/SHIPTV/c7d7b3488ce6dc137d5a4d5f246fd4562cd4af2a/playlist.m3u"
-    },
-    {
-                url: " ",
-                enabled: false
-            },
-    {
-                url: " ",
-                enabled: false
-            },
-    {
-                url: " ",
-                enabled: false
-            }
+    }
 ];
 
 const PROXY_URL =
