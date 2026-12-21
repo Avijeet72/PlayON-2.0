@@ -1724,22 +1724,15 @@ function retryFirstPrimaryStartup(session, index, url) {
 function startFallbackTimer(session) {
     clearStartupTimer();
 
-    // A cold first-channel connection can take longer than a channel change:
-    // DNS/TLS and the first HLS manifest/segment may not be warm yet.
-    // This is a startup watchdog only; it does not change the live sync target,
-    // playback buffer, or the stream's live delay.
+    // Only the first automatic Main Server channel gets one 5s retry,
+    // giving it a maximum of 10s across the original attempt and same-URL retry.
+    // Every other channel keeps the requested 3s startup window.
+    // This watchdog does not change buffering or the live sync target.
     const isFirstAutomaticPrimaryStartup =
         firstPrimaryStartupRetry?.session === session &&
         firstPrimaryStartupRetry.index === currentAttemptIndex;
-    const isSameUrlStartupRetry =
-        isFirstAutomaticPrimaryStartup && firstPrimaryStartupRetry.used;
 
-    // Allow the initial automatic Main Server attempt enough time to finish
-    // its existing network retry cycle. The same-URL retry and normal channel
-    // changes get a shorter, but still safer, startup window.
-    const timeout = isFirstAutomaticPrimaryStartup
-        ? (isSameUrlStartupRetry ? 7000 : 10000)
-        : 7000;
+    const timeout = isFirstAutomaticPrimaryStartup ? 5000 : 3000;
 
     const watchedSession = session;
     const watchedIndex = currentAttemptIndex;
