@@ -2196,6 +2196,88 @@ function showPlayONDeadChannelFallback(channel) {
     overlay.classList.add("is-visible");
 }
 
+function hidePlayONNetworkOffline() {
+    const overlay = videoContainer?.querySelector("#playon-network-offline");
+    if (overlay) {
+        overlay.classList.remove("is-visible");
+        overlay.setAttribute("aria-hidden", "true");
+    }
+    videoContainer?.classList.remove("has-network-offline");
+}
+
+function showPlayONNetworkOffline() {
+    if (!videoContainer) return;
+    let overlay = videoContainer.querySelector("#playon-network-offline");
+    if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "playon-network-offline";
+        overlay.className = "playon-network-offline";
+        overlay.setAttribute("role", "status");
+        overlay.setAttribute("aria-live", "polite");
+
+        const wifi = document.createElement("div");
+        wifi.className = "playon-network-wifi";
+        wifi.setAttribute("aria-label", "Wi-Fi disconnected");
+        wifi.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M5 22C20 8 44 8 59 22M14 32c10-9 26-9 36 0M23 42c5-5 13-5 18 0M32 53h.01" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M9 7l46 50" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>';
+
+        const headerLogo = document.querySelector(".brand.brand-wordmark");
+        const logo = headerLogo ? headerLogo.cloneNode(true) : document.createElement("div");
+        logo.removeAttribute("href");
+        logo.removeAttribute("id");
+        logo.classList.add("playon-network-logo");
+        logo.setAttribute("aria-label", "PlayON");
+
+        const message = document.createElement("p");
+        message.className = "playon-network-message";
+        message.textContent = "Your internet connection has been lost.";
+
+        const status = document.createElement("div");
+        status.className = "playon-network-status";
+        status.textContent = "Network Offline";
+
+        overlay.append(wifi, logo, message, status);
+        videoContainer.appendChild(overlay);
+    }
+
+    overlay.setAttribute("aria-hidden", "false");
+    videoContainer.classList.add("has-network-offline");
+    overlay.classList.add("is-visible");
+}
+
+let playONOfflineChannelIndex = -1;
+let playONNetworkListenersInstalled = false;
+
+function setupPlayONNetworkDetection() {
+    if (playONNetworkListenersInstalled) return;
+    playONNetworkListenersInstalled = true;
+
+    window.addEventListener("offline", () => {
+        playONOfflineChannelIndex = currentChannelIndex;
+        showPlayONNetworkOffline();
+    });
+
+    window.addEventListener("online", () => {
+        const resumeIndex = playONOfflineChannelIndex >= 0
+            ? playONOfflineChannelIndex
+            : currentChannelIndex;
+        hidePlayONNetworkOffline();
+        if (resumeIndex >= 0 && resumeIndex < channelList.length) {
+            playONOfflineChannelIndex = -1;
+            // Allow the browser to restore its network stack before retrying the selected channel.
+            window.setTimeout(() => {
+                if (navigator.onLine && resumeIndex === currentChannelIndex) {
+                    playChannel(resumeIndex);
+                }
+            }, 700);
+        }
+    });
+
+    if (!navigator.onLine) {
+        playONOfflineChannelIndex = currentChannelIndex;
+        showPlayONNetworkOffline();
+    }
+}
+
 function getChannelBufferAheadSeconds() {
     try {
         const time = video.currentTime;
@@ -3990,6 +4072,8 @@ function initializePlayOn() {
             void showMainServerChannels();
         });
     });
+
+    setupPlayONNetworkDetection();
 
     setupPlaylistDrawer();
 setupPlayONCategoryTabs();
