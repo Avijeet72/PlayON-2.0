@@ -1663,6 +1663,13 @@ function onPlaybackStarted(session, player) {
 function tryNextFallback(session) {
     if (session !== playbackSession) return;
 
+    // A network outage is not evidence that the channel is dead.
+    if (!navigator.onLine) {
+        if (currentChannelIndex >= 0) playONOfflineChannelIndex = currentChannelIndex;
+        showPlayONNetworkOffline();
+        return;
+    }
+
     clearStartupTimer();
 
     destroyPlaybackEngines();
@@ -2252,7 +2259,12 @@ function setupPlayONNetworkDetection() {
     playONNetworkListenersInstalled = true;
 
     window.addEventListener("offline", () => {
-        playONOfflineChannelIndex = currentChannelIndex;
+        // Freeze the selected channel and invalidate every in-flight stream callback.
+        if (currentChannelIndex >= 0) playONOfflineChannelIndex = currentChannelIndex;
+        cancelFallback();
+        destroyPlaybackEngines();
+        video.pause();
+        video.removeAttribute("src");
         showPlayONNetworkOffline();
     });
 
@@ -2260,16 +2272,21 @@ function setupPlayONNetworkDetection() {
         const resumeIndex = playONOfflineChannelIndex >= 0
             ? playONOfflineChannelIndex
             : currentChannelIndex;
-        hidePlayONNetworkOffline();
-        if (resumeIndex >= 0 && resumeIndex < channelList.length) {
-            playONOfflineChannelIndex = -1;
-            // Allow the browser to restore its network stack before retrying the selected channel.
-            window.setTimeout(() => {
-                if (navigator.onLine && resumeIndex === currentChannelIndex) {
-                    playChannel(resumeIndex);
-                }
-            }, 700);
+
+        if (resumeIndex < 0 || resumeIndex >= channelList.length) {
+            hidePlayONNetworkOffline();
+            return;
         }
+
+        // Keep the offline screen visible briefly while the device restores connectivity.
+        window.setTimeout(() => {
+            if (!navigator.onLine) return;
+            hidePlayONNetworkOffline();
+            hidePlayONDeadChannelFallback();
+            playONOfflineChannelIndex = -1;
+            // playChannel creates a fresh session and rebuilds the full fallback queue.
+            playChannel(resumeIndex);
+        }, 1400);
     });
 
     if (!navigator.onLine) {
@@ -2397,6 +2414,14 @@ function playChannel(index) {
 
     if (!channel) return;
 
+    // Do not exhaust channel fallbacks while the device is offline.
+    if (!navigator.onLine) {
+        playONOfflineChannelIndex = index;
+        showPlayONNetworkOffline();
+        return;
+    }
+
+    hidePlayONNetworkOffline();
     hidePlayONDeadChannelFallback();
 
     // Show premium channel name overlay
