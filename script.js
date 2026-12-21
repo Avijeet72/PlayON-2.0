@@ -980,7 +980,7 @@ async function loadOneServer(server, activate = false, silent = false) {
                         throw new Error(`HTTP ${response.status}`);
                     }
 
-                    const candidateData = (await response.text()).replace(/^\\uFEFF/, "").trim();
+                    const candidateData = (await response.text()).replace(/^\uFEFF/, "").trim();
                     if (!candidateData.includes("#EXTM3U")) {
                         throw new Error("Invalid M3U playlist.");
                     }
@@ -1053,7 +1053,7 @@ async function loadOneServer(server, activate = false, silent = false) {
     } catch (error) {
         console.error(error);
         if (!silent) {
-            alert(`Unable to load ${server.name}:\\n${error.message}`);
+            alert(`Unable to load ${server.name}:\n${error.message}`);
         }
 
     } finally {
