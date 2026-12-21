@@ -13,7 +13,21 @@
 const DEFAULT_SERVERS = [
     {
         name: "Server 1 - Main",
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Active-PlayON.m3u"
+        // Add backup playlist URLs here. Set enabled to true/false without deleting a URL.
+        urls: [
+            {
+                url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Active-PlayON.m3u",
+                enabled: true
+            },
+            {
+                url: "https://raw.githubusercontent.com/Mrbotrx/BDXI_KB/a167f3b6290caaf1711620d27c0575b9d769ac40/KBC/KBC_playlist.m3u",
+                enabled: true
+            },
+            {
+                url: "",
+                enabled: false
+            }
+        ]
     },
        {
         name: "Server 2-Bypass",
@@ -26,10 +40,14 @@ const DEFAULT_SERVERS = [
     {
         name: "Server 4 - BD IPTV",
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/neoxinic-active.m3u"
+    }, 
+   {
+        name: "Server 4 - Multiple",
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Rokonip.m3u"
     },
     {
         name: "Server 5 - FreeHunter",
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Rokonip-active.m3u"
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/FreeHunter-active.m3u"
     },
     {
         name: "Server 6 - SHIPTV",
@@ -338,15 +356,56 @@ function ensureDefaultServers(saved) {
             )
         );
 
+        const urls = Array.isArray(item.urls)
+            ? item.urls.map(source => ({
+                url: typeof source.url === "string" ? source.url.trim() : "",
+                enabled: source.enabled === true
+            }))
+            : null;
+        const firstEnabledUrl = urls
+            ? urls.find(source => source.enabled && source.url)?.url || ""
+            : item.url;
+
         return {
             id: existing?.id || "playon-default-" + (index + 1),
             name: item.name,
-            url: item.url,
+            url: firstEnabledUrl,
+            ...(urls ? { urls } : {}),
             type: "url"
         };
     });
 
     return [...defaults, ...customServers];
+}
+
+function getServerPlaylistUrls(server) {
+    if (!server || server.type === "file") return [];
+
+    // Defaults with a URL list use only explicitly enabled, non-empty entries.
+    if (Array.isArray(server.urls)) {
+        return server.urls
+            .filter(source =>
+                source &&
+                source.enabled === true &&
+                typeof source.url === "string" &&
+                source.url.trim()
+            )
+            .map(source => source.url.trim());
+    }
+
+    // Existing custom servers and older saved configurations remain compatible.
+    return typeof server.url === "string" && server.url.trim()
+        ? [server.url.trim()]
+        : [];
+}
+
+function getEnabledCachedPlaylistURL(server, cached) {
+    const cachedURL = cached?.playlistURL;
+    if (typeof cachedURL !== "string" || !cachedURL) return null;
+
+    return getServerPlaylistUrls(server).find(sourceURL =>
+        sourceURL === cachedURL || getProxyURL(sourceURL) === cachedURL
+    ) || null;
 }
 
 function saveServers() {
@@ -944,9 +1003,10 @@ function prefetchNextChannelManifest(currentIndex) {
    LOAD SERVER
 ========================================== */
 
-function isSkyM3U(server) {
+function isSkyM3U(server, url = server.url) {
     return server.type !== "file" &&
-        server.url.includes("go.skym3u.dev");
+        typeof url === "string" &&
+        url.includes("go.skym3u.dev");
 }
 
 function getProxyURL(url) {
@@ -964,6 +1024,7 @@ async function loadOneServer(server, activate = false, silent = false) {
 
         let data;
         let playlistURL = server.url;
+        let parsed = [];
 
         if (server.type === "file") {
             const saved = await getLocalPlaylist(server.id);
@@ -974,48 +1035,70 @@ async function loadOneServer(server, activate = false, silent = false) {
 
             data = saved.content;
             playlistURL = "https://playon.invalid/";
+            parsed = parseM3U(data, playlistURL, server);
 
         } else {
-            playlistURL = isSkyM3U(server)
-                ? getProxyURL(server.url)
-                : server.url;
-
-            // Never let a slow custom playlist server hold PlayON indefinitely.
-            // The full request, including reading the response body, has a 5-second limit.
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-            try {
-                const response = await fetch(playlistURL, {
-                    cache: "no-store",
-                    signal: controller.signal
-                });
-
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-
-                data = await response.text();
-            } catch (error) {
-                if (error?.name === "AbortError") {
-                    throw new Error("Server response timed out after 5 seconds. Check the playlist URL or server.");
-                }
-                throw error;
-            } finally {
-                clearTimeout(timeoutId);
+            const sources = getServerPlaylistUrls(server);
+            if (!sources.length) {
+                throw new Error("No enabled playlist URL is configured for this server.");
             }
-        }
 
-        if (!data.includes("#EXTM3U")) {
-            throw new Error("Invalid M3U playlist.");
-        }
+            const failures = [];
 
-        // Store a fresh remote snapshot for the next visit.
-        if (server.type !== "file") {
+            // Try enabled playlist URLs in their listed order. A URL is accepted
+            // only when it returns a valid M3U containing playable channel entries.
+            for (const sourceURL of sources) {
+                const requestURL = isSkyM3U(server, sourceURL)
+                    ? getProxyURL(sourceURL)
+                    : sourceURL;
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+                try {
+                    const response = await fetch(requestURL, {
+                        cache: "no-store",
+                        signal: controller.signal
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const candidateData = (await response.text()).replace(/^\uFEFF/, "").trim();
+                    if (!candidateData.includes("#EXTM3U")) {
+                        throw new Error("Invalid M3U playlist.");
+                    }
+
+                    const candidateChannels = parseM3U(candidateData, sourceURL, server);
+                    if (!candidateChannels.length) {
+                        throw new Error("Playlist contains no playable channel entries.");
+                    }
+
+                    data = candidateData;
+                    playlistURL = sourceURL;
+                    parsed = candidateChannels;
+                    break;
+                } catch (error) {
+                    const message = error?.name === "AbortError"
+                        ? "Server response timed out after 5 seconds."
+                        : (error?.message || "Unknown playlist error");
+                    failures.push(`${sourceURL}: ${message}`);
+                    console.warn(`PlayON: ${server.name} playlist source failed:`, sourceURL, error);
+                } finally {
+                    clearTimeout(timeoutId);
+                }
+            }
+
+            if (!parsed.length) {
+                throw new Error(
+                    `All ${sources.length} enabled playlist URL(s) failed. ` +
+                    (failures.at(-1) || "No valid playlist was returned.")
+                );
+            }
+
+            // Cache only the source that actually supplied a valid playlist.
             void savePlaylistCache(server.id, data, playlistURL);
         }
-
-        const parsed = parseM3U(data, playlistURL, server);
 
         channelList = channelList.filter(c => c.serverId !== server.id);
         channelList.push(...parsed);
@@ -1045,7 +1128,7 @@ async function loadOneServer(server, activate = false, silent = false) {
         renderChannels();
         updateChannelCount();
 
-        console.info(`${server.name}: ${parsed.length} channels loaded`);
+        console.info(`${server.name}: ${parsed.length} channels loaded from ${playlistURL}`);
 
         if (!parsed.length && !silent) {
             alert(`${server.name}: No playable stream URLs found.`);
@@ -1083,9 +1166,9 @@ async function loadAllServers() {
         if (primary && primary.type !== "file") {
             const cached = await getPlaylistCache(primary.id);
 
-            if (cached?.content?.includes("#EXTM3U")) {
-                const cachedBase = cached.playlistURL || primary.url;
-                const cachedChannels = parseM3U(cached.content, cachedBase, primary);
+            const cachedSourceURL = getEnabledCachedPlaylistURL(primary, cached);
+            if (cached?.content?.includes("#EXTM3U") && cachedSourceURL) {
+                const cachedChannels = parseM3U(cached.content, cachedSourceURL, primary);
 
                 if (cachedChannels.length) {
                     channelList = channelList.filter(c => c.serverId !== primary.id);
