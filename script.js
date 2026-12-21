@@ -26,12 +26,16 @@ const DEFAULT_SERVERS = [
                 enabled: false
             },
             {
-                url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/KBCT.m3u",
-                enabled: false
+                url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/temporay.m3u",
+                enabled: true
             },
             {
                 url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/21dec26",
-                enabled: true
+                enabled: false
+            },
+            {
+                url: " ",
+                enabled: false
             },
             {
                 url: " ",
@@ -46,6 +50,14 @@ const DEFAULT_SERVERS = [
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Tvchit-active.m3u"
     },
     {
+                url: " ",
+                enabled: false
+            },
+    {
+                url: " ",
+                enabled: false
+            },
+    {
         name: "Server 3 -BDIX",
         enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Bypass-3-active.m3u"
@@ -54,22 +66,54 @@ const DEFAULT_SERVERS = [
         name: "Server 4 - BD IPTV",
         enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/neoxinic-active.m3u"
-    }, 
+    },
+    {
+                url: " ",
+                enabled: false
+            },
    {
         name: "Server 4 - Multiple",
         enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Rokonip.m3u"
     },
     {
+                url: " ",
+                enabled: false
+        {
+                url: " ",
+                enabled: false
+            },
+            },
+    {
         name: "Server 5 - FreeHunter",
         enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/FreeHunter-active.m3u"
     },
     {
+                url: " ",
+                enabled: false
+            },
+    {
+                url: " ",
+                enabled: false
+            },
+    {
         name: "Server 6 - SHIPTV",
         enabled: true,
         url: "https://raw.githubusercontent.com/shiptv75/SHIPTV/c7d7b3488ce6dc137d5a4d5f246fd4562cd4af2a/playlist.m3u"
-    }
+    },
+    {
+                url: " ",
+                enabled: false
+            },
+    {
+                url: " ",
+                enabled: false
+            },
+    {
+                url: " ",
+                enabled: false
+            }
 ];
 
 const PROXY_URL =
