@@ -20,8 +20,8 @@ const DEFAULT_SERVERS = [
                 enabled: true
             },
             {
-                url: "",
-                enabled: false
+                url: "https://raw.githubusercontent.com/Mrbotrx/BDXI_KB/a167f3b6290caaf1711620d27c0575b9d769ac40/KBC/KBC_playlist.m3u",
+                enabled: true
             },
             {
                 url: "",
