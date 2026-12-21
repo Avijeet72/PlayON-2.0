@@ -757,21 +757,32 @@ function renderServerList() {
 
 async function handleServerEnableChange(server) {
     const playing = getPlayingChannel();
+    let fallbackServer = null;
+
     if (!isServerAvailable(server)) {
         channelList = channelList.filter(channel => channel.serverId !== server.id);
         if (playing?.serverId === server.id) {
             stopPlayer();
             currentChannelIndex = -1;
         }
-        if (activeServerId === server.id) activeServerId = getAvailableServers()[0]?.id || null;
+        if (activeServerId === server.id) {
+            fallbackServer = getAvailableServers()[0] || null;
+            activeServerId = fallbackServer?.id || null;
+        }
     } else {
         void loadOneServer(server, false, true);
     }
+
     saveServers();
     renderServerList();
     renderServerTabs();
     renderChannels();
     updateChannelCount();
+
+    // If the active server was switched off, load the next enabled server quietly.
+    if (fallbackServer && !channelList.some(channel => channel.serverId === fallbackServer.id)) {
+        void loadOneServer(fallbackServer, false, true);
+    }
 }
 
 async function removeServer(server) {
