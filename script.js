@@ -1724,25 +1724,43 @@ function retryFirstPrimaryStartup(session, index, url) {
 function startFallbackTimer(session) {
     clearStartupTimer();
 
-    // Only the very first automatic Main Server channel gets the longer
-    // manifest-start window. Every channel selected afterwards keeps 1.8s.
+    // A cold first-channel connection can take longer than a channel change:
+    // DNS/TLS and the first HLS manifest/segment may not be warm yet.
+    // This is a startup watchdog only; it does not change the live sync target,
+    // playback buffer, or the stream's live delay.
     const isFirstAutomaticPrimaryStartup =
         firstPrimaryStartupRetry?.session === session &&
         firstPrimaryStartupRetry.index === currentAttemptIndex;
-    // Give HLS enough time to fetch its manifest before declaring a healthy
-    // channel unavailable. The first automatic channel keeps its 5s window;
-    // manually selected channels use 3s, not 5s.
-    const timeout = isFirstAutomaticPrimaryStartup ? 5000 : 3000;
+    const isSameUrlStartupRetry =
+        isFirstAutomaticPrimaryStartup && firstPrimaryStartupRetry.used;
+
+    // Allow the initial automatic Main Server attempt enough time to finish
+    // its existing network retry cycle. The same-URL retry and normal channel
+    // changes get a shorter, but still safer, startup window.
+    const timeout = isFirstAutomaticPrimaryStartup
+        ? (isSameUrlStartupRetry ? 7000 : 10000)
+        : 7000;
+
+    const watchedSession = session;
+    const watchedIndex = currentAttemptIndex;
+    const watchedUrl = currentAttemptURL;
 
     startupTimer = setTimeout(() => {
-        if (session !== playbackSession) return;
+        if (
+            watchedSession !== playbackSession ||
+            watchedIndex !== currentAttemptIndex ||
+            watchedUrl !== currentAttemptURL
+        ) return;
 
-        // Preserve the one-time same-URL retry for the first automatic channel.
-        if (retryFirstPrimaryStartup(session, currentAttemptIndex, currentAttemptURL)) return;
+        // Retry the original first Main Server URL once before using backups.
+        if (retryFirstPrimaryStartup(watchedSession, watchedIndex, watchedUrl)) return;
 
-        console.warn("Stream startup timeout. Trying fallback.");
-        recordStreamFailure(currentAttemptURL);
-        tryNextFallback(session);
+        console.warn("PlayON: Stream startup window expired. Trying fallback.", {
+            channel: channelList[watchedIndex]?.name || "Unknown",
+            elapsedLimitMs: timeout
+        });
+        recordStreamFailure(watchedUrl);
+        tryNextFallback(watchedSession);
 
     }, timeout);
 }
