@@ -17,7 +17,7 @@ const DEFAULT_SERVERS = [
         urls: [
             {
                 url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Active-PlayON.m3u",
-                enabled: true
+                enabled: false
             },
             {
                 url: "https://raw.githubusercontent.com/Mrbotrx/BDXI_KB/a167f3b6290caaf1711620d27c0575b9d769ac40/KBC/KBC_playlist.m3u",
