@@ -2440,3 +2440,84 @@ body.playon-menu-open .channel-categories .player-mode-tabs {
 @media (prefers-reduced-motion: reduce) {
   #player-shell .playon-dead-channel-logo .brand-orbit { animation: none; }
 }
+
+
+/* Internet-offline screen: keep the Wi-Fi icon and replace only the heading with the animated PlayON wordmark. */
+#player-shell .video-container.has-network-offline > video {
+  visibility: hidden !important;
+}
+#player-shell .playon-network-offline {
+  position: absolute;
+  z-index: 96;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2.2vw, 22px);
+  padding: clamp(12px, 3vw, 28px);
+  overflow: hidden;
+  background: #111c2c;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .2s ease, visibility .2s ease;
+}
+#player-shell .playon-network-offline.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+#player-shell .playon-network-wifi {
+  width: clamp(42px, 7vw, 76px);
+  height: clamp(42px, 7vw, 76px);
+  flex: 0 0 auto;
+  color: #f59e0b;
+}
+#player-shell .playon-network-wifi svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#player-shell .playon-network-logo {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  max-width: 90%;
+  padding: 4px 8px;
+  font-size: clamp(38px, 8vw, 82px) !important;
+  line-height: 1 !important;
+  letter-spacing: -.055em !important;
+  filter: drop-shadow(0 2px 18px rgba(0, 174, 255, .3));
+}
+#player-shell .playon-network-logo .brand-orbit {
+  animation-duration: 3.8s;
+}
+#player-shell .playon-network-message {
+  margin: 0;
+  color: #a8b5c8;
+  font-size: clamp(13px, 2.5vw, 25px);
+  line-height: 1.35;
+  text-align: center;
+}
+#player-shell .playon-network-status {
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, .16);
+  color: #ff6b1a;
+  font-size: clamp(13px, 2.2vw, 22px);
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-align: center;
+}
+@media (max-width: 520px) {
+  #player-shell .playon-network-offline { gap: 10px; }
+  #player-shell .playon-network-wifi { width: 38px; height: 38px; }
+  #player-shell .playon-network-logo { font-size: clamp(32px, 10vw, 48px) !important; }
+  #player-shell .playon-network-message { font-size: clamp(11px, 3vw, 15px); }
+  #player-shell .playon-network-status { font-size: 12px; padding: 6px 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #player-shell .playon-network-logo .brand-orbit,
+  #player-shell .playon-network-logo::after { animation: none; }
+}
