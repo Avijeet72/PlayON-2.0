@@ -25,7 +25,7 @@ const DEFAULT_SERVERS = [
             },
             {
                 url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/KBCT.m3u",
-                enabled: true
+                enabled: false
             },
            {
                 url: "",
