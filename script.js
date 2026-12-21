@@ -348,7 +348,8 @@ function ensureDefaultServers(saved) {
         id: s.id || makeId(),
         name: s.name || "My Server",
         url: s.url,
-        type: s.type === "file" ? "file" : "url"
+        type: s.type === "file" ? "file" : "url",
+        enabled: s.enabled !== false
     }));
 
     const defaults = DEFAULT_SERVERS.map((item, index) => {
@@ -360,21 +361,25 @@ function ensureDefaultServers(saved) {
             )
         );
 
-        const urls = Array.isArray(item.urls)
-            ? item.urls.map(source => ({
-                url: typeof source.url === "string" ? source.url.trim() : "",
-                enabled: source.enabled === true
-            }))
-            : null;
-        const firstEnabledUrl = urls
-            ? urls.find(source => source.enabled && source.url)?.url || ""
-            : item.url;
+        const configuredSources = Array.isArray(item.urls) ? item.urls : [{ url: item.url, enabled: true }];
+        const savedSources = Array.isArray(existing?.urls) ? existing.urls : [];
+        const urls = configuredSources.map(source => {
+            const sourceURL = typeof source.url === "string" ? source.url.trim() : "";
+            const savedSource = savedSources.find(saved =>
+                saved && typeof saved.url === "string" && saved.url.trim() === sourceURL
+            );
+            const enabled = savedSource
+                ? savedSource.enabled === true
+                : (configuredSources.length === 1 ? existing?.enabled !== false : source.enabled === true);
+            return { url: sourceURL, enabled };
+        });
 
         return {
             id: existing?.id || "playon-default-" + (index + 1),
             name: item.name,
-            url: firstEnabledUrl,
-            ...(urls ? { urls } : {}),
+            url: urls[0]?.url || "",
+            urls,
+            enabled: existing?.enabled !== false,
             type: "url"
         };
     });
@@ -383,24 +388,23 @@ function ensureDefaultServers(saved) {
 }
 
 function getServerPlaylistUrls(server) {
-    if (!server || server.type === "file") return [];
-
-    // Defaults with a URL list use only explicitly enabled, non-empty entries.
+    if (!server || server.enabled === false || server.type === "file") return [];
     if (Array.isArray(server.urls)) {
-        return server.urls
-            .filter(source =>
-                source &&
-                source.enabled === true &&
-                typeof source.url === "string" &&
-                source.url.trim()
-            )
-            .map(source => source.url.trim());
+        return server.urls.filter(source =>
+            source && source.enabled === true &&
+            typeof source.url === "string" && source.url.trim()
+        ).map(source => source.url.trim());
     }
+    return typeof server.url === "string" && server.url.trim() ? [server.url.trim()] : [];
+}
 
-    // Existing custom servers and older saved configurations remain compatible.
-    return typeof server.url === "string" && server.url.trim()
-        ? [server.url.trim()]
-        : [];
+function isServerAvailable(server) {
+    if (!server || server.enabled === false) return false;
+    return server.type === "file" || getServerPlaylistUrls(server).length > 0;
+}
+
+function getAvailableServers() {
+    return servers.filter(isServerAvailable);
 }
 
 function getEnabledCachedPlaylistURL(server, cached) {
@@ -426,7 +430,7 @@ function loadSavedServers() {
     }
 
     saveServers();
-    activeServerId = servers[0]?.id || null;
+    activeServerId = getAvailableServers()[0]?.id || null;
 }
 
 function isDefaultServer(server) {
@@ -449,11 +453,15 @@ function getActiveChannels() {
 // regardless of which playlist tab was selected previously.
 async function showMainServerChannels() {
     const mainServer = servers.find(server =>
-        server.name === DEFAULT_SERVERS[0]?.name
-    ) || servers[0];
+        server.name === DEFAULT_SERVERS[0]?.name && isServerAvailable(server)
+    ) || getAvailableServers()[0];
 
     if (!mainServer) {
-        if (searchStatus) searchStatus.textContent = "No playlist servers are configured yet.";
+        activeServerId = null;
+        renderServerTabs();
+        renderChannels();
+        updateChannelCount();
+        if (searchStatus) searchStatus.textContent = "No enabled servers are available.";
         return;
     }
 
@@ -668,35 +676,69 @@ async function handleLocalPlaylistUpload(event) {
 function renderServerList() {
     const list = $("server-list");
     if (!list) return;
-
     list.innerHTML = "";
 
     servers.forEach((server, index) => {
         const item = document.createElement("div");
         item.className = "server-item";
         item.dataset.serverId = server.id;
+        item.classList.toggle("server-disabled", !isServerAvailable(server));
 
         const info = document.createElement("div");
         info.className = "server-info";
-
         const name = document.createElement("strong");
         name.textContent = server.name;
-
         const type = document.createElement("small");
-        type.textContent = server.type === "file"
-            ? "Local Playlist"
-            : `Server ${index + 1}`;
-
+        type.textContent = server.type === "file" ? "Local Playlist" : `Server ${index + 1}`;
         info.append(name, type);
+
+        const sourceControls = document.createElement("div");
+        sourceControls.className = "server-source-controls";
+        const sources = server.type === "file" ? [] : (
+            Array.isArray(server.urls) ? server.urls : [{ url: server.url, enabled: server.enabled !== false }]
+        );
+
+        sources.forEach((source, sourceIndex) => {
+            if (!source?.url) return;
+            const label = document.createElement("label");
+            label.className = "server-source-toggle";
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.checked = server.enabled !== false && source.enabled !== false;
+            checkbox.setAttribute("aria-label", `Enable ${server.name} playlist link ${sourceIndex + 1}`);
+            const caption = document.createElement("span");
+            caption.textContent = sources.length > 1 ? `Link ${sourceIndex + 1}` : "Enabled";
+            checkbox.addEventListener("change", () => {
+                if (Array.isArray(server.urls)) server.urls[sourceIndex].enabled = checkbox.checked;
+                else server.enabled = checkbox.checked;
+                handleServerEnableChange(server);
+            });
+            label.append(checkbox, caption);
+            sourceControls.appendChild(label);
+        });
+
+        if (server.type === "file") {
+            const label = document.createElement("label");
+            label.className = "server-source-toggle";
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.checked = server.enabled !== false;
+            checkbox.setAttribute("aria-label", `Enable ${server.name}`);
+            checkbox.addEventListener("change", () => {
+                server.enabled = checkbox.checked;
+                handleServerEnableChange(server);
+            });
+            label.append(checkbox, document.createTextNode("Enabled"));
+            sourceControls.appendChild(label);
+        }
 
         const actions = document.createElement("div");
         actions.className = "server-buttons";
-
         const load = document.createElement("button");
         load.textContent = "Load";
         load.type = "button";
+        load.disabled = !isServerAvailable(server);
         load.addEventListener("click", () => loadOneServer(server, true));
-
         actions.appendChild(load);
 
         if (!isDefaultServer(server)) {
@@ -708,9 +750,28 @@ function renderServerList() {
             actions.appendChild(remove);
         }
 
-        item.append(info, actions);
+        item.append(info, sourceControls, actions);
         list.appendChild(item);
     });
+}
+
+async function handleServerEnableChange(server) {
+    const playing = getPlayingChannel();
+    if (!isServerAvailable(server)) {
+        channelList = channelList.filter(channel => channel.serverId !== server.id);
+        if (playing?.serverId === server.id) {
+            stopPlayer();
+            currentChannelIndex = -1;
+        }
+        if (activeServerId === server.id) activeServerId = getAvailableServers()[0]?.id || null;
+    } else {
+        void loadOneServer(server, false, true);
+    }
+    saveServers();
+    renderServerList();
+    renderServerTabs();
+    renderChannels();
+    updateChannelCount();
 }
 
 async function removeServer(server) {
@@ -775,7 +836,7 @@ function renderServerTabs() {
 
     tabs.innerHTML = "";
 
-    servers.forEach(server => {
+    getAvailableServers().forEach(server => {
         const count = channelList.filter(
             c => c.serverId === server.id
         ).length;
@@ -1020,8 +1081,16 @@ function getProxyURL(url) {
 async function loadOneServer(server, activate = false, silent = false) {
     const row = [...document.querySelectorAll(".server-item")]
         .find(item => item.dataset.serverId === server.id);
-
     const playing = getPlayingChannel();
+
+    if (!isServerAvailable(server)) {
+        channelList = channelList.filter(channel => channel.serverId !== server.id);
+        if (activeServerId === server.id) activeServerId = getAvailableServers()[0]?.id || null;
+        renderServerTabs();
+        renderChannels();
+        updateChannelCount();
+        return false;
+    }
 
     try {
         row?.classList.add("server-loading");
@@ -1044,7 +1113,12 @@ async function loadOneServer(server, activate = false, silent = false) {
         } else {
             const sources = getServerPlaylistUrls(server);
             if (!sources.length) {
-                throw new Error("No enabled playlist URL is configured for this server.");
+                channelList = channelList.filter(channel => channel.serverId !== server.id);
+                if (activeServerId === server.id) activeServerId = getAvailableServers()[0]?.id || null;
+                renderServerTabs();
+                renderChannels();
+                updateChannelCount();
+                return false;
             }
 
             const failures = [];
@@ -1161,8 +1235,9 @@ async function loadAllServers() {
         button.textContent = "Loading main playlist...";
     }
 
+    const availableServers = getAvailableServers();
     const selectedId = activeServerId;
-    const primary = servers.find(server => server.id === selectedId) || servers[0];
+    const primary = availableServers.find(server => server.id === selectedId) || availableServers[0] || null;
 
     try {
         // INSTANT START: use the last saved playlist snapshot immediately.
@@ -1217,7 +1292,7 @@ async function loadAllServers() {
             let firstChannel = getActiveChannels()[0];
 
             if (!firstChannel) {
-                const available = servers.find(server =>
+                const available = getAvailableServers().find(server =>
                     channelList.some(channel => channel.serverId === server.id)
                 );
                 if (available) {
@@ -1238,7 +1313,7 @@ async function loadAllServers() {
 
         // Secondary playlists load two at a time in the background.
         // They do not block the primary playlist's first playback.
-        const secondary = servers.filter(server => server.id !== primary?.id);
+        const secondary = availableServers.filter(server => server.id !== primary?.id);
         for (let i = 0; i < secondary.length; i += 2) {
             if (button) button.textContent = `Loading playlists ${i + 1}-${Math.min(i + 2, secondary.length)}...`;
             await Promise.allSettled(
@@ -1266,7 +1341,7 @@ async function loadAllServers() {
         // If the selected playlist was empty or failed, start the first
         // channel found in a secondary playlist after those sources load.
         if (currentChannelIndex === -1) {
-            const available = servers.find(server =>
+            const available = getAvailableServers().find(server =>
                 channelList.some(channel => channel.serverId === server.id)
             );
             if (available) {
@@ -1287,7 +1362,7 @@ async function loadAllServers() {
             channel => channel.serverId === selectedId
         );
         if (selectedHasChannels) activeServerId = selectedId;
-        else if (!getActiveServer()) activeServerId = primary?.id || servers[0]?.id || null;
+        else if (!getActiveServer() || !isServerAvailable(getActiveServer())) activeServerId = getAvailableServers()[0]?.id || null;
 
     } finally {
         if (button) {
