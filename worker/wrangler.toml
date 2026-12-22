@@ -9,3 +9,10 @@ class_name = "RemoteRoom"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RemoteRoom"]
+
+# Limit room creation to 10 requests per IP per minute.
+[[unsafe.bindings]]
+name = "REMOTE_RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }
