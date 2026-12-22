@@ -17,6 +17,13 @@ function randomToken(bytes = 24) {
     .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
+async function isCreateRateLimited(request, env) {
+  if (!env.REMOTE_RATE_LIMITER?.limit) return false;
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const result = await env.REMOTE_RATE_LIMITER.limit({ key: ip });
+  return !result.success;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -25,6 +32,9 @@ export default {
     }
 
     if (url.pathname === "/api/create" && request.method === "POST") {
+      if (await isCreateRateLimited(request, env)) {
+        return json({ error: "Too many room creation requests. Try again later." }, 429);
+      }
       const room = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
       const id = env.REMOTE_ROOM.idFromName(room);
       const stub = env.REMOTE_ROOM.get(id);
