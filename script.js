@@ -1023,8 +1023,63 @@ function warmNextChannelConnection(currentIndex) {
 
 
 const NEXT_CHANNEL_PREFETCH_ATTRIBUTE = "data-playon-next-prefetch";
+let nextChannelPrefetchController = null;
+
+// Best-effort warm cache for the next HLS channel.
+async function warmNextHlsMedia(url, signal) {
+    const fetchOptions = { mode: "cors", credentials: "omit", cache: "force-cache", referrerPolicy: "no-referrer", signal };
+    const readText = async resourceURL => {
+        const response = await fetch(resourceURL, fetchOptions);
+        if (!response.ok) throw new Error("Prefetch HTTP " + response.status);
+        return response.text();
+    };
+
+    let playlistURL = new URL(url, window.location.href);
+    let playlist = await readText(playlistURL.href);
+    if (signal.aborted) return;
+
+    // Resolve a master playlist to its lowest-bandwidth variant.
+    if (/#EXT-X-STREAM-INF:/i.test(playlist)) {
+        const lines = playlist.split(/\r?\n/);
+        let best = null;
+        for (let i = 0; i < lines.length; i++) {
+            const info = lines[i].match(/#EXT-X-STREAM-INF:([^\n]+)/i);
+            if (!info) continue;
+            const uri = lines.slice(i + 1).find(line => line.trim() && !line.trim().startsWith("#"));
+            if (!uri) continue;
+            const bandwidth = Number(info[1].match(/BANDWIDTH=(\d+)/i)?.[1] || 0);
+            if (!best || bandwidth < best.bandwidth) best = { uri: uri.trim(), bandwidth };
+        }
+        if (!best) return;
+        playlistURL = new URL(best.uri, playlistURL);
+        playlist = await readText(playlistURL.href);
+    }
+
+    if (signal.aborted) return;
+    const firstSegment = playlist.split(/\r?\n/)
+        .map(line => line.trim())
+        .find(line => line && !line.startsWith("#"));
+    if (!firstSegment) return;
+
+    const segmentURL = new URL(firstSegment, playlistURL);
+    if (!["http:", "https:"].includes(segmentURL.protocol)) return;
+    const segmentResponse = await fetch(segmentURL.href, fetchOptions);
+    if (!segmentResponse.ok) return;
+
+    // Bound background data use to 4 MB. If size is unknown, keep only the manifest warm.
+    const size = Number(segmentResponse.headers.get("content-length") || 0);
+    if (!size || size > 4 * 1024 * 1024) {
+        try { await segmentResponse.body?.cancel(); } catch (_) {}
+        return;
+    }
+    await segmentResponse.arrayBuffer();
+}
 
 function clearNextChannelManifestPrefetch() {
+    if (nextChannelPrefetchController) {
+        nextChannelPrefetchController.abort();
+        nextChannelPrefetchController = null;
+    }
     document.head.querySelectorAll(
         `link[${NEXT_CHANNEL_PREFETCH_ATTRIBUTE}]`
     ).forEach(link => link.remove());
@@ -1044,7 +1099,7 @@ function prefetchNextChannelManifest(currentIndex) {
     const url = next?.url;
 
     // MPEG-TS and unknown URLs are not prefetched.
-    if (!url || !/\.m3u8(?:$|[?#])/i.test(url)) return;
+    if (!url || getStreamFormat(url) !== "hls") return;
 
     try {
         const parsed = new URL(url, window.location.href);
@@ -1058,6 +1113,13 @@ function prefetchNextChannelManifest(currentIndex) {
         link.referrerPolicy = "no-referrer";
         link.setAttribute(NEXT_CHANNEL_PREFETCH_ATTRIBUTE, "true");
         document.head.appendChild(link);
+        nextChannelPrefetchController = new AbortController();
+        warmNextHlsMedia(parsed.href, nextChannelPrefetchController.signal)
+            .catch(error => {
+                if (error?.name !== "AbortError") {
+                    console.debug("PlayON: Next-channel warm cache skipped:", error);
+                }
+            });
     } catch {
         // Prefetch is optional and must never interrupt playback.
     }
