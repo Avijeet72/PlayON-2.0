@@ -2082,9 +2082,9 @@ function startChannelAttempt(index, session, streamUrl = null) {
             levelLoadingMaxRetry: 0,
             levelLoadingRetryDelay: 0,
             levelLoadingTimeOut: 2500,
-            fragLoadingMaxRetry: 1,
-            fragLoadingRetryDelay: 250,
-            fragLoadingTimeOut: 3500,
+            fragLoadingMaxRetry: 2,
+            fragLoadingRetryDelay: 400,
+            fragLoadingTimeOut: 5000,
 
             startFragPrefetch: true,
             initialLiveManifestSize: 1,
@@ -2132,7 +2132,7 @@ function startChannelAttempt(index, session, streamUrl = null) {
 
                 lowDelayStallCount++;
 
-                if (lowDelayStallCount >= 3) {
+                if (lowDelayStallCount >= 2) {
                     recordStreamFailure(attemptChannel.url);
                     lowDelayFallbackForSession = true;
                     lowDelayStallCount = 0;
@@ -2143,7 +2143,7 @@ function startChannelAttempt(index, session, streamUrl = null) {
                     video.pause();
                     video.removeAttribute("src");
                     video.load();
-                    startChannelAttempt(index, session);
+                    startChannelAttempt(index, session, attemptChannel.url);
                     return;
                 }
             }
@@ -2214,8 +2214,8 @@ function startChannelAttempt(index, session, streamUrl = null) {
             manifestLoadingMaxRetry: 0, manifestLoadingRetryDelay: 0,
             manifestLoadingTimeOut: 2500, levelLoadingMaxRetry: 0,
             levelLoadingRetryDelay: 0, levelLoadingTimeOut: 2500,
-            fragLoadingMaxRetry: 1, fragLoadingRetryDelay: 250,
-            fragLoadingTimeOut: 3500, startFragPrefetch: true,
+            fragLoadingMaxRetry: 2, fragLoadingRetryDelay: 400,
+            fragLoadingTimeOut: 5000, startFragPrefetch: true,
             initialLiveManifestSize: 1, enableWorker: true
         });
         hls = player;
@@ -2237,11 +2237,11 @@ function startChannelAttempt(index, session, streamUrl = null) {
                     lowDelayStallWindowStart = now; lowDelayStallCount = 0;
                 }
                 lowDelayStallCount++;
-                if (lowDelayStallCount >= 3) {
+                if (lowDelayStallCount >= 2) {
                     recordStreamFailure(attemptChannel.url); lowDelayFallbackForSession = true;
                     lowDelayStallCount = 0; lowDelayStallWindowStart = 0;
                     destroyPlaybackEngines(); video.pause(); video.removeAttribute("src"); video.load();
-                    startChannelAttempt(index, session); return;
+                    startChannelAttempt(index, session, attemptChannel.url); return;
                 }
             }
             if (!data.fatal) return;
