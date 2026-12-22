@@ -45,10 +45,6 @@ export default {
     if (url.pathname === "/api/join" && request.method === "POST") {
       const declaredLength = Number(request.headers.get("Content-Length") || 0);
       if (declaredLength > 4096) return json({ error: "Request body too large" }, 413);
-      const declaredLength = Number(request.headers.get("Content-Length") || 0);
-      if (declaredLength > 4096) return json({ error: "Request body too large" }, 413);
-      const declaredLength = Number(request.headers.get("Content-Length") || 0);
-      if (declaredLength > 4096) return json({ error: "Request body too large" }, 413);
       let body;
       try { body = await request.json(); }
       catch { return json({ error: "Invalid request body" }, 400); }
