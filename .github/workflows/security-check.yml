@@ -31,3 +31,7 @@ jobs:
         run: node --check stream-proxy/index.js
       - name: Check remote worker
         run: node --check worker/index.js
+      - name: Validate stream proxy Worker configuration
+        run: npx --yes wrangler@latest deploy --dry-run --config stream-proxy/wrangler.toml
+      - name: Validate remote-control Worker configuration
+        run: npx --yes wrangler@latest deploy --dry-run --config worker/wrangler.toml
