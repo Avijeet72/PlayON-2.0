@@ -157,9 +157,10 @@ function scheduleProlongedBufferRecovery() {
     clearProlongedBufferTimer();
     if (!playONSettings.smartRecovery || video.paused) return;
     const watchedSession = playbackSession;
+    const startTime = video.currentTime;
     prolongedBufferTimer = setTimeout(() => {
         prolongedBufferTimer = null;
-        if (watchedSession !== playbackSession || video.paused || video.readyState >= 3) return;
+        if (watchedSession !== playbackSession || video.paused || video.currentTime > startTime + 0.25) return;
         console.warn("PlayON: Buffering lasted 15 seconds. Starting smart recovery.");
         tryNextFallback(watchedSession);
     }, 15000);
