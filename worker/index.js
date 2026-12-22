@@ -43,6 +43,12 @@ export default {
     }
 
     if (url.pathname === "/api/join" && request.method === "POST") {
+      const declaredLength = Number(request.headers.get("Content-Length") || 0);
+      if (declaredLength > 4096) return json({ error: "Request body too large" }, 413);
+      const declaredLength = Number(request.headers.get("Content-Length") || 0);
+      if (declaredLength > 4096) return json({ error: "Request body too large" }, 413);
+      const declaredLength = Number(request.headers.get("Content-Length") || 0);
+      if (declaredLength > 4096) return json({ error: "Request body too large" }, 413);
       let body;
       try { body = await request.json(); }
       catch { return json({ error: "Invalid request body" }, 400); }
@@ -83,6 +89,7 @@ export class RemoteRoom {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
+    this.messageWindows = new WeakMap();
   }
 
   async fetch(request) {
@@ -110,9 +117,21 @@ export class RemoteRoom {
       let body;
       try { body = await request.json(); }
       catch { return json({ error: "Invalid request body" }, 400); }
+      const now = Date.now();
+      if (room.pinBlockedUntil && now < room.pinBlockedUntil) {
+        return json({ error: "Too many incorrect pairing attempts. Try again later." }, 429);
+      }
       if (String(body.pin || "") !== room.pin) {
+        room.pinAttempts = (room.pinAttempts || 0) + 1;
+        if (room.pinAttempts >= 8) {
+          room.pinBlockedUntil = now + 5 * 60 * 1000;
+          room.pinAttempts = 0;
+        }
+        await this.ctx.storage.put("room", room);
         return json({ error: "Incorrect pairing code" }, 403);
       }
+      room.pinAttempts = 0;
+      room.pinBlockedUntil = 0;
       const remoteToken = randomToken();
       room.remoteToken = remoteToken;
       await this.ctx.storage.put("room", room);
@@ -164,11 +183,30 @@ export class RemoteRoom {
     let payload;
     try {
       payload = typeof message === "string" ? message : new TextDecoder().decode(message);
+      if (payload.length > 16384) {
+        socket.send(JSON.stringify({ type: "error", error: "Message too large" }));
+        socket.close(1009, "Message too large");
+        return;
+      }
       JSON.parse(payload);
     } catch {
       socket.send(JSON.stringify({ type: "error", error: "Invalid message" }));
       return;
     }
+
+    const now = Date.now();
+    let window = this.messageWindows.get(socket);
+    if (!window || now - window.startedAt >= 60000) {
+      window = { startedAt: now, count: 0 };
+    }
+    window.count += 1;
+    this.messageWindows.set(socket, window);
+    if (window.count > 120) {
+      socket.send(JSON.stringify({ type: "error", error: "Message rate limit exceeded" }));
+      socket.close(1008, "Rate limit exceeded");
+      return;
+    }
+
     const sender = socket.deserializeAttachment();
     for (const peer of this.ctx.getWebSockets()) {
       if (peer !== socket && peer.readyState === WebSocket.OPEN) {
