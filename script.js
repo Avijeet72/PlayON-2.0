@@ -19,13 +19,17 @@ const DEFAULT_SERVERS = [
                 url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Active-PlayON.m3u",
                 enabled: false
             },
+           {
+                url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/PlayON.m3u",
+                enabled: true
+            },
             {
                 url: "https://raw.githubusercontent.com/Mrbotrx/BDXI_KB/a167f3b6290caaf1711620d27c0575b9d769ac40/KBC/KBC_playlist.m3u",
                 enabled: false
             },
             {
                 url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/temporay.m3u",
-                enabled: true
+                enabled: false
             },
             {
                 url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/21dec26",
@@ -57,6 +61,11 @@ const DEFAULT_SERVERS = [
         name: "Server 6 - FreeHunter",
         enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/FreeHunter-active.m3u"
+    },
+   {
+        name: "Server 6 - Temporary",
+        enabled: false,
+        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/temporay.m3u"
     },
     {
         name: "Server 7 - SHIPTV",
