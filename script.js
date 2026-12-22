@@ -1773,6 +1773,19 @@ function onPlaybackStarted(session, player) {
     mediaRecoveryUsed = false;
 
     hidePlayONDeadChannelFallback();
+
+    // The requested channel can start from an equivalent channel on a backup
+    // playlist. Keep the OSD's server label in sync with the source that
+    // actually reached playback, not the originally selected playlist entry.
+    const activeAttemptChannel = channelList[currentAttemptIndex];
+    const channelOverlay = document.getElementById("playon-channel-overlay");
+    if (channelOverlay && activeAttemptChannel) {
+        channelOverlay.channelInfo = {
+            ...activeAttemptChannel,
+            url: currentAttemptURL
+        };
+    }
+
     if (playONOfflineChannelIdentity) {
         const active = channelList[currentChannelIndex];
         if (active && active.url === playONOfflineChannelIdentity.url) {
