@@ -901,8 +901,12 @@ function parseM3U(data, playlistUrl, server) {
                 existing.url = existing.streamUrls[0];
             }
             existing.sourceServerMap = existing.sourceServerMap || {};
+            existing.sourceTierMap = existing.sourceTierMap || {};
             for (const [url, sourceServer] of Object.entries(current.sourceServerMap || {})) {
                 existing.sourceServerMap[url] = sourceServer;
+            }
+            for (const [url, tier] of Object.entries(current.sourceTierMap || {})) {
+                existing.sourceTierMap[url] = tier;
             }
             if (!existing.logo && current.logo) existing.logo = current.logo;
             if (!existing.tvgId && tvgId) existing.tvgId = tvgId;
@@ -914,6 +918,7 @@ function parseM3U(data, playlistUrl, server) {
                 url: uniqueUrls[0],
                 streamUrls: uniqueUrls,
                 sourceServerMap: { ...(current.sourceServerMap || {}) },
+                sourceTierMap: { ...(current.sourceTierMap || {}) },
                 logo: current.logo,
                 server: server.name,
                 serverId: server.id
@@ -944,8 +949,19 @@ function parseM3U(data, playlistUrl, server) {
                 tvgId: idMatch ? idMatch[1].trim() : "",
                 logo: logoMatch ? logoMatch[1] : "",
                 streamUrls: [],
-                sourceServerMap: {}
+                sourceServerMap: {},
+                sourceTierMap: {},
+                pendingSourceTier: "UNKNOWN"
             };
+            continue;
+        }
+
+        if (line.startsWith("#PLAYON-SOURCE-TIER:")) {
+            if (!current) continue;
+            const tierValue = line.slice("#PLAYON-SOURCE-TIER:".length).split("|", 1)[0].trim().toUpperCase();
+            current.pendingSourceTier = ["STRONG", "MEDIUM", "SLOW", "UNCERTAIN"].includes(tierValue)
+                ? tierValue
+                : "UNKNOWN";
             continue;
         }
 
@@ -960,8 +976,10 @@ function parseM3U(data, playlistUrl, server) {
             try {
                 const url = new URL(sourceURL, playlistUrl);
                 if (["http:", "https:"].includes(url.protocol)) {
-                    current.streamUrls.push(url.href);
+                    if (!current.streamUrls.includes(url.href)) current.streamUrls.push(url.href);
                     current.sourceServerMap[url.href] = sourceServer || server.name;
+                    current.sourceTierMap[url.href] = current.pendingSourceTier || "UNKNOWN";
+                    current.pendingSourceTier = "UNKNOWN";
                 }
             } catch (error) {
                 console.warn("Invalid PlayON source directive:", sourceURL);
@@ -980,10 +998,11 @@ function parseM3U(data, playlistUrl, server) {
 
             const url = new URL(line, playlistUrl);
             if (!["http:", "https:"].includes(url.protocol)) continue;
-            current.streamUrls.push(url.href);
+            if (!current.streamUrls.includes(url.href)) current.streamUrls.push(url.href);
             if (!current.sourceServerMap[url.href]) {
                 current.sourceServerMap[url.href] = server.name;
             }
+            current.sourceTierMap[url.href] = "UNKNOWN";
         } catch (error) {
             console.warn("Invalid stream:", line);
         }
@@ -1820,6 +1839,32 @@ function recordHlsFragment(url, data) {
     });
 }
 
+function getChannelFallbackUrls(channel) {
+    const urls = [...new Set((Array.isArray(channel?.streamUrls)
+        ? channel.streamUrls
+        : [channel?.url]).filter(Boolean))];
+    const tierMap = channel?.sourceTierMap || {};
+    const hasExplicitTiers = urls.some(url =>
+        ["STRONG", "MEDIUM", "SLOW", "UNCERTAIN"].includes(
+            String(tierMap[url] || "UNKNOWN").toUpperCase()
+        )
+    );
+
+    // Legacy playlists keep their existing learned speed/reliability ranking.
+    if (!hasExplicitTiers) return rankStreamUrls(urls);
+
+    // For PlayON master playlists, never let local history move a Medium or
+    // Slow source ahead of a Strong source. Metrics only rank within a tier.
+    const ordered = [];
+    for (const tier of ["STRONG", "MEDIUM", "SLOW", "UNCERTAIN", "UNKNOWN"]) {
+        const tierUrls = urls.filter(url =>
+            String(tierMap[url] || "UNKNOWN").toUpperCase() === tier
+        );
+        ordered.push(...(tier === "UNKNOWN" ? tierUrls : rankStreamUrls(tierUrls)));
+    }
+    return ordered;
+}
+
 function buildFallbackQueue(originalIndex, selectedUrl = null) {
     const original = channelList[originalIndex];
     if (!original) return [];
@@ -1832,23 +1877,19 @@ function buildFallbackQueue(originalIndex, selectedUrl = null) {
         queue.push({ index, url });
     };
 
-    // Try every URL attached to this EXTINF entry before moving to
-    // equivalent channels supplied by another playlist server.
-    const originalUrls = rankStreamUrls(Array.isArray(original.streamUrls)
-        ? original.streamUrls
-        : [original.url]);
+    // The current URL is always attempted first. Once it fails, use the
+    // playlist's explicit Strong -> Medium -> Slow -> Uncertain sequence.
+    const originalUrls = getChannelFallbackUrls(original);
     originalUrls.filter(url => url !== selectedUrl).forEach(url => addUrl(originalIndex, url));
 
+    // Preserve the existing cross-server recovery for matching channel names.
     const targetName = normalizeChannelName(original.name);
     channelList.forEach((channel, index) => {
         if (
             channel.serverId !== original.serverId &&
             normalizeChannelName(channel.name) === targetName
         ) {
-            const urls = rankStreamUrls(Array.isArray(channel.streamUrls)
-                ? channel.streamUrls
-                : [channel.url]);
-            urls.forEach(url => addUrl(index, url));
+            getChannelFallbackUrls(channel).forEach(url => addUrl(index, url));
         }
     });
 
