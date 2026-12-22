@@ -66,7 +66,7 @@ const DEFAULT_SERVERS = [
 ];
 
 const PROXY_URL =
-    "https://gentle-dawn-5afd.avijeetroy072.workers.dev/";
+    "https://playon-custom-stream-proxy.playon2.workers.dev/";
 
 const STORAGE_KEY = "playon_servers_v1";
 const FILE_DB_NAME = "playon_local_playlists";
