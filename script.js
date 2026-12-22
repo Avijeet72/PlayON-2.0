@@ -844,6 +844,7 @@ function renderServerTabs() {
 
 function parseM3U(data, playlistUrl, server) {
     const parsed = [];
+    const groupedChannels = new Map();
     const lines = data.split(/\r?\n/);
 
     let current = null;
@@ -855,15 +856,37 @@ function parseM3U(data, playlistUrl, server) {
         }
 
         const uniqueUrls = [...new Set(current.streamUrls)];
-        parsed.push({
-            id: makeId(),
-            name: current.name,
-            url: uniqueUrls[0],
-            streamUrls: uniqueUrls,
-            logo: current.logo,
-            server: server.name,
-            serverId: server.id
-        });
+        const normalizedName = normalizeChannelName(current.name);
+        const tvgId = String(current.tvgId || "").trim();
+        const identity = tvgId
+            ? "id:" + tvgId.toLowerCase()
+            : "name:" + (normalizedName || String(current.name).trim().toLowerCase());
+
+        const existing = groupedChannels.get(identity);
+        if (existing) {
+            for (const url of uniqueUrls) {
+                if (!existing.streamUrls.includes(url)) existing.streamUrls.push(url);
+            }
+            if (!existing.url && existing.streamUrls.length) {
+                existing.url = existing.streamUrls[0];
+            }
+            if (!existing.logo && current.logo) existing.logo = current.logo;
+            if (!existing.tvgId && tvgId) existing.tvgId = tvgId;
+        } else {
+            const channel = {
+                id: makeId(),
+                name: current.name,
+                tvgId,
+                url: uniqueUrls[0],
+                streamUrls: uniqueUrls,
+                logo: current.logo,
+                server: server.name,
+                serverId: server.id
+            };
+            groupedChannels.set(identity, channel);
+            parsed.push(channel);
+        }
+
         current = null;
     };
 
@@ -878,11 +901,13 @@ function parseM3U(data, playlistUrl, server) {
             const name = comma >= 0
                 ? line.slice(comma + 1).trim()
                 : "Unknown Channel";
-            const match = line.match(/tvg-logo="([^"]*)"/i);
+            const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
+            const idMatch = line.match(/tvg-id="([^"]*)"/i);
 
             current = {
                 name: name || "Unknown Channel",
-                logo: match ? match[1] : "",
+                tvgId: idMatch ? idMatch[1].trim() : "",
+                logo: logoMatch ? logoMatch[1] : "",
                 streamUrls: []
             };
             continue;
@@ -908,7 +933,6 @@ function parseM3U(data, playlistUrl, server) {
     flushChannel();
     return parsed;
 }
-
 /* ==========================================
    SMART NEXT-CHANNEL CONNECTION WARMUP
 ========================================== */
