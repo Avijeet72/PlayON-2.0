@@ -130,7 +130,7 @@ const MAX_NETWORK_RETRIES = 2;
 
 // Persistent PlayON preferences. Stored locally in this browser only.
 const PLAYON_SETTINGS_KEY = "playon_preferences_v1";
-const playONSettingsDefaults = { volume:70, remember:true, autoFullscreen:false, reconnect:true, shortcuts:true, lightTheme:false, amoledTheme:false, autoNext:false, compactList:false, videoMode:"stretch" };
+const playONSettingsDefaults = { volume:70, remember:true, autoFullscreen:false, reconnect:true, smartRecovery:true, shortcuts:true, lightTheme:false, amoledTheme:false, autoNext:false, compactList:false, videoMode:"stretch" };
 let playONSettings = (() => { try { return { ...playONSettingsDefaults, ...JSON.parse(localStorage.getItem(PLAYON_SETTINGS_KEY) || "{}") }; } catch { return { ...playONSettingsDefaults }; } })();
 function savePlayONSettings() { try { localStorage.setItem(PLAYON_SETTINGS_KEY, JSON.stringify(playONSettings)); } catch (error) { console.warn("PlayON settings could not be saved", error); } }
 function applyPlayONTheme() { document.body.classList.toggle("playon-light-theme", !!playONSettings.lightTheme); }
@@ -147,6 +147,27 @@ const channelName = $("channel-name");
 const channelCount = $("channel-count");
 const searchStatus = $("search-status");
 const clearSearchButton = $("clear-search");
+
+function clearProlongedBufferTimer() {
+    if (prolongedBufferTimer) clearTimeout(prolongedBufferTimer);
+    prolongedBufferTimer = null;
+}
+
+function scheduleProlongedBufferRecovery() {
+    clearProlongedBufferTimer();
+    if (!playONSettings.smartRecovery || video.paused) return;
+    const watchedSession = playbackSession;
+    prolongedBufferTimer = setTimeout(() => {
+        prolongedBufferTimer = null;
+        if (watchedSession !== playbackSession || video.paused || video.readyState >= 3) return;
+        console.warn("PlayON: Buffering lasted 15 seconds. Starting smart recovery.");
+        tryNextFallback(watchedSession);
+    }, 15000);
+}
+
+video.addEventListener("waiting", scheduleProlongedBufferRecovery);
+video.addEventListener("stalled", scheduleProlongedBufferRecovery);
+video.addEventListener("playing", clearProlongedBufferTimer);
 
 let hls = null;
 let mpegtsPlayer = null;
@@ -169,6 +190,9 @@ let startupTimer = null;
 let networkRetryCount = 0;
 let mediaRecoveryUsed = false;
 let currentAttemptIndex = -1;
+let sameUrlRetryUsed = new Set();
+let recoveryTransitioning = false;
+let prolongedBufferTimer = null;
 
 // Experimental live-delay mode. If repeated buffer stalls occur,
 // the current playback session automatically returns to the safer target.
@@ -1740,6 +1764,7 @@ function retryFirstPrimaryStartup(session, index, url) {
         retry.index !== index || retry.url !== url) return false;
 
     retry.used = true;
+    sameUrlRetryUsed.add(url);
     console.info("PlayON: Retrying first Main Server channel after startup failure.");
     startChannelAttempt(index, session, url);
     return true;
@@ -1784,9 +1809,12 @@ function startFallbackTimer(session) {
 
 function onPlaybackStarted(session, player) {
     if (session !== playbackSession) return;
+    clearProlongedBufferTimer();
+    recoveryTransitioning = false;
     if (player && hls !== player) return;
 
     clearStartupTimer();
+    clearProlongedBufferTimer();
     if (firstPrimaryStartupRetry?.session === session) {
         firstPrimaryStartupRetry = null;
     }
@@ -1828,7 +1856,9 @@ function onPlaybackStarted(session, player) {
 }
 
 function tryNextFallback(session) {
-    if (session !== playbackSession) return;
+    if (session !== playbackSession || recoveryTransitioning) return;
+    recoveryTransitioning = true;
+    clearProlongedBufferTimer();
 
     // A network outage is not evidence that the channel is dead.
     if (!navigator.onLine) {
@@ -1838,6 +1868,16 @@ function tryNextFallback(session) {
     }
 
     clearStartupTimer();
+
+    // Retry the exact failing URL once before moving through alternate URLs
+    // and equivalent channels from backup playlist servers.
+    if (playONSettings.smartRecovery && currentAttemptIndex >= 0 &&
+        currentAttemptURL && !sameUrlRetryUsed.has(currentAttemptURL)) {
+        sameUrlRetryUsed.add(currentAttemptURL);
+        console.info("PlayON: Smart recovery retrying the same stream once.", currentAttemptURL);
+        startChannelAttempt(currentAttemptIndex, session, currentAttemptURL);
+        return;
+    }
 
     destroyPlaybackEngines();
 
@@ -1870,6 +1910,21 @@ function tryNextFallback(session) {
     }
 
     const requestedChannel = channelList[navigationChannelIndex] || channelList[currentAttemptIndex];
+
+    // If every URL and matching backup-server entry failed, move to the next
+    // channel in the currently selected server instead of leaving the player
+    // stuck on the unavailable-channel screen.
+    if (playONSettings.smartRecovery) {
+        const active = getActiveChannels();
+        const position = active.findIndex(channel => channel.index === navigationChannelIndex);
+        if (position >= 0 && position + 1 < active.length) {
+            console.info("PlayON: All sources failed. Automatically opening the next channel.");
+            recoveryTransitioning = false;
+            navigateChannel(1);
+            return;
+        }
+    }
+
     if (requestedChannel) channelName.textContent = requestedChannel.name;
     showPlayONDeadChannelFallback(requestedChannel);
 
@@ -1975,6 +2030,7 @@ function logPlaybackTiming(session, stage, details = "") {
 
 function startChannelAttempt(index, session, streamUrl = null) {
     if (session !== playbackSession) return;
+    recoveryTransitioning = false;
 
     const channel = channelList[index];
 
@@ -2652,6 +2708,9 @@ function playChannel(index) {
     if (playONSettings.autoFullscreen && !isPlayerFullscreen()) enterPlayerFullscreen().catch(() => {});
 
     cancelFallback();
+    clearProlongedBufferTimer();
+    sameUrlRetryUsed = new Set();
+    recoveryTransitioning = false;
 
     const session = playbackSession;
 
@@ -4122,6 +4181,7 @@ function setupPlaylistDrawer() {
             "settings-remember": playONSettings.remember,
             "settings-autofullscreen": playONSettings.autoFullscreen,
             "settings-reconnect": playONSettings.reconnect,
+            "settings-smart-recovery": playONSettings.smartRecovery,
             "settings-shortcuts": playONSettings.shortcuts,
             "settings-theme": playONSettings.lightTheme,
             "settings-amoled": playONSettings.amoledTheme,
@@ -4159,7 +4219,7 @@ function setupPlaylistDrawer() {
         video.volume = playONSettings.volume / 100;
         savePlayONSettings();
     });
-    [["settings-remember","remember"],["settings-autofullscreen","autoFullscreen"],["settings-reconnect","reconnect"],["settings-shortcuts","shortcuts"],["settings-theme","lightTheme"],["settings-amoled","amoledTheme"],["settings-autonext","autoNext"],["settings-compact","compactList"]].forEach(([id,key]) => {
+    [["settings-remember","remember"],["settings-autofullscreen","autoFullscreen"],["settings-reconnect","reconnect"],["settings-smart-recovery","smartRecovery"],["settings-shortcuts","shortcuts"],["settings-theme","lightTheme"],["settings-amoled","amoledTheme"],["settings-autonext","autoNext"],["settings-compact","compactList"]].forEach(([id,key]) => {
         $(id)?.addEventListener("change", event => {
             playONSettings[key] = event.target.checked;
             if (key === "lightTheme" && event.target.checked) playONSettings.amoledTheme = false;
