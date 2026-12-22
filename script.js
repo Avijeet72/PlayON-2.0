@@ -895,6 +895,10 @@ function parseM3U(data, playlistUrl, server) {
             if (!existing.url && existing.streamUrls.length) {
                 existing.url = existing.streamUrls[0];
             }
+            existing.sourceServerMap = existing.sourceServerMap || {};
+            for (const [url, sourceServer] of Object.entries(current.sourceServerMap || {})) {
+                existing.sourceServerMap[url] = sourceServer;
+            }
             if (!existing.logo && current.logo) existing.logo = current.logo;
             if (!existing.tvgId && tvgId) existing.tvgId = tvgId;
         } else {
@@ -904,6 +908,7 @@ function parseM3U(data, playlistUrl, server) {
                 tvgId,
                 url: uniqueUrls[0],
                 streamUrls: uniqueUrls,
+                sourceServerMap: { ...(current.sourceServerMap || {}) },
                 logo: current.logo,
                 server: server.name,
                 serverId: server.id
@@ -933,8 +938,29 @@ function parseM3U(data, playlistUrl, server) {
                 name: name || "Unknown Channel",
                 tvgId: idMatch ? idMatch[1].trim() : "",
                 logo: logoMatch ? logoMatch[1] : "",
-                streamUrls: []
+                streamUrls: [],
+                sourceServerMap: {}
             };
+            continue;
+        }
+
+        if (line.startsWith("#PLAYON-SOURCE:")) {
+            if (!current) continue;
+            const directive = line.slice("#PLAYON-SOURCE:".length);
+            const separator = directive.indexOf("|");
+            if (separator <= 0) continue;
+
+            const sourceServer = directive.slice(0, separator).trim();
+            const sourceURL = directive.slice(separator + 1).trim();
+            try {
+                const url = new URL(sourceURL, playlistUrl);
+                if (["http:", "https:"].includes(url.protocol)) {
+                    current.streamUrls.push(url.href);
+                    current.sourceServerMap[url.href] = sourceServer || server.name;
+                }
+            } catch (error) {
+                console.warn("Invalid PlayON source directive:", sourceURL);
+            }
             continue;
         }
 
@@ -950,6 +976,9 @@ function parseM3U(data, playlistUrl, server) {
             const url = new URL(line, playlistUrl);
             if (!["http:", "https:"].includes(url.protocol)) continue;
             current.streamUrls.push(url.href);
+            if (!current.sourceServerMap[url.href]) {
+                current.sourceServerMap[url.href] = server.name;
+            }
         } catch (error) {
             console.warn("Invalid stream:", line);
         }
@@ -1897,6 +1926,8 @@ function onPlaybackStarted(session, player) {
     if (channelOverlay && activeAttemptChannel) {
         channelOverlay.channelInfo = {
             ...activeAttemptChannel,
+            server: activeAttemptChannel.sourceServerMap?.[currentAttemptURL] ||
+                activeAttemptChannel.server,
             url: currentAttemptURL
         };
     }
