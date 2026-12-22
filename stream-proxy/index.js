@@ -9,6 +9,33 @@
  */
 const MAX_REDIRECTS = 3;
 const MAX_PLAYLIST_BYTES = 4 * 1024 * 1024;
+const MAX_TARGET_URL_LENGTH = 4096;
+const MAX_REQUESTS_PER_WINDOW = 60;
+const RATE_WINDOW_MS = 60 * 1000;
+
+// Per-isolate fallback limiter. Configure a Cloudflare rate-limit binding
+// for distributed enforcement in production; this local guard is best-effort.
+const localRateWindows = new Map();
+
+function isRateLimited(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  if (env.RATE_LIMITER?.limit) {
+    return env.RATE_LIMITER.limit({ key: ip }).then((result) => !result.success);
+  }
+  const now = Date.now();
+  let bucket = localRateWindows.get(ip);
+  if (!bucket || now - bucket.startedAt >= RATE_WINDOW_MS) {
+    bucket = { startedAt: now, count: 0 };
+  }
+  bucket.count += 1;
+  localRateWindows.set(ip, bucket);
+  if (localRateWindows.size > 2000) {
+    for (const [key, value] of localRateWindows) {
+      if (now - value.startedAt >= RATE_WINDOW_MS) localRateWindows.delete(key);
+    }
+  }
+  return bucket.count > MAX_REQUESTS_PER_WINDOW;
+}
 
 function allowedHosts(env) {
   return new Set(
@@ -129,6 +156,15 @@ export default {
 
     const raw = url.searchParams.get("url");
     if (!raw) return new Response("Missing url parameter.", { status: 400, headers: corsHeaders() });
+    if (raw.length > MAX_TARGET_URL_LENGTH) {
+      return new Response("Target URL is too long.", { status: 414, headers: corsHeaders() });
+    }
+    if (await isRateLimited(request, env)) {
+      return new Response("Rate limit exceeded. Try again shortly.", {
+        status: 429,
+        headers: corsHeaders({ "Retry-After": "60" })
+      });
+    }
 
     let target;
     try { target = new URL(raw); } catch {
