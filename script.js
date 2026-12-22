@@ -63,17 +63,17 @@ const DEFAULT_SERVERS = [
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/FreeHunter-active.m3u"
     },
    {
-        name: "Server 6 - Temporary",
-        enabled: false,
+        name: "Server 7 - Temporary",
+        enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/temporay.m3u"
     },
     {
-        name: "Server 7 - SHIPTV",
+        name: "Server 8 - SHIPTV",
         enabled: true,
         url: "https://raw.githubusercontent.com/shiptv75/SHIPTV/c7d7b3488ce6dc137d5a4d5f246fd4562cd4af2a/playlist.m3u"
     },
      {
-        name: "Server 7 - backupserver4",
+        name: "Server 9 - backupserver4",
         enabled: true,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/backupserver4.m3u"
     }
