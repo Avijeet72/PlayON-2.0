@@ -844,6 +844,7 @@ function renderServerTabs() {
 
 function parseM3U(data, playlistUrl, server) {
     const parsed = [];
+    const groupedChannels = new Map();
     const lines = data.split(/\r?\n/);
 
     let current = null;
@@ -855,15 +856,33 @@ function parseM3U(data, playlistUrl, server) {
         }
 
         const uniqueUrls = [...new Set(current.streamUrls)];
-        parsed.push({
-            id: makeId(),
-            name: current.name,
-            url: uniqueUrls[0],
-            streamUrls: uniqueUrls,
-            logo: current.logo,
-            server: server.name,
-            serverId: server.id
-        });
+        const normalizedName = normalizeChannelName(current.name);
+        const identity = current.tvgId
+            ? "id:" + current.tvgId.trim().toLowerCase()
+            : "name:" + (normalizedName || String(current.name).trim().toLowerCase());
+
+        const existing = groupedChannels.get(identity);
+        if (existing) {
+            for (const url of uniqueUrls) {
+                if (!existing.streamUrls.includes(url)) existing.streamUrls.push(url);
+            }
+            if (!existing.logo && current.logo) existing.logo = current.logo;
+            if (!existing.tvgId && current.tvgId) existing.tvgId = current.tvgId;
+        } else {
+            const channel = {
+                id: makeId(),
+                name: current.name,
+                tvgId: current.tvgId,
+                url: uniqueUrls[0],
+                streamUrls: uniqueUrls,
+                logo: current.logo,
+                server: server.name,
+                serverId: server.id
+            };
+            groupedChannels.set(identity, channel);
+            parsed.push(channel);
+        }
+
         current = null;
     };
 
@@ -878,11 +897,13 @@ function parseM3U(data, playlistUrl, server) {
             const name = comma >= 0
                 ? line.slice(comma + 1).trim()
                 : "Unknown Channel";
-            const match = line.match(/tvg-logo="([^"]*)"/i);
+            const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
+            const idMatch = line.match(/tvg-id="([^"]*)"/i);
 
             current = {
                 name: name || "Unknown Channel",
-                logo: match ? match[1] : "",
+                tvgId: idMatch ? idMatch[1].trim() : "",
+                logo: logoMatch ? logoMatch[1] : "",
                 streamUrls: []
             };
             continue;
@@ -1675,39 +1696,42 @@ function recordHlsFragment(url, data) {
     });
 }
 
-function buildFallbackQueue(originalIndex, selectedUrl = null) {
+function buildFallbackQueue(originalIndex) {
     const original = channelList[originalIndex];
     if (!original) return [];
 
-    const queue = [];
-    const usedURLs = new Set();
-    const addUrl = (index, url) => {
-        if (!url || usedURLs.has(url)) return;
-        usedURLs.add(url);
-        queue.push({ index, url });
+    const targetId = String(original.tvgId || "").trim().toLowerCase();
+    const targetName = normalizeChannelName(original.name);
+    const candidates = [];
+    const seenURLs = new Set();
+
+    const sameChannel = channel => {
+        const candidateId = String(channel.tvgId || "").trim().toLowerCase();
+        if (targetId && candidateId) return targetId === candidateId;
+        return normalizeChannelName(channel.name) === targetName;
     };
 
-    // Try every URL attached to this EXTINF entry before moving to
-    // equivalent channels supplied by another playlist server.
-    const originalUrls = rankStreamUrls(Array.isArray(original.streamUrls)
-        ? original.streamUrls
-        : [original.url]);
-    originalUrls.filter(url => url !== selectedUrl).forEach(url => addUrl(originalIndex, url));
+    // Collect every source for this channel, including duplicate EXTINF
+    // entries and equivalent channels loaded from other playlist servers.
+    // Keep the requested channel index so fallback never changes navigation.
+    channelList.forEach(channel => {
+        if (!sameChannel(channel)) return;
 
-    const targetName = normalizeChannelName(original.name);
-    channelList.forEach((channel, index) => {
-        if (
-            channel.serverId !== original.serverId &&
-            normalizeChannelName(channel.name) === targetName
-        ) {
-            const urls = rankStreamUrls(Array.isArray(channel.streamUrls)
-                ? channel.streamUrls
-                : [channel.url]);
-            urls.forEach(url => addUrl(index, url));
+        const urls = Array.isArray(channel.streamUrls)
+            ? channel.streamUrls
+            : [channel.url];
+
+        for (const url of urls) {
+            if (!url || seenURLs.has(url)) continue;
+            seenURLs.add(url);
+            candidates.push(url);
         }
     });
 
-    return queue;
+    // Historical startup time, throughput and reliability decide the order.
+    // URLs without history keep their original playlist order.
+    const rankedURLs = rankStreamUrls(candidates);
+    return rankedURLs.map(url => ({ index: originalIndex, url }));
 }
 
 function retryFirstPrimaryStartup(session, index, url) {
@@ -2632,16 +2656,23 @@ function playChannel(index) {
     clearNextChannelManifestPrefetch();
     warmNextChannelConnection(index);
 
-    // Always try the exact URL supplied for this channel first.
-    // Historical speed/failure scores must never push a backup ahead of it.
-    const selectedUrl = channel.url;
-    fallbackQueue = buildFallbackQueue(index, selectedUrl);
+    // Select the best-known source from the complete equivalent-source pool.
+    // The persistent stream metrics are reused across sessions and app restarts.
+    const rankedSources = buildFallbackQueue(index);
+    const selectedSource = rankedSources.shift() || {
+        index,
+        url: channel.url
+    };
+    const selectedUrl = selectedSource.url;
+    fallbackQueue = rankedSources;
     if (firstPrimaryStartupRetry?.session === session) {
         firstPrimaryStartupRetry.url = selectedUrl;
     }
 
     console.info(
-        "PlayON: Fallback candidates:",
+        "PlayON: Smart Source selected:",
+        selectedUrl,
+        "| remaining fallbacks:",
         fallbackQueue.length
     );
 
