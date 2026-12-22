@@ -43,11 +43,14 @@ export default {
     }
 
     if (url.pathname === "/api/join" && request.method === "POST") {
-      const declaredLength = Number(request.headers.get("Content-Length") || 0);
-      if (declaredLength > 4096) return json({ error: "Request body too large" }, 413);
       let body;
-      try { body = await request.json(); }
-      catch { return json({ error: "Invalid request body" }, 400); }
+      try {
+        const rawBody = await request.text();
+        if (rawBody.length > 4096) return json({ error: "Request body too large" }, 413);
+        body = JSON.parse(rawBody);
+      } catch {
+        return json({ error: "Invalid request body" }, 400);
+      }
       const room = String(body.room || "").trim();
       const pin = String(body.pin || "").trim();
       if (!/^[a-f0-9]{12}$/i.test(room) || !/^\d{6}$/.test(pin)) {
