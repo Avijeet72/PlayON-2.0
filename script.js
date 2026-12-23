@@ -2320,10 +2320,10 @@ function configureAdaptiveHlsQuality(player, session) {
             clearQualityTimers();
             const current = player.levels[player.autoLevelCapping] || player.levels[player.currentLevel];
             const currentHeight = Number(current?.height) || 1080;
-            const lower = getPlayONQualityLevel(
-                player.levels.filter(level => (Number(level.height) || 0) < currentHeight),
-                Math.max(1, currentHeight - 1)
-            );
+            const lower = player.levels
+                .map((level, index) => ({ index, height: Number(level.height) || 0, bitrate: Number(level.bitrate) || 0 }))
+                .filter(level => level.height > 0 && level.height < currentHeight)
+                .sort((a, b) => b.height - a.height || b.bitrate - a.bitrate)[0];
             if (lower) {
                 player.autoLevelEnabled = true;
                 player.autoLevelCapping = lower.index;
@@ -4561,7 +4561,25 @@ function setupPlaylistDrawer() {
         const allowed = ["auto", "480p", "720p", "1080p"];
         playONSettings.qualityMode = allowed.includes(event.target.value) ? event.target.value : "auto";
         savePlayONSettings();
-        if (hls) applyPlayONHlsQualityMode(hls, playONSettings.qualityMode);
+        if (hls) {
+            const activePlayer = hls;
+            const activeSession = playbackSession;
+            applyPlayONHlsQualityMode(activePlayer, playONSettings.qualityMode);
+            if (playONSettings.qualityMode === "auto") {
+                window.setTimeout(() => {
+                    if (activeSession !== playbackSession || hls !== activePlayer || video.paused ||
+                        playONSettings.qualityMode !== "auto" || getChannelBufferAheadSeconds() < 10) return;
+                    const medium = getPlayONQualityLevel(activePlayer.levels, 720);
+                    if (medium) activePlayer.autoLevelCapping = medium.index;
+                }, 25000);
+                window.setTimeout(() => {
+                    if (activeSession !== playbackSession || hls !== activePlayer || video.paused ||
+                        playONSettings.qualityMode !== "auto" || getChannelBufferAheadSeconds() < 12) return;
+                    const high = getPlayONQualityLevel(activePlayer.levels, 1080);
+                    if (high) activePlayer.autoLevelCapping = high.index;
+                }, 55000);
+            }
+        }
     });
     $("settings-volume")?.addEventListener("input", event => {
         playONSettings.volume = Number(event.target.value);
