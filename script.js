@@ -964,7 +964,7 @@ function parseM3U(data, playlistUrl, server) {
         if (line.startsWith("#PLAYON-SOURCE-TIER:")) {
             if (!current) continue;
             const tierValue = line.slice("#PLAYON-SOURCE-TIER:".length).split("|", 1)[0].trim().toUpperCase();
-            current.pendingSourceTier = ["STRONG", "MEDIUM", "WEAK", "UNCERTAIN"].includes(tierValue)
+            current.pendingSourceTier = ["STRONG", "MEDIUM", "SLOW", "WEAK", "UNCERTAIN"].includes(tierValue)
                 ? tierValue
                 : "UNKNOWN";
             continue;
@@ -1849,7 +1849,7 @@ function getChannelFallbackUrls(channel) {
         : [channel?.url]).filter(Boolean))];
     const tierMap = channel?.sourceTierMap || {};
     const hasExplicitTiers = urls.some(url =>
-        ["STRONG", "MEDIUM", "WEAK", "UNCERTAIN"].includes(
+        ["STRONG", "MEDIUM", "SLOW", "WEAK", "UNCERTAIN"].includes(
             String(tierMap[url] || "UNKNOWN").toUpperCase()
         )
     );
@@ -1860,7 +1860,7 @@ function getChannelFallbackUrls(channel) {
     // For PlayON master playlists, never let local history move a Medium or
     // Slow source ahead of a Strong source. Metrics only rank within a tier.
     const ordered = [];
-    for (const tier of ["STRONG", "MEDIUM", "WEAK", "UNCERTAIN", "UNKNOWN"]) {
+    for (const tier of ["STRONG", "MEDIUM", "SLOW", "WEAK", "UNCERTAIN", "UNKNOWN"]) {
         const tierUrls = urls.filter(url =>
             String(tierMap[url] || "UNKNOWN").toUpperCase() === tier
         );
