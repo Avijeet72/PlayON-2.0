@@ -2,6 +2,8 @@ name = "playon2remote"
 main = "index.js"
 compatibility_date = "2026-12-18"
 
+[previews]
+
 [[durable_objects.bindings]]
 name = "REMOTE_ROOM"
 class_name = "RemoteRoom"
