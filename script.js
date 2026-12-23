@@ -4328,6 +4328,11 @@ function setupPlaylistDrawer() {
     const streamBackdrop = $("playon-stream-backdrop");
     const settingsBackdrop = $("playon-settings-backdrop");
     const playlistPanel = $("playlist-panel");
+    // The drawer must be a direct body child. Its old parent is inside the
+    // fixed, overflow-clipped channel layout and can trap it beneath the blur layer.
+    if (playlistPanel && playlistPanel.parentElement !== document.body) {
+        document.body.appendChild(playlistPanel);
+    }
     if (!button || !menu || !backdrop || button.dataset.ready === "true") return;
     button.dataset.ready = "true";
 
