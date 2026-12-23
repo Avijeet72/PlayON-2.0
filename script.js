@@ -166,7 +166,11 @@ function scheduleProlongedBufferRecovery() {
     prolongedBufferTimer = setTimeout(() => {
         prolongedBufferTimer = null;
         if (watchedSession !== playbackSession || video.paused || video.currentTime > startTime + 0.25) return;
-        console.warn("PlayON: Buffering lasted 15 seconds. Starting smart recovery.");
+        console.warn("PlayON: Buffering lasted 15 seconds. Switching away from the stalled source.");
+        if (currentAttemptURL) {
+            recordStreamFailure(currentAttemptURL);
+            sameUrlRetryUsed.add(currentAttemptURL);
+        }
         tryNextFallback(watchedSession);
     }, 15000);
 }
