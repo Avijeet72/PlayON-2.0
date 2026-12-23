@@ -1001,3 +1001,28 @@ body {
     flex: 0 0 auto !important;
   }
 }
+
+
+/* Playlist drawer: keep it above the page dimmer on every screen size. */
+body > .playlist-panel {
+  position: fixed !important;
+  z-index: 1401 !important;
+  top: calc(var(--playon-header-height, 56px) + 8px) !important;
+  left: 8px !important;
+  bottom: 8px !important;
+  width: min(360px, calc(100vw - 16px)) !important;
+  max-height: none !important;
+  overflow: auto !important;
+  transform: translateX(calc(-100% - 24px)) !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  background: #0d1726 !important;
+}
+body.playlist-drawer-open > .playlist-panel {
+  transform: translateX(0) !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+body.playlist-drawer-open::after { z-index: 1400 !important; }
