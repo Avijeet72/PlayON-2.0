@@ -1973,7 +1973,7 @@ function onPlaybackStarted(session, player) {
     renderChannels();
 }
 
-function tryNextFallback(session) {
+async function tryNextFallback(session) {
     if (session !== playbackSession || recoveryTransitioning) return;
     recoveryTransitioning = true;
     clearProlongedBufferTimer();
