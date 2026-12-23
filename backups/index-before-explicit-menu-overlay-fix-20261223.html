@@ -1,0 +1,339 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    
+<meta name="google-site-verification" content="_30JcSQj_hk-TtDcWiEk1iMpEtA2FuG0LDWLntqE4EA" />
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#090909">
+
+    <title>PlayON | Live TV</title>
+
+    <link rel="icon" href="data:,">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css?v=logo-glow-once-20261221">
+    <link rel="stylesheet" href="playon-layout.css?v=unified-layout-20261220">
+
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dashjs@latest/dist/dash.all.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mpegts.js@latest/dist/mpegts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+
+<body>
+
+<header class="topbar" id="home">
+
+    <button type="button" class="playlist-menu-btn" id="playlist-menu-btn" aria-label="Open main menu" aria-controls="playon-menu" aria-expanded="false"><span></span><span></span><span></span></button>
+
+    <a class="brand brand-wordmark" href="#home" aria-label="PlayON home">
+        <span class="brand-word">Play</span><span class="brand-orbit" aria-hidden="true"><span class="brand-play-triangle"></span></span><span class="brand-word brand-word-n">N</span>
+    </a>
+
+    <nav class="top-nav">
+        <a href="#home" class="active">Home</a>
+        <a href="#watch">Live TV</a>
+        <a href="#channel-guide">Channels</a>
+    </nav>
+
+    <button class="header-search-btn" id="header-search-btn">
+        ⌕ <span class="search-button-text">Search</span>
+    </button>
+
+    <div class="header-live">
+        <span class="live-dot"></span>
+        LIVE TELEVISION
+    </div>
+
+</header>
+
+<div class="playon-menu-backdrop" id="playon-menu-backdrop" aria-hidden="true"></div>
+<aside class="playon-menu" id="playon-menu" aria-label="PlayON main menu" aria-hidden="true">
+    <div class="playon-menu-head">
+        <a class="playon-menu-brand" href="#home"><span class="playon-menu-logo">P</span><span>PLAY<span>ON</span><small>LIVE TV EXPERIENCE</small></span></a>
+        <button type="button" class="playon-menu-close" id="playon-menu-close" aria-label="Close menu">×</button>
+    </div>
+    <div class="playon-menu-status"><span class="playon-menu-live-dot"></span><span>YOUR ENTERTAINMENT HUB</span><span class="playon-menu-version">2.0</span></div>
+    <nav class="playon-menu-nav" aria-label="Main navigation">
+        <p class="playon-menu-label">DISCOVER</p>
+        <a class="playon-menu-item" href="#home"><span class="playon-menu-icon">⌂</span><span>Home</span><span class="playon-menu-arrow">›</span></a>
+        <a class="playon-menu-item" href="#watch"><span class="playon-menu-icon">▣</span><span>Live TV</span><span class="playon-menu-arrow">›</span></a>
+        <a class="playon-menu-item" href="#channel-guide"><span class="playon-menu-icon">▤</span><span>All Channels</span><span class="playon-menu-arrow">›</span></a>
+        <button type="button" class="playon-menu-item" data-menu-action="favorites"><span class="playon-menu-icon playon-menu-favorite-icon">♥</span><span>Favourites</span><span class="playon-menu-arrow">›</span></button>
+        <p class="playon-menu-label">PLAYLIST</p>
+        <button type="button" class="playon-menu-item" data-menu-action="my-playlists"><span class="playon-menu-icon">♫</span><span>My Playlists</span><span class="playon-menu-arrow">›</span></button>
+        <button type="button" class="playon-menu-item" data-menu-action="servers"><span class="playon-menu-icon">▦</span><span>Playlist Servers</span><span class="playon-menu-arrow">›</span></button>
+        <button type="button" class="playon-menu-item" data-menu-action="refresh"><span class="playon-menu-icon">↻</span><span>Refresh Playlist</span><span class="playon-menu-arrow">›</span></button>
+        <p class="playon-menu-label">CONTROL CENTER</p>
+        <button type="button" class="playon-menu-item" data-menu-action="tv-mode"><span class="playon-menu-icon">▣</span><span>TV Mode</span><span class="playon-menu-arrow">›</span></button>
+        <button type="button" class="playon-menu-item" data-menu-action="remote"><span class="playon-menu-icon">▣</span><span>PlayON Remote</span><span class="playon-menu-arrow">›</span></button>
+        <button type="button" class="playon-menu-item" data-menu-action="stream-monitor"><span class="playon-menu-icon">◉</span><span>Stream Monitor</span><span class="playon-menu-arrow">›</span></button>
+        <button type="button" class="playon-menu-item" data-menu-action="settings"><span class="playon-menu-icon">⚙</span><span>Settings</span><span class="playon-menu-arrow">›</span></button>
+        <button type="button" class="playon-menu-item" data-menu-action="about"><span class="playon-menu-icon">ⓘ</span><span>About PlayON</span><span class="playon-menu-arrow">›</span></button>
+    </nav>
+    <div class="playon-menu-creator">
+        <div class="playon-menu-avatar">A</div>
+        <div class="playon-menu-creator-copy"><strong>Avijeet Kumar Roy</strong><span>DEVELOPER &amp; CREATOR</span></div>
+        <span class="playon-menu-creator-mark">✦</span>
+    </div>
+    <div class="playon-menu-foot">MADE WITH <span>♥</span> FOR ENTERTAINMENT</div>
+</aside>
+<div class="playon-about-backdrop" id="playon-about-backdrop" aria-hidden="true">
+    <section class="playon-about-card" role="dialog" aria-modal="true" aria-labelledby="playon-about-title">
+        <button type="button" class="playon-about-close" id="playon-about-close" aria-label="Close">×</button>
+        <div class="playon-about-hero">
+          <div class="playon-about-logo">P</div>
+          <p class="playon-about-kicker">SMART IPTV PLAYER</p>
+          <h2 id="playon-about-title">PLAY<span>ON</span> 2.0</h2>
+          <p class="playon-about-description">Your entertainment, your way.</p>
+          <span class="playon-about-version-pill">CURRENT VERSION · 2.0</span>
+        </div>
+        <div class="playon-about-sections">
+          <section class="playon-about-section">
+            <button type="button" class="playon-about-section-trigger is-active" data-about-toggle="version" aria-expanded="true"><span class="playon-about-section-icon">◈</span><span><strong>Version Information</strong><small>App details and build information</small></span><b>−</b></button>
+            <div class="playon-about-section-content" data-about-panel="version">
+              <div class="playon-about-info-row"><span>Application</span><strong>PlayON</strong></div>
+              <div class="playon-about-info-row"><span>Version</span><strong>2.0</strong></div>
+              <div class="playon-about-info-row"><span>Platform</span><strong>Web Application</strong></div>
+              <p class="playon-about-note">PlayON is a browser-based IPTV player. Available playback features depend on your browser, device, playlist and stream source.</p>
+            </div>
+          </section>
+          <section class="playon-about-section">
+            <button type="button" class="playon-about-section-trigger" data-about-toggle="whats-new" aria-expanded="false"><span class="playon-about-section-icon">✦</span><span><strong>What's New</strong><small>Highlights in PlayON 2.0</small></span><b>+</b></button>
+            <div class="playon-about-section-content" data-about-panel="whats-new" hidden>
+              <ul class="playon-about-update-list">
+                <li><strong>Playlist management</strong><span>Add playlist URLs and upload M3U/M3U8 files.</span></li>
+                <li><strong>Expanded playback support</strong><span>HLS playback with MPEG-TS playback support where the browser and stream allow it.</span></li>
+                <li><strong>Playback controls</strong><span>Channel navigation, display modes and playback recovery options.</span></li>
+                <li><strong>Control tools</strong><span>Settings, Stream Monitor and PlayON Remote interface.</span></li>
+                <li><strong>Personalisation</strong><span>Saved preferences, theme options and channel guide controls.</span></li>
+              </ul>
+              <p class="playon-about-note">Some features may vary by device or may still be under improvement. We are continuing to test and refine PlayON.</p>
+            </div>
+          </section>
+          <section class="playon-about-section">
+            <button type="button" class="playon-about-section-trigger" data-about-toggle="privacy" aria-expanded="false"><span class="playon-about-section-icon">⌑</span><span><strong>Privacy Policy</strong><small>How PlayON handles your information</small></span><b>+</b></button>
+            <div class="playon-about-section-content" data-about-panel="privacy" hidden>
+              <h3>Information stored on your device</h3>
+              <p>PlayON currently does not require an account or sign-in. Playlist settings and preferences are stored in your browser on this device. Uploaded playlist files and cached playlist data use browser storage (IndexedDB); app preferences and saved playlist server details use local storage.</p>
+              <h3>Streaming and external services</h3>
+              <p>When you play a channel, your device connects to the playlist and stream providers. PlayON also loads required player libraries from their distribution services. If you use PlayON Remote, connection information is handled by the configured remote relay service.</p>
+              <h3>Your control</h3>
+              <p>You can clear PlayON's site data in your browser settings to remove locally stored app data. This may also remove saved playlists and preferences. The privacy practices of playlist providers, stream hosts and external services are governed by their own policies.</p>
+              <p class="playon-about-note">This notice describes the current web build. It is not a promise that external playlist or streaming providers do not collect connection data.</p>
+            </div>
+          </section>
+          <section class="playon-about-section">
+            <button type="button" class="playon-about-section-trigger" data-about-toggle="licenses" aria-expanded="false"><span class="playon-about-section-icon">⌘</span><span><strong>Open Source Licenses</strong><small>Third-party libraries used by PlayON</small></span><b>+</b></button>
+            <div class="playon-about-section-content" data-about-panel="licenses" hidden>
+              <div class="playon-about-license"><strong>hls.js</strong><span>HLS playback library</span><a href="https://github.com/video-dev/hls.js" target="_blank" rel="noopener noreferrer">Project &amp; license details ↗</a></div>
+              <div class="playon-about-license"><strong>mpegts.js</strong><span>MPEG-TS playback library</span><a href="https://github.com/xqq/mpegts.js" target="_blank" rel="noopener noreferrer">Project &amp; license details ↗</a></div>
+              <div class="playon-about-license"><strong>QRCode.js</strong><span>QR code generation library</span><a href="https://github.com/davidshimjs/qrcodejs" target="_blank" rel="noopener noreferrer">Project &amp; license details ↗</a></div>
+              <div class="playon-about-license"><strong>Inter</strong><span>Interface typeface</span><a href="https://github.com/rsms/inter" target="_blank" rel="noopener noreferrer">Project &amp; license details ↗</a></div>
+              <p class="playon-about-note">Each project retains its own license and copyright. Please check the linked upstream project for the current license text.</p>
+            </div>
+          </section>
+        </div>
+        <div class="playon-about-developer">
+          <span class="playon-about-credit-label">CREATED &amp; DEVELOPED BY</span>
+          <strong class="playon-about-credit">Avijeet Kumar Roy</strong>
+          <span class="playon-about-role">Creator &amp; Developer of PlayON</span>
+        </div>
+        <p class="playon-about-footer">PLAYON 2.0 · MADE WITH CARE</p>
+    </section>
+</div>
+
+<div class="playon-tool-backdrop" id="playon-stream-backdrop" aria-hidden="true">
+  <section class="playon-tool-card" role="dialog" aria-modal="true" aria-labelledby="playon-stream-title">
+    <button type="button" class="playon-tool-close" data-tool-close aria-label="Close">×</button>
+    <p class="playon-tool-kicker">LIVE CONNECTION</p>
+    <h2 id="playon-stream-title">Stream Monitor</h2>
+    <p class="playon-tool-subtitle">Live status of the currently selected stream.</p>
+    <div class="playon-monitor-status"><span class="playon-monitor-dot" id="monitor-dot"></span><strong id="monitor-status">No stream selected</strong></div>
+    <div class="playon-monitor-grid">
+      <div><span>CHANNEL</span><strong id="monitor-channel">—</strong></div>
+      <div><span>PLAYBACK</span><strong id="monitor-playback">—</strong></div>
+      <div><span>RESOLUTION</span><strong id="monitor-resolution">—</strong></div>
+      <div><span>PLAYBACK TIME</span><strong id="monitor-time">00:00</strong></div>
+      <div><span>VOLUME</span><strong id="monitor-volume">—</strong></div>
+      <div><span>NETWORK</span><strong id="monitor-network">—</strong></div>
+    </div>
+    <button type="button" class="playon-tool-primary" id="monitor-reload">Reload Current Stream</button>
+  </section>
+</div>
+<div class="playon-tool-backdrop" id="playon-settings-backdrop" aria-hidden="true">
+  <section class="playon-tool-card" role="dialog" aria-modal="true" aria-labelledby="playon-settings-title">
+    <button type="button" class="playon-tool-close" data-tool-close aria-label="Close">×</button>
+    <p class="playon-tool-kicker">PERSONALIZE PLAYON</p>
+    <h2 id="playon-settings-title">Settings</h2>
+    <p class="playon-tool-subtitle">Personalize playback and control how PlayON behaves on this device.</p>
+    <div class="playon-setting-row"><div><strong>Video Display</strong><span>Choose how the stream fits your screen.</span></div></div>
+    <div class="playon-setting-options">
+      <button type="button" data-video-mode="fit">Fit Screen</button>
+      <button type="button" data-video-mode="stretch">Stretch</button>
+    </div>
+    <div class="playon-setting-row"><div><strong>Default Volume</strong><span>Set the volume used when a channel starts.</span></div><output id="settings-volume-value">70%</output><input id="settings-volume" type="range" min="0" max="100" value="70"></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Remember Last Channel</strong><span>Resume the last channel when PlayON loads.</span></div><input id="settings-remember" type="checkbox" checked></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Auto Fullscreen</strong><span>Try fullscreen when you select a channel. Your browser may require another tap.</span></div><input id="settings-autofullscreen" type="checkbox"></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Auto Reconnect</strong><span>Automatically retry playback after a stream interruption.</span></div><input id="settings-reconnect" type="checkbox" checked></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Smart Auto Recovery</strong><span>Retry a failed stream once, try backup sources, then automatically open the next channel. Recovers after 15 seconds of continuous buffering.</span></div><input id="settings-smart-recovery" type="checkbox" checked></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Keyboard Shortcuts</strong><span>Enable keyboard controls for channel and playback navigation.</span></div><input id="settings-shortcuts" type="checkbox" checked></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Light Theme</strong><span>Use a brighter appearance for PlayON.</span></div><input id="settings-theme" type="checkbox"></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>AMOLED Black Theme</strong><span>Use a deep black interface for OLED screens.</span></div><input id="settings-amoled" type="checkbox"></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Auto Play Next Channel</strong><span>Move to the next channel when the current stream ends.</span></div><input id="settings-autonext" type="checkbox"></div>
+    <div class="playon-setting-row playon-setting-toggle"><div><strong>Compact Channel List</strong><span>Show channel rows in a tighter layout.</span></div><input id="settings-compact" type="checkbox"></div>
+    <div class="playon-setting-row"><div><strong>Backup &amp; Restore</strong><span>Export your PlayON preferences or restore them from a backup file.</span></div><div class="playon-setting-options"><button type="button" id="settings-export">Export Settings</button><button type="button" id="settings-import-trigger">Import Settings</button></div><input id="settings-import-file" type="file" accept="application/json,.json" hidden></div>
+    <p class="playon-tool-note">Settings are saved on this device. Playlist sources and channel data are not included in this preferences backup.</p>
+  </section>
+</div>
+
+
+<main class="page playon-home">
+
+    <section class="promo-banner" aria-label="PlayON featured">
+        <div class="promo-copy">
+            <span class="promo-kicker">WELCOME TO PLAYON</span>
+            <h1>Your Entertainment<br><strong>One Place.</strong></h1>
+            <p>Watch your favourite channels, live and together.</p>
+        </div>
+        <div class="promo-art" aria-hidden="true">
+            <div class="promo-orbit orbit-one"></div>
+            <div class="promo-orbit orbit-two"></div>
+            <div class="promo-screen"><span class="promo-play">▶</span><b>PLAY<span>ON</span></b></div>
+            <i class="promo-spark spark-one"></i><i class="promo-spark spark-two"></i>
+        </div>
+        <span class="promo-badge"><i></i> LIVE TV</span>
+    </section>
+
+    <section class="watch-section" id="watch">
+        <div class="section-heading">
+            <div><span class="small-label">NOW STREAMING</span><h1>Watch Live TV</h1></div>
+            <div class="live-tag"><span class="live-dot"></span> LIVE</div>
+        </div>
+        <div class="player-shell" id="player-shell">
+            <div class="player-top">
+                <span>NOW PLAYING</span>
+                <span class="player-live"><span class="live-dot"></span> ON AIR</span>
+            </div>
+            <div class="video-container" id="video-container">
+                <video id="video" controls playsinline preload="none"></video>
+                <button type="button" id="sound-toggle-btn" class="sound-toggle-btn">🔇 Sound Off</button>
+<div class="video-navigation">
+                    <button type="button" id="video-previous-btn">‹</button>
+                    <button type="button" id="video-next-btn">›</button>
+                </div>
+            </div>
+            <div class="screen-controls">
+                <button type="button" id="fullscreen-btn">⛶ Full Screen</button>
+            </div>
+            <div class="player-details">
+                <div class="current-channel">
+                    <span class="small-label">CURRENT CHANNEL</span>
+                    <h2 id="channel-name">Select a Channel</h2>
+                    <p>Your live television experience starts here.</p>
+                </div>
+                <div class="player-navigation">
+                    <button type="button" id="details-previous-btn">‹ Previous</button>
+                    <button type="button" id="details-next-btn">Next ›</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <nav class="channel-categories" aria-label="Channel categories">
+        <button type="button" class="category-tab active" data-category="all">ALL</button>
+        <button type="button" class="category-tab" data-category="bangla">BANGLA</button>
+        <button type="button" class="category-tab" data-category="indian">INDIAN</button>
+        <button type="button" class="category-tab" data-category="news">NEWS</button>
+        <button type="button" class="category-tab" data-category="sports">SPORTS</button>
+        <button type="button" class="category-tab" data-category="entertainment">ENTERTAINMENT</button>
+        <div class="player-mode-tabs" role="group" aria-label="Video display mode">
+            <button type="button" id="fit-btn" class="player-mode-tab active" aria-pressed="true">FIT</button>
+            <button type="button" id="stretch-btn" class="player-mode-tab" aria-pressed="false">STRETCH</button>
+        </div>
+    </nav>
+
+    <section class="guide-section" id="channel-guide">
+        <div class="guide-heading">
+            <div><span class="small-label">EXPLORE YOUR PLAYLIST</span><h2>All Channels</h2><p>Choose a channel and start watching.</p></div>
+            <span class="channel-count" id="channel-count">0 CHANNELS</span>
+        </div>
+        <div class="guide-layout">
+            <div class="channels-panel">
+                <div class="channel-panel-heading">
+                    <span class="small-label">YOUR COMPLETE CHANNEL LIST</span>
+                    <h3>All Channels</h3>
+                </div>
+                <div class="search-box">
+                    <span class="search-icon">⌕</span>
+                    <input type="search" id="channel-search" placeholder="Search channels..." autocomplete="off">
+                    <button type="button" id="clear-search">×</button>
+                </div>
+                <div id="channels">
+                    <div class="empty-state"><div class="empty-symbol">TV</div><h3>No channels yet</h3><p>Loading your playlists...</p></div>
+                </div>
+                <p class="search-status" id="search-status"></p>
+            </div>
+            <aside class="playlist-panel" id="playlist-panel">
+                <div class="panel-heading"><span class="panel-icon">＋</span><div><h3>Playlist Servers</h3><p>Manage your M3U sources</p></div></div>
+            </aside>
+        </div>
+    </section>
+</main>
+
+
+<footer class="footer">
+
+    <div class="footer-brand">PlayON</div>
+
+    <p>Your Entertainment, Your Way.</p>
+
+    <div class="footer-credit">
+        Designed &amp; Developed by
+        <strong>Avijeet Kumar Roy</strong>
+    </div>
+
+    <div class="footer-copyright">
+        © 2026 PlayON. All rights reserved.
+    </div>
+
+</footer>
+
+
+<nav class="mobile-nav">
+
+    <a href="#home">
+        <span>⌂</span>
+        Home
+    </a>
+
+    <a href="#watch">
+        <span>▶</span>
+        Live TV
+    </a>
+
+    <button type="button" id="mobile-search-btn">
+        <span>⌕</span>
+        Search
+    </button>
+
+    <a href="#playlist-panel">
+        <span>＋</span>
+        Playlist
+    </a>
+
+</nav>
+
+
+<script src="script.js?v=playlist-menu-repair-20261223"></script>
+
+</body>
+</html>
