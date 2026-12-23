@@ -979,7 +979,7 @@ function parseM3U(data, playlistUrl, server) {
 
             // Current master format: #PLAYON-SOURCE:STRONG https://host/path
             // Also accept MEDIUM/SLOW labels emitted by the private playlist builder.
-            const tieredMatch = directive.match(/^(STRONG|MEDIUM|SLOW|WEAK|UNCERTAIN)\\s+(.+)$/i);
+            const tieredMatch = directive.match(/^(STRONG|MEDIUM|SLOW|WEAK|UNCERTAIN)\s+(.+)$/i);
             if (tieredMatch) {
                 sourceTier = tieredMatch[1].toUpperCase();
                 sourceURL = tieredMatch[2].trim();
