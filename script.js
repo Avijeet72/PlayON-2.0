@@ -1554,7 +1554,11 @@ function renderChannels() {
         return rules[playONActiveCategory]?.test(name) || false;
     });
 
-    filtered.forEach(channel => {
+    // Build the channel grid off-DOM, then insert it once. This avoids
+    // thousands of individual live-DOM insertions on large playlists.
+    const channelFragment = document.createDocumentFragment();
+
+    filtered.forEach((channel, channelPosition) => {
         const item = document.createElement("button");
         item.type = "button";
         item.className = "channel";
@@ -1577,7 +1581,7 @@ function renderChannels() {
 
         const number = document.createElement("span");
         number.className = "channel-number";
-        number.textContent = String(filtered.indexOf(channel) + 1).padStart(2, "0");
+        number.textContent = String(channelPosition + 1).padStart(2, "0");
 
         const heart = document.createElement("span");
         heart.className = "channel-heart";
@@ -1611,8 +1615,10 @@ function renderChannels() {
 
         item.addEventListener("click", () => playChannel(channel.index));
 
-        channelsBox.appendChild(item);
+        channelFragment.appendChild(item);
     });
+
+    channelsBox.appendChild(channelFragment);
 
     if (!filtered.length) {
         const empty = document.createElement("div");
