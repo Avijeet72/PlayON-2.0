@@ -135,7 +135,7 @@ const MAX_NETWORK_RETRIES = 2;
 
 // Persistent PlayON preferences. Stored locally in this browser only.
 const PLAYON_SETTINGS_KEY = "playon_preferences_v1";
-const playONSettingsDefaults = { volume:70, remember:true, autoFullscreen:false, reconnect:true, smartRecovery:true, shortcuts:true, lightTheme:false, amoledTheme:false, autoNext:false, compactList:false, videoMode:"stretch" };
+const playONSettingsDefaults = { volume:70, remember:true, autoFullscreen:false, reconnect:true, smartRecovery:true, shortcuts:true, lightTheme:false, amoledTheme:false, autoNext:false, compactList:false, videoMode:"stretch", qualityMode:"auto" };
 let playONSettings = (() => { try { return { ...playONSettingsDefaults, ...JSON.parse(localStorage.getItem(PLAYON_SETTINGS_KEY) || "{}") }; } catch { return { ...playONSettingsDefaults }; } })();
 function savePlayONSettings() { try { localStorage.setItem(PLAYON_SETTINGS_KEY, JSON.stringify(playONSettings)); } catch (error) { console.warn("PlayON settings could not be saved", error); } }
 function applyPlayONTheme() { document.body.classList.toggle("playon-light-theme", !!playONSettings.lightTheme); }
@@ -2231,67 +2231,118 @@ function logPlaybackTiming(session, stage, details = "") {
 
 // Start HLS at no more than 720p. Allow higher renditions only after
 // playback has remained stable and a healthy buffer has accumulated.
+function getPlayONQualityLevel(levels, maxHeight) {
+    const usable = (Array.isArray(levels) ? levels : [])
+        .map((level, index) => ({
+            index,
+            height: Number(level.height) || 0,
+            bitrate: Number(level.bitrate) || 0
+        }));
+    if (!usable.length) return null;
+    const eligible = usable.filter(level => level.height > 0 && level.height <= maxHeight);
+    if (eligible.length) {
+        return eligible.reduce((best, item) =>
+            item.height > best.height ||
+            (item.height === best.height && item.bitrate > best.bitrate) ? item : best
+        );
+    }
+    return usable.reduce((best, item) =>
+        item.bitrate < best.bitrate ? item : best
+    );
+}
+
+function applyPlayONHlsQualityMode(player, mode = playONSettings.qualityMode || "auto") {
+    if (!player || !Array.isArray(player.levels) || !player.levels.length) return;
+    const targetHeight = mode === "480p" ? 480 : mode === "720p" ? 720 : mode === "1080p" ? 1080 : 480;
+    const target = getPlayONQualityLevel(player.levels, targetHeight);
+    if (!target) return;
+
+    if (mode === "auto") {
+        player.autoLevelEnabled = true;
+        player.autoLevelCapping = target.index;
+        console.info("PlayON: Auto quality starts at up to", target.height || "lowest available", "p.");
+    } else {
+        player.autoLevelEnabled = false;
+        player.currentLevel = target.index;
+        console.info("PlayON: Manual quality set to", target.height || "lowest available", "p.");
+    }
+}
+
+// Start HLS conservatively, then raise the quality ceiling only after stable playback.
+// A stall temporarily lowers the ceiling; hls.js continues selecting within that ceiling.
 function configureAdaptiveHlsQuality(player, session) {
     if (!player || !window.Hls) return;
 
-    let qualityCapApplied = false;
-    const apply720pCap = () => {
-        if (session !== playbackSession || hls !== player || qualityCapApplied) return;
-        const levels = Array.isArray(player.levels) ? player.levels : [];
-        if (!levels.length) return;
+    let qualityReady = false;
+    let stallRecoveryTimer = null;
+    let stableUpgradeTimer = null;
 
-        const eligible = levels
-            .map((level, index) => ({ index, height: Number(level.height) || 0, bitrate: Number(level.bitrate) || 0 }))
-            .filter(level => level.height > 0 && level.height <= 720);
+    const clearQualityTimers = () => {
+        if (stallRecoveryTimer) clearTimeout(stallRecoveryTimer);
+        if (stableUpgradeTimer) clearTimeout(stableUpgradeTimer);
+        stallRecoveryTimer = null;
+        stableUpgradeTimer = null;
+    };
 
-        // If no rendition is at or below 720p, choose the lowest available
-        // bitrate rendition. A source offering only 1080p cannot be downscaled
-        // by the player; that requires a lower rendition on the stream server.
-        const cap = eligible.length
-            ? eligible.reduce((best, item) => item.height > best.height ? item : best)
-            : levels.map((level, index) => ({
-                index,
-                height: Number(level.height) || Number.MAX_SAFE_INTEGER,
-                bitrate: Number(level.bitrate) || Number.MAX_SAFE_INTEGER
-            })).reduce((best, item) => item.bitrate < best.bitrate ? item : best);
+    const applyInitialQuality = () => {
+        if (session !== playbackSession || hls !== player || qualityReady) return;
+        if (!Array.isArray(player.levels) || !player.levels.length) return;
+        qualityReady = true;
+        applyPlayONHlsQualityMode(player);
 
-        player.autoLevelCapping = cap.index;
-        qualityCapApplied = true;
-        console.info("PlayON: Initial HLS quality capped at", cap.height || "lowest available", "p.");
+        if ((playONSettings.qualityMode || "auto") !== "auto") return;
+        stableUpgradeTimer = window.setTimeout(() => {
+            if (session !== playbackSession || hls !== player || video.paused) return;
+            if (getChannelBufferAheadSeconds() < 10) return;
+            const target = getPlayONQualityLevel(player.levels, 720);
+            if (target) player.autoLevelCapping = target.index;
+            console.info("PlayON: Stable playback; quality ceiling raised to 720p.");
+            stableUpgradeTimer = window.setTimeout(() => {
+                if (session !== playbackSession || hls !== player || video.paused) return;
+                if (getChannelBufferAheadSeconds() < 12) return;
+                const high = getPlayONQualityLevel(player.levels, 1080);
+                if (high) player.autoLevelCapping = high.index;
+                console.info("PlayON: Sustained stable playback; quality ceiling raised to 1080p.");
+            }, 30000);
+        }, 25000);
     };
 
     const manifestEvent = Hls.Events.MANIFEST_PARSED;
-    if (manifestEvent) {
-        player.on(manifestEvent, apply720pCap);
+    if (manifestEvent) player.on(manifestEvent, applyInitialQuality);
+
+    const errorEvent = Hls.Events.ERROR;
+    if (errorEvent) {
+        player.on(errorEvent, (_event, data) => {
+            if (session !== playbackSession || hls !== player ||
+                (playONSettings.qualityMode || "auto") !== "auto" ||
+                data.fatal || data.details !== Hls.ErrorDetails.BUFFER_STALLED_ERROR) return;
+
+            clearQualityTimers();
+            const current = player.levels[player.autoLevelCapping] || player.levels[player.currentLevel];
+            const currentHeight = Number(current?.height) || 1080;
+            const lower = player.levels
+                .map((level, index) => ({ index, height: Number(level.height) || 0, bitrate: Number(level.bitrate) || 0 }))
+                .filter(level => level.height > 0 && level.height < currentHeight)
+                .sort((a, b) => b.height - a.height || b.bitrate - a.bitrate)[0];
+            if (lower) {
+                player.autoLevelEnabled = true;
+                player.autoLevelCapping = lower.index;
+                console.warn("PlayON: Buffer stall detected; temporarily reducing quality ceiling to", lower.height || "lowest available", "p.");
+            }
+
+            stallRecoveryTimer = window.setTimeout(() => {
+                if (session !== playbackSession || hls !== player || video.paused) return;
+                if (getChannelBufferAheadSeconds() < 10) return;
+                const safe = getPlayONQualityLevel(player.levels, 720);
+                if (safe) player.autoLevelCapping = safe.index;
+                console.info("PlayON: Buffer recovered; cautiously restoring quality ceiling.");
+            }, 30000);
+        });
     }
 
-    const playingHandler = () => {
-        const startAt = video.currentTime;
-        window.setTimeout(() => {
-            if (session !== playbackSession || hls !== player || video.paused) return;
-            const progressed = video.currentTime - startAt;
-            const bufferAhead = getChannelBufferAheadSeconds();
-            if (progressed >= 20 && bufferAhead >= 8) {
-                const levels = Array.isArray(player.levels) ? player.levels : [];
-                const upTo1080 = levels
-                    .map((level, index) => ({ index, height: Number(level.height) || 0 }))
-                    .filter(level => level.height > 0 && level.height <= 1080);
-                if (upTo1080.length) {
-                    const cap1080 = upTo1080.reduce((best, item) =>
-                        item.height > best.height ? item : best
-                    );
-                    player.autoLevelCapping = cap1080.index;
-                    console.info("PlayON: Stable playback confirmed; adaptive quality may rise up to 1080p.");
-                } else {
-                    console.info("PlayON: No rendition at or below 1080p is available; keeping the current quality cap.");
-                }
-            } else {
-                console.info("PlayON: Keeping the 720p quality cap because playback stability is not yet confirmed.");
-            }
-        }, 30000);
-    };
-
-    video.addEventListener("playing", playingHandler, { once: true });
+    video.addEventListener("playing", () => {
+        if (session === playbackSession && hls === player) applyInitialQuality();
+    }, { once: true });
 }
 
 function startChannelAttempt(index, session, streamUrl = null) {
@@ -4470,6 +4521,7 @@ function setupPlaylistDrawer() {
         settingsBackdrop?.setAttribute("aria-hidden", "false");
         const values = {
             "settings-volume": playONSettings.volume,
+            "settings-quality": playONSettings.qualityMode || "auto",
             "settings-remember": playONSettings.remember,
             "settings-autofullscreen": playONSettings.autoFullscreen,
             "settings-reconnect": playONSettings.reconnect,
@@ -4505,6 +4557,30 @@ function setupPlaylistDrawer() {
         });
     });
     // Bind settings controls once, rather than adding duplicate listeners every time the panel opens.
+    $("settings-quality")?.addEventListener("change", event => {
+        const allowed = ["auto", "480p", "720p", "1080p"];
+        playONSettings.qualityMode = allowed.includes(event.target.value) ? event.target.value : "auto";
+        savePlayONSettings();
+        if (hls) {
+            const activePlayer = hls;
+            const activeSession = playbackSession;
+            applyPlayONHlsQualityMode(activePlayer, playONSettings.qualityMode);
+            if (playONSettings.qualityMode === "auto") {
+                window.setTimeout(() => {
+                    if (activeSession !== playbackSession || hls !== activePlayer || video.paused ||
+                        playONSettings.qualityMode !== "auto" || getChannelBufferAheadSeconds() < 10) return;
+                    const medium = getPlayONQualityLevel(activePlayer.levels, 720);
+                    if (medium) activePlayer.autoLevelCapping = medium.index;
+                }, 25000);
+                window.setTimeout(() => {
+                    if (activeSession !== playbackSession || hls !== activePlayer || video.paused ||
+                        playONSettings.qualityMode !== "auto" || getChannelBufferAheadSeconds() < 12) return;
+                    const high = getPlayONQualityLevel(activePlayer.levels, 1080);
+                    if (high) activePlayer.autoLevelCapping = high.index;
+                }, 55000);
+            }
+        }
+    });
     $("settings-volume")?.addEventListener("input", event => {
         playONSettings.volume = Number(event.target.value);
         $("settings-volume-value").textContent = playONSettings.volume + "%";

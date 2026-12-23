@@ -181,6 +181,7 @@
       <button type="button" data-video-mode="stretch">Stretch</button>
     </div>
     <div class="playon-setting-row"><div><strong>Default Volume</strong><span>Set the volume used when a channel starts.</span></div><output id="settings-volume-value">70%</output><input id="settings-volume" type="range" min="0" max="100" value="70"></div>
+    <div class="playon-setting-row"><div><strong>Streaming Quality</strong><span>Auto starts at lower quality, then raises it when playback is stable. Manual modes limit the maximum rendition.</span></div><select id="settings-quality" aria-label="Streaming quality"><option value="auto">Auto (Recommended)</option><option value="480p">Data Saver · 480p</option><option value="720p">Balanced · 720p</option><option value="1080p">High · 1080p</option></select></div>
     <div class="playon-setting-row playon-setting-toggle"><div><strong>Remember Last Channel</strong><span>Resume the last channel when PlayON loads.</span></div><input id="settings-remember" type="checkbox" checked></div>
     <div class="playon-setting-row playon-setting-toggle"><div><strong>Auto Fullscreen</strong><span>Try fullscreen when you select a channel. Your browser may require another tap.</span></div><input id="settings-autofullscreen" type="checkbox"></div>
     <div class="playon-setting-row playon-setting-toggle"><div><strong>Auto Reconnect</strong><span>Automatically retry playback after a stream interruption.</span></div><input id="settings-reconnect" type="checkbox" checked></div>
