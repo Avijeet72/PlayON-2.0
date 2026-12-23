@@ -911,10 +911,12 @@ function parseM3U(data, playlistUrl, server) {
             }
             if (!existing.logo && current.logo) existing.logo = current.logo;
             if (!existing.tvgId && tvgId) existing.tvgId = tvgId;
+            if (!existing.tvgName && current.tvgName) existing.tvgName = current.tvgName;
         } else {
             const channel = {
                 id: makeId(),
                 name: current.name,
+                tvgName: current.tvgName || current.name,
                 tvgId,
                 url: uniqueUrls[0],
                 streamUrls: uniqueUrls,
@@ -944,9 +946,11 @@ function parseM3U(data, playlistUrl, server) {
                 : "Unknown Channel";
             const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
             const idMatch = line.match(/tvg-id="([^"]*)"/i);
+            const tvgNameMatch = line.match(/tvg-name="([^"]*)"/i);
 
             current = {
-                name: name || "Unknown Channel",
+                name: name || (tvgNameMatch ? tvgNameMatch[1].trim() : "Unknown Channel"),
+                tvgName: tvgNameMatch ? tvgNameMatch[1].trim() : (name || "Unknown Channel"),
                 tvgId: idMatch ? idMatch[1].trim() : "",
                 logo: logoMatch ? logoMatch[1] : "",
                 streamUrls: [],
@@ -968,18 +972,35 @@ function parseM3U(data, playlistUrl, server) {
 
         if (line.startsWith("#PLAYON-SOURCE:")) {
             if (!current) continue;
-            const directive = line.slice("#PLAYON-SOURCE:".length);
-            const separator = directive.indexOf("|");
-            if (separator <= 0) continue;
+            const directive = line.slice("#PLAYON-SOURCE:".length).trim();
+            let sourceServer = server.name;
+            let sourceURL = "";
+            let sourceTier = current.pendingSourceTier || "UNKNOWN";
 
-            const sourceServer = directive.slice(0, separator).trim();
-            const sourceURL = directive.slice(separator + 1).trim();
+            // Current master format: #PLAYON-SOURCE:STRONG https://host/path
+            // Also accept MEDIUM/SLOW labels emitted by the private playlist builder.
+            const tieredMatch = directive.match(/^(STRONG|MEDIUM|SLOW|WEAK|UNCERTAIN)\\s+(.+)$/i);
+            if (tieredMatch) {
+                sourceTier = tieredMatch[1].toUpperCase();
+                sourceURL = tieredMatch[2].trim();
+            } else {
+                // Backward-compatible format: #PLAYON-SOURCE-TIER:STRONG
+                // followed by #PLAYON-SOURCE:Server Name|https://host/path
+                const separator = directive.indexOf("|");
+                if (separator <= 0) continue;
+                sourceServer = directive.slice(0, separator).trim() || server.name;
+                sourceURL = directive.slice(separator + 1).trim();
+            }
+
             try {
                 const url = new URL(sourceURL, playlistUrl);
                 if (["http:", "https:"].includes(url.protocol)) {
                     if (!current.streamUrls.includes(url.href)) current.streamUrls.push(url.href);
-                    current.sourceServerMap[url.href] = sourceServer || server.name;
-                    current.sourceTierMap[url.href] = current.pendingSourceTier || "UNKNOWN";
+                    if (tieredMatch) {
+                        sourceServer = url.hostname;
+                    }
+                    current.sourceServerMap[url.href] = sourceServer;
+                    current.sourceTierMap[url.href] = sourceTier;
                     current.pendingSourceTier = "UNKNOWN";
                 }
             } catch (error) {
@@ -2473,12 +2494,11 @@ function startChannelAttempt(index, session, streamUrl = null) {
                     lowDelayStallCount = 0;
                     lowDelayStallWindowStart = 0;
 
-                    console.warn("PlayON: Repeated stalls. Retrying with the existing safer live target.");
-                    destroyPlaybackEngines();
-                    video.pause();
-                    video.removeAttribute("src");
-                    video.load();
-                    startChannelAttempt(index, session, attemptChannel.url);
+                    // Repeated HLS stalls mean this source is not keeping up.
+                    // Skip the same-URL retry and move to the next tiered source.
+                    sameUrlRetryUsed.add(attemptChannel.url);
+                    console.warn("PlayON: Repeated stalls. Switching to the next available source.");
+                    tryNextFallback(session);
                     return;
                 }
             }
