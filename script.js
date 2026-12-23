@@ -2247,8 +2247,19 @@ function configureAdaptiveHlsQuality(player, session) {
             const progressed = video.currentTime - startAt;
             const bufferAhead = getChannelBufferAheadSeconds();
             if (progressed >= 20 && bufferAhead >= 8) {
-                player.autoLevelCapping = -1;
-                console.info("PlayON: Stable playback confirmed; adaptive quality may rise above 720p.");
+                const levels = Array.isArray(player.levels) ? player.levels : [];
+                const upTo1080 = levels
+                    .map((level, index) => ({ index, height: Number(level.height) || 0 }))
+                    .filter(level => level.height > 0 && level.height <= 1080);
+                if (upTo1080.length) {
+                    const cap1080 = upTo1080.reduce((best, item) =>
+                        item.height > best.height ? item : best
+                    );
+                    player.autoLevelCapping = cap1080.index;
+                    console.info("PlayON: Stable playback confirmed; adaptive quality may rise up to 1080p.");
+                } else {
+                    console.info("PlayON: No rendition at or below 1080p is available; keeping the current quality cap.");
+                }
             } else {
                 console.info("PlayON: Keeping the 720p quality cap because playback stability is not yet confirmed.");
             }
