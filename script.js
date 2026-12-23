@@ -189,6 +189,7 @@ let navigationTimer = null;
 
 let playbackSession = 0;
 let fallbackQueue = [];
+let fallbackServersLoadedForSession = new Set();
 // Give only the first automatic Main Server startup one same-URL retry.
 let firstPrimaryStartupRetryPending = false;
 let firstPrimaryStartupRetry = null;
@@ -1425,33 +1426,9 @@ async function loadAllServers() {
             }
         }
 
-        // Secondary playlists load two at a time in the background.
-        // They do not block the primary playlist's first playback.
-        const secondary = availableServers.filter(server => server.id !== primary?.id);
-        for (let i = 0; i < secondary.length; i += 2) {
-            if (button) button.textContent = `Loading playlists ${i + 1}-${Math.min(i + 2, secondary.length)}...`;
-            await Promise.allSettled(
-                secondary.slice(i, i + 2).map(server =>
-                    loadOneServer(server, false, true)
-                )
-            );
-        }
-
-        // If the first primary auto-start exhausted its early fallback queue,
-        // retry it now that equivalent channels from backup playlists are loaded.
-        // This keeps the 1.8s timeout unchanged for every playback attempt.
-        if (autoStartedPrimaryChannelName &&
-            channelName.textContent === "Stream unavailable") {
-            const retryIndex = channelList.findIndex(channel =>
-                channel.serverId === primary?.id &&
-                normalizeChannelName(channel.name) === normalizeChannelName(autoStartedPrimaryChannelName)
-            );
-            if (retryIndex >= 0) {
-                console.info("PlayON: Retrying the first channel after backup playlists loaded.");
-                playChannel(retryIndex);
-            }
-        }
-
+        // Backup playlists are intentionally not loaded during startup.
+        // They are fetched sequentially only if the selected channel exhausts
+        // its Main Server sources, through tryNextFallback().
         // If the selected playlist was empty or failed, start the first
         // channel found in a secondary playlist after those sources load.
         if (currentChannelIndex === -1) {
@@ -1882,7 +1859,8 @@ function buildFallbackQueue(originalIndex, selectedUrl = null) {
     const originalUrls = getChannelFallbackUrls(original);
     originalUrls.filter(url => url !== selectedUrl).forEach(url => addUrl(originalIndex, url));
 
-    // Preserve the existing cross-server recovery for matching channel names.
+    // Use only backup playlists that are already loaded. Other backup playlists
+    // are fetched on demand after the Main Server sources have failed.
     const targetName = normalizeChannelName(original.name);
     channelList.forEach((channel, index) => {
         if (
@@ -2050,6 +2028,58 @@ function tryNextFallback(session) {
     }
 
     const requestedChannel = channelList[navigationChannelIndex] || channelList[currentAttemptIndex];
+
+    // Lazy backup loading: do not download every secondary playlist on page
+    // entry. Fetch backup playlists one at a time only after all currently
+    // available sources for this channel have failed.
+    if (requestedChannel) {
+        const targetName = normalizeChannelName(requestedChannel.name);
+        const backupServers = getAvailableServers().filter(server =>
+            server.id !== requestedChannel.serverId &&
+            server.type !== "file" &&
+            !fallbackServersLoadedForSession.has(server.id)
+        );
+
+        for (const backupServer of backupServers) {
+            if (session !== playbackSession) return;
+            fallbackServersLoadedForSession.add(backupServer.id);
+            console.info("PlayON: Loading backup playlist on demand:", backupServer.name);
+            try {
+                await loadOneServer(backupServer, false, true);
+            } catch (error) {
+                console.warn("PlayON: On-demand backup playlist failed:", backupServer.name, error);
+                continue;
+            }
+
+            if (session !== playbackSession) return;
+
+            const matchIndex = channelList.findIndex(channel =>
+                channel.serverId === backupServer.id &&
+                normalizeChannelName(channel.name) === targetName
+            );
+            if (matchIndex >= 0) {
+                const attempted = new Set([
+                    currentAttemptURL,
+                    ...sameUrlRetryUsed
+                ]);
+                const backupUrls = getChannelFallbackUrls(channelList[matchIndex])
+                    .filter(url => !attempted.has(url));
+                if (backupUrls.length) {
+                    fallbackQueue.push(...backupUrls.map(url => ({
+                        index: matchIndex,
+                        url
+                    })));
+                    const nextAttempt = fallbackQueue.shift();
+                    const nextChannel = channelList[nextAttempt.index];
+                    if (nextChannel && nextAttempt.url) {
+                        console.info("PlayON: Trying on-demand backup:", nextChannel.server);
+                        startChannelAttempt(nextAttempt.index, session, nextAttempt.url);
+                        return;
+                    }
+                }
+            }
+        }
+    }
 
     // If every URL and matching backup-server entry failed, move to the next
     // channel in the currently selected server instead of leaving the player
@@ -2850,6 +2880,7 @@ function playChannel(index) {
     cancelFallback();
     clearProlongedBufferTimer();
     sameUrlRetryUsed = new Set();
+    fallbackServersLoadedForSession = new Set();
     recoveryTransitioning = false;
 
     const session = playbackSession;
