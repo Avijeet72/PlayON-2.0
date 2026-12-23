@@ -1026,3 +1026,9 @@ body.playlist-drawer-open > .playlist-panel {
   pointer-events: auto !important;
 }
 body.playlist-drawer-open::after { z-index: 1400 !important; }
+
+
+/* Explicit drawer overlay order: the menu backdrop must never blur the page after menu close. */
+.playon-menu-backdrop { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+body.playlist-drawer-open > .playlist-panel { z-index: 2147483000 !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; transform: translateX(0) !important; }
+body.playlist-drawer-open::after { z-index: 2147482000 !important; }
