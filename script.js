@@ -4342,8 +4342,16 @@ function setupPlaylistDrawer() {
         button.setAttribute("aria-label", "Open main menu");
         menu.setAttribute("aria-hidden", "true");
         backdrop.setAttribute("aria-hidden", "true");
+        backdrop.style.display = "none";
+        backdrop.style.opacity = "0";
+        backdrop.style.visibility = "hidden";
+        backdrop.style.pointerEvents = "none";
     };
     const openMenu = () => {
+        backdrop.style.display = "";
+        backdrop.style.opacity = "";
+        backdrop.style.visibility = "";
+        backdrop.style.pointerEvents = "";
         document.body.classList.add("playon-menu-open");
         button.setAttribute("aria-expanded", "true");
         button.setAttribute("aria-label", "Close main menu");
@@ -4355,7 +4363,19 @@ function setupPlaylistDrawer() {
     };
     const openPlaylistDrawer = () => {
         closeMenu();
-        if (playlistPanel) document.body.classList.add("playlist-drawer-open");
+        document.body.classList.remove("playon-menu-open");
+        backdrop.style.display = "none";
+        backdrop.style.opacity = "0";
+        backdrop.style.visibility = "hidden";
+        backdrop.style.pointerEvents = "none";
+        if (playlistPanel) {
+            document.body.classList.add("playlist-drawer-open");
+            playlistPanel.style.zIndex = "2147483000";
+            playlistPanel.style.visibility = "visible";
+            playlistPanel.style.opacity = "1";
+            playlistPanel.style.pointerEvents = "auto";
+            playlistPanel.style.transform = "translateX(0)";
+        }
     };
     const closeAbout = () => {
         aboutBackdrop?.classList.remove("is-open");
