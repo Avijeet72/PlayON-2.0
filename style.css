@@ -1305,7 +1305,7 @@ body.playlist-drawer-open::after {
 .playlist-menu-btn span { background: var(--playon-accent-bright) !important; }
 .playon-menu-backdrop {
   position: fixed; inset: 0; z-index: 1090;
-  background: rgba(2,8,15,.68); backdrop-filter: blur(5px);
+  background: rgba(2,8,15,.68); backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   opacity: 0; visibility: hidden; pointer-events: none;
   transition: opacity .25s ease, visibility .25s ease;
 }
