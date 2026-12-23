@@ -2204,6 +2204,60 @@ function logPlaybackTiming(session, stage, details = "") {
     console.info(`PlayON timing [${diagnostic.channel}] ${stage}: ${elapsed}ms`, details);
 }
 
+// Start HLS at no more than 720p. Allow higher renditions only after
+// playback has remained stable and a healthy buffer has accumulated.
+function configureAdaptiveHlsQuality(player, session) {
+    if (!player || !window.Hls) return;
+
+    let qualityCapApplied = false;
+    const apply720pCap = () => {
+        if (session !== playbackSession || hls !== player || qualityCapApplied) return;
+        const levels = Array.isArray(player.levels) ? player.levels : [];
+        if (!levels.length) return;
+
+        const eligible = levels
+            .map((level, index) => ({ index, height: Number(level.height) || 0, bitrate: Number(level.bitrate) || 0 }))
+            .filter(level => level.height > 0 && level.height <= 720);
+
+        // If no rendition is at or below 720p, choose the lowest available
+        // bitrate rendition. A source offering only 1080p cannot be downscaled
+        // by the player; that requires a lower rendition on the stream server.
+        const cap = eligible.length
+            ? eligible.reduce((best, item) => item.height > best.height ? item : best)
+            : levels.map((level, index) => ({
+                index,
+                height: Number(level.height) || Number.MAX_SAFE_INTEGER,
+                bitrate: Number(level.bitrate) || Number.MAX_SAFE_INTEGER
+            })).reduce((best, item) => item.bitrate < best.bitrate ? item : best);
+
+        player.autoLevelCapping = cap.index;
+        qualityCapApplied = true;
+        console.info("PlayON: Initial HLS quality capped at", cap.height || "lowest available", "p.");
+    };
+
+    const manifestEvent = Hls.Events.MANIFEST_PARSED;
+    if (manifestEvent) {
+        player.on(manifestEvent, apply720pCap);
+    }
+
+    const playingHandler = () => {
+        const startAt = video.currentTime;
+        window.setTimeout(() => {
+            if (session !== playbackSession || hls !== player || video.paused) return;
+            const progressed = video.currentTime - startAt;
+            const bufferAhead = getChannelBufferAheadSeconds();
+            if (progressed >= 20 && bufferAhead >= 8) {
+                player.autoLevelCapping = -1;
+                console.info("PlayON: Stable playback confirmed; adaptive quality may rise above 720p.");
+            } else {
+                console.info("PlayON: Keeping the 720p quality cap because playback stability is not yet confirmed.");
+            }
+        }, 30000);
+    };
+
+    video.addEventListener("playing", playingHandler, { once: true });
+}
+
 function startChannelAttempt(index, session, streamUrl = null) {
     if (session !== playbackSession) return;
     recoveryTransitioning = false;
@@ -2361,6 +2415,7 @@ function startChannelAttempt(index, session, streamUrl = null) {
         });
 
         hls = player;
+        configureAdaptiveHlsQuality(player, session);
 
         // Diagnostic-only milestones: measure HLS startup without changing playback behaviour.
         ["MEDIA_ATTACHED", "MANIFEST_LOADING", "MANIFEST_LOADED", "MANIFEST_PARSED", "LEVEL_LOADED", "FRAG_LOADING", "FRAG_LOADED", "BUFFER_APPENDED"].forEach(eventName => {
