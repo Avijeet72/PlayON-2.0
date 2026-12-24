@@ -264,7 +264,7 @@ private fun PlayONApp() {
                                     controllerAutoShow = false
                                     setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                    player = player
+                                    setPlayer(player)
                                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                                 }
                             },
