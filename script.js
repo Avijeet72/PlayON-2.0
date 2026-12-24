@@ -1779,6 +1779,7 @@ const STREAM_METRICS_KEY = "playon_stream_metrics_v1";
 let currentAttemptURL = "";
 let currentAttemptStartedAt = 0;
 let currentAttemptDiagnostic = null;
+let playONSelectionDiagnostic = null;
 
 function streamMetricKey(url) {
     // Store only a stable hash, not signed stream URLs or access tokens.
@@ -2007,8 +2008,21 @@ function onPlaybackStarted(session, player) {
         currentAttemptDiagnostic.startupMs = Math.max(0, Date.now() - currentAttemptStartedAt);
         savePlayONDiagnostic("playback-started", {
             startupMs: currentAttemptDiagnostic.startupMs,
+            selectionElapsedMs: playONSelectionDiagnostic?.session === session
+                ? Math.max(0, Math.round(performance.now() - playONSelectionDiagnostic.startedAt))
+                : null,
             fallbackCount: playONDiagnosticSession?.fallbackCount || 0
         });
+        const selection = playONSelectionDiagnostic;
+        if (selection?.session === session && !selection.completed) {
+            selection.completed = true;
+            savePlayONDiagnostic("selection-playback-started", {
+                selectionStartupMs: Math.max(0, Math.round(performance.now() - selection.startedAt)),
+                selectedAt: selection.selectedAt,
+                successfulProvider: currentAttemptDiagnostic.provider || "Unknown",
+                fallbackCount: playONDiagnosticSession?.fallbackCount || 0
+            });
+        }
     }
     recordPlayONStall(session, "end");
     networkRetryCount = 0;
@@ -2301,7 +2315,11 @@ function logPlaybackTiming(session, stage, details = "") {
     if (!diagnostic || diagnostic.session !== session) return;
     const elapsed = Math.round(performance.now() - diagnostic.startedAt);
     if (["attempt-start", "loadeddata", "playing"].includes(stage)) {
-        savePlayONDiagnostic(stage);
+        const selection = playONSelectionDiagnostic;
+        const selectionElapsedMs = selection?.session === session
+            ? Math.max(0, Math.round(performance.now() - selection.startedAt))
+            : null;
+        savePlayONDiagnostic(stage, selectionElapsedMs === null ? {} : { selectionElapsedMs });
     }
     console.info(`PlayON timing [${diagnostic.channel}] ${stage}: ${elapsed}ms`, details);
 }
@@ -2363,7 +2381,7 @@ function recordPlayONFragmentDiagnostics(session, data, player) {
     const now = Date.now();
     if (now - (currentAttemptDiagnostic.lastFragmentDiagnosticAt || 0) < 10000) return;
     currentAttemptDiagnostic.lastFragmentDiagnosticAt = now;
-    const stats = data.stats || {};
+    const stats = data.stats || data.frag?.stats || {};
     const loaded = Number(stats.loaded || 0);
     const total = Number(stats.total || 0);
     const started = Number(stats.loading?.start || 0);
@@ -2620,6 +2638,13 @@ function startChannelAttempt(index, session, streamUrl = null) {
     };
     if (!playONDiagnosticSession || playONDiagnosticSession.session !== session) {
         playONDiagnosticSession = { session, fallbackCount: 0 };
+    }
+    if (playONSelectionDiagnostic?.session === session && !playONSelectionDiagnostic.logged) {
+        playONSelectionDiagnostic.logged = true;
+        savePlayONDiagnostic("channel-selected", {
+            selectionElapsedMs: 0,
+            selectionAt: playONSelectionDiagnostic.selectedAt
+        });
     }
     logPlaybackTiming(session, "attempt-start");
     ["loadstart", "loadedmetadata", "loadeddata", "canplay", "playing"].forEach(eventName => {
@@ -3304,6 +3329,14 @@ function playChannel(index) {
     recoveryTransitioning = false;
 
     const session = playbackSession;
+    playONSelectionDiagnostic = {
+        session,
+        channel: channel.name,
+        startedAt: performance.now(),
+        selectedAt: Date.now(),
+        logged: false,
+        completed: false
+    };
 
     // Arm the one-time retry only for an automatic first-channel startup.
     if (firstPrimaryStartupRetryPending) {
