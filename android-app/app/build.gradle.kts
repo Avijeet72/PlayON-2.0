@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace = "com.playon.app"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.playon.app"
         minSdk = 23
