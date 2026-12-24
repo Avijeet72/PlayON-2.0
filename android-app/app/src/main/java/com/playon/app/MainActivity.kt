@@ -54,11 +54,11 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 
-private val PlayOnBackground = Color(0xFF080D14)
-private val PlayOnSurface = Color(0xFF101C29)
-private val PlayOnSurface2 = Color(0xFF142838)
-private val PlayOnBorder = Color(0xFF164E63)
-private val PlayOnTeal = Color(0xFF20D6C2)
+private val PlayOnBackground = Color(0xFF000000)
+private val PlayOnSurface = Color(0xFF0B0D18)
+private val PlayOnSurface2 = Color(0xFF101827)
+private val PlayOnBorder = Color(0xFF263241)
+private val PlayOnTeal = Color(0xFF39D6C3)
 private val PlayOnBlue = Color(0xFF168BFF)
 private val PlayOnText = Color(0xFFE6F7F7)
 private val PlayOnMuted = Color(0xFF94A3B8)
@@ -96,6 +96,8 @@ private fun PlayONApp() {
     var showPlaylistEditor by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
+    var activeCategory by remember { mutableStateOf("ALL") }
+    var activeServer by remember { mutableStateOf("Server 1 - Main") }
     var favorites by remember { mutableStateOf(setOf<String>()) }
     val scope = rememberCoroutineScope()
     val isTv = remember {
@@ -181,8 +183,8 @@ private fun PlayONApp() {
         Surface(Modifier.fillMaxSize(), color = PlayOnBackground) {
             Column(Modifier.fillMaxSize()) {
                 Row(
-                    Modifier.fillMaxWidth().height(52.dp).background(Color(0xF20D0F14))
-                        .border(width = 1.dp, color = PlayOnBorder.copy(alpha = .65f)),
+                    Modifier.fillMaxWidth().height(72.dp).background(Color.Black)
+                        .border(width = 1.dp, color = Color(0xFF20242B)),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { showMenu = true }, modifier = Modifier.size(40.dp)) {
@@ -199,11 +201,12 @@ private fun PlayONApp() {
                         Text("N", color = Color(0xFF99F6E4), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                     }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { favoritesOnly = !favoritesOnly }, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Default.FavoriteBorder, "Favourites", tint = if (favoritesOnly) PlayOnTeal else PlayOnMuted, modifier = Modifier.size(20.dp))
+                    IconButton(onClick = { search = search.ifBlank { " " } }, modifier = Modifier.size(48.dp).background(PlayOnSurface, CircleShape)) {
+                        Icon(Icons.Default.Search, "Search", tint = Color(0xFFB5F5EB), modifier = Modifier.size(21.dp))
                     }
-                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Default.MoreVert, "More", tint = PlayOnMuted, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(7.dp))
+                    OutlinedButton(onClick = { showMenu = true }, border = BorderStroke(1.dp, Color(0xFF2BC69E)), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF9AF2D8)), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)) {
+                        Text("▣ Remote", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -251,13 +254,13 @@ private fun PlayONApp() {
                 }
 
                 Column(
-                    Modifier.fillMaxSize().padding(horizontal = if (isTv) 18.dp else 6.dp)
+                    Modifier.fillMaxSize().padding(horizontal = if (isTv) 18.dp else 0.dp)
                 ) {
-                    Spacer(Modifier.height(if (isTv) 10.dp else 2.dp))
+                    Spacer(Modifier.height(if (isTv) 8.dp else 0.dp))
                     Box(
                         Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                            .background(Color.Black, RoundedCornerShape(if (isTv) 10.dp else 7.dp))
-                            .border(1.dp, PlayOnBorder, RoundedCornerShape(if (isTv) 10.dp else 7.dp))
+                            .background(Color.Black, RoundedCornerShape(if (isTv) 10.dp else 0.dp))
+                            .border(if (isTv) 1.dp else 0.dp, PlayOnBorder, RoundedCornerShape(if (isTv) 10.dp else 0.dp))
                     ) {
                         AndroidView(
                             factory = { viewContext ->
@@ -275,13 +278,13 @@ private fun PlayONApp() {
                         )
                     }
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = if (isTv) 9.dp else 7.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = if (isTv) 3.dp else 16.dp, vertical = if (isTv) 9.dp else 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 channels.getOrNull(selected)?.name ?: "Choose a channel",
-                                color = PlayOnText, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                                color = Color(0xFF9AF2D8), fontWeight = FontWeight.Bold, fontSize = if (isTv) 16.sp else 20.sp,
                                 maxLines = 1
                             )
                             Text(status, color = PlayOnMuted, fontSize = 10.sp, maxLines = 1)
@@ -291,18 +294,28 @@ private fun PlayONApp() {
                     }
 
                     Row(
-                        Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        Modifier.fillMaxWidth().height(42.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(24.dp)
                     ) {
-                        Text(if (favoritesOnly) "FAVOURITES" else "LIVE CHANNELS", color = PlayOnTeal, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                        listOf("ALL", "BANGLA", "INDIAN", "NEWS", "SPORTS", "ENTERTAINMENT").forEach { item ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { activeCategory = item }) {
+                                Text(item, color = if (activeCategory == item) PlayOnTeal else Color(0xFF9CA3AF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(7.dp))
+                                Box(Modifier.width(30.dp).height(2.dp).background(if (activeCategory == item) PlayOnTeal else Color.Transparent))
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("All Channels", color = Color(0xFF9AF2D8), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.weight(1f))
-                        Text("${channels.size} CHANNELS", color = PlayOnMuted, fontSize = 10.sp)
+                        Text("${channels.size} CHANNELS", color = Color(0xFFB9C4D2), fontSize = 10.sp, modifier = Modifier.background(PlayOnSurface, RoundedCornerShape(9.dp)).padding(horizontal = 12.dp, vertical = 10.dp))
                     }
                     OutlinedTextField(
                         value = search,
                         onValueChange = { search = it },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp, max = 56.dp),
-                        placeholder = { Text("Search channels", color = PlayOnMuted) },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).heightIn(min = 56.dp, max = 60.dp),
+                        placeholder = { Text("Search channels...", color = Color(0xFF8A94A5)) },
                         leadingIcon = { Icon(Icons.Default.Search, null, tint = PlayOnTeal) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -316,9 +329,19 @@ private fun PlayONApp() {
                         )
                     )
                     Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Server 1 - Main" to channels.size, "Server 2 - Bypass" to 0, "Server 3 - BDIX" to 0, "Server 4 - BD IPTV" to 0, "Server 5 - Multiple" to 0).forEach { (serverName, count) ->
+                            val active = activeServer == serverName
+                            TextButton(onClick = { activeServer = serverName }, modifier = Modifier.background(if (active) Color(0xFF0C625C) else PlayOnSurface, RoundedCornerShape(10.dp)).border(1.dp, if (active) PlayOnTeal else Color(0xFF303744), RoundedCornerShape(10.dp)), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)) {
+                                Text("$serverName  $count", color = if (active) Color.White else Color(0xFFD0D5DF), fontSize = 11.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(5.dp))
                     val visibleChannels = channels.withIndex().filter { (_, channel) ->
                         (!favoritesOnly || favorites.contains(channel.streamUrl)) &&
-                            channel.name.contains(search, ignoreCase = true)
+                            channel.name.contains(search.trim(), ignoreCase = true) &&
+                            (activeCategory == "ALL" || channel.group.contains(activeCategory, ignoreCase = true) || (activeCategory == "BANGLA" && channel.group.contains("Bangla", true)))
                     }
                     if (loading) {
                         LinearProgressIndicator(Modifier.fillMaxWidth(), color = PlayOnTeal, trackColor = PlayOnSurface2)
@@ -332,11 +355,11 @@ private fun PlayONApp() {
                         }
                     } else {
                         LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = if (isTv) 170.dp else 145.dp),
+                            columns = if (isTv) GridCells.Adaptive(minSize = 190.dp) else GridCells.Fixed(3),
                             modifier = Modifier.fillMaxWidth().weight(1f),
                             contentPadding = PaddingValues(bottom = 18.dp),
-                            horizontalArrangement = Arrangement.spacedBy(9.dp),
-                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                            horizontalArrangement = Arrangement.spacedBy(if (isTv) 12.dp else 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (isTv) 12.dp else 10.dp)
                         ) {
                             itemsIndexed(visibleChannels, key = { _, item -> item.value.streamUrl }) { _, indexed ->
                                 val channelIndex = indexed.index
