@@ -32,6 +32,7 @@ th{color:#9fb2c7;font-weight:600}td{overflow-wrap:anywhere}
 <div class="grid">
 <div class="card"><div class="label">Successful starts</div><div class="value" id="starts">0</div></div>
 <div class="card"><div class="label">Average startup</div><div class="value" id="startup">—</div></div>
+<div class="card"><div class="label">Median startup</div><div class="value" id="median">—</div></div>
 <div class="card"><div class="label">Fallback attempts</div><div class="value" id="fallbacks">0</div></div>
 <div class="card"><div class="label">Buffer stalls</div><div class="value" id="stalls">0</div></div>
 <div class="card"><div class="label">Total stall time</div><div class="value" id="stalltime">0s</div></div>
@@ -56,6 +57,7 @@ function refreshReport(){
  const r=buildReport();
  document.getElementById("starts").textContent=r.successfulStarts;
  document.getElementById("startup").textContent=r.averageStartupMs===null?"—":(r.averageStartupMs/1000).toFixed(2)+"s";
+ document.getElementById("median").textContent=r.medianStartupMs===null?"—":(r.medianStartupMs/1000).toFixed(2)+"s";
  document.getElementById("fallbacks").textContent=r.fallbackCount;
  document.getElementById("stalls").textContent=r.stallCount;
  document.getElementById("stalltime").textContent=(r.totalStallMs/1000).toFixed(1)+"s";
