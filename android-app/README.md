@@ -1,15 +1,21 @@
 # PlayON Android
 
-Native Android application for PlayON 2.0. This project is isolated under `android-app/`; it does not modify the existing web player.
+Android application wrapper for the live PlayON 2.0 website.
 
-## Targets
-- Android phones and tablets
-- Android TV / Google TV (Leanback launcher and D-pad navigation)
-- Native playback with AndroidX Media3 ExoPlayer
-- PlayON's dark navy, teal and blue visual identity
+## Interface and playback
+- Loads the same live website used by desktop and mobile browsers: https://playon-2-0.pages.dev/
+- Uses the website's own responsive layout, channel grid, playlist manager, favourites, settings, Stream Monitor and PlayON Remote.
+- Keeps the website's HLS, MPEG-TS and DASH playback logic in one shared codebase.
+- Supports Android WebView media playback and JavaScript storage for saved preferences and playlists.
+
+## Fullscreen and landscape
+- The website player fullscreen control is handled by Android WebChromeClient.
+- Entering fullscreen switches the app to landscape and hides system bars.
+- Exiting fullscreen restores the normal app orientation and system bars.
+- Device rotation remains enabled outside fullscreen.
 
 ## Build
-Open this `android-app` directory in Android Studio, or run:
+Open this directory in Android Studio or run:
 
 ```bash
 gradle assembleDebug
@@ -17,8 +23,4 @@ gradle assembleDebug
 
 APK output: `app/build/outputs/apk/debug/app-debug.apk`
 
-## Playlist
-The initial default playlist URL mirrors the current PlayON main playlist source. Users can also paste another M3U/M3U8 URL in the app. Only use streams and playlists that you are authorized to access.
-
-## Scope
-This is the first native foundation. The web application's HTML, CSS, JavaScript, Cloudflare Worker and proxy are not modified by this project.
+The app requires an internet connection because it loads the live PlayON website and its stream sources.
