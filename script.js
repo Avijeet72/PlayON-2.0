@@ -3046,9 +3046,19 @@ function playChannel(index) {
     clearNextChannelManifestPrefetch();
     warmNextChannelConnection(index);
 
-    // Always try the exact URL supplied for this channel first.
-    // Historical speed/failure scores must never push a backup ahead of it.
-    const selectedUrl = channel.url;
+    // For explicitly tiered PlayON master entries, start with the best
+    // available tier (STRONG -> MEDIUM -> SLOW -> WEAK). Keep the original
+    // playlist order for legacy playlists that have no tier metadata.
+    const channelUrls = getChannelFallbackUrls(channel);
+    const tierMap = channel.sourceTierMap || {};
+    const hasExplicitTiers = channelUrls.some(url =>
+        ["STRONG", "MEDIUM", "SLOW", "WEAK", "UNCERTAIN"].includes(
+            String(tierMap[url] || "UNKNOWN").toUpperCase()
+        )
+    );
+    const selectedUrl = hasExplicitTiers
+        ? (channelUrls[0] || channel.url)
+        : channel.url;
     fallbackQueue = buildFallbackQueue(index, selectedUrl);
     if (firstPrimaryStartupRetry?.session === session) {
         firstPrimaryStartupRetry.url = selectedUrl;
