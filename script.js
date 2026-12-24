@@ -175,9 +175,18 @@ function scheduleProlongedBufferRecovery() {
     }, 15000);
 }
 
-video.addEventListener("waiting", scheduleProlongedBufferRecovery);
-video.addEventListener("stalled", scheduleProlongedBufferRecovery);
-video.addEventListener("playing", clearProlongedBufferTimer);
+video.addEventListener("waiting", () => {
+    scheduleProlongedBufferRecovery();
+    recordPlayONStall(playbackSession, "start");
+});
+video.addEventListener("stalled", () => {
+    scheduleProlongedBufferRecovery();
+    recordPlayONStall(playbackSession, "start");
+});
+video.addEventListener("playing", () => {
+    clearProlongedBufferTimer();
+    recordPlayONStall(playbackSession, "end");
+});
 
 let hls = null;
 let mpegtsPlayer = null;
@@ -1979,6 +1988,15 @@ function onPlaybackStarted(session, player) {
 
     // Keep backup URLs available after startup for later fatal stalls.
     recordStreamPlaybackStarted(currentAttemptURL, currentAttemptStartedAt);
+    if (currentAttemptDiagnostic && !currentAttemptDiagnostic.hasPlayed) {
+        currentAttemptDiagnostic.hasPlayed = true;
+        currentAttemptDiagnostic.startupMs = Math.max(0, Date.now() - currentAttemptStartedAt);
+        savePlayONDiagnostic("playback-started", {
+            startupMs: currentAttemptDiagnostic.startupMs,
+            fallbackCount: playONDiagnosticSession?.fallbackCount || 0
+        });
+    }
+    recordPlayONStall(session, "end");
     networkRetryCount = 0;
     mediaRecoveryUsed = false;
 
@@ -2019,6 +2037,12 @@ async function tryNextFallback(session) {
     if (session !== playbackSession || recoveryTransitioning) return;
     recoveryTransitioning = true;
     clearProlongedBufferTimer();
+    if (playONDiagnosticSession?.session === session) {
+        playONDiagnosticSession.fallbackCount++;
+        savePlayONDiagnostic("fallback", {
+            fallbackCount: playONDiagnosticSession.fallbackCount
+        });
+    }
 
     // A network outage is not evidence that the channel is dead.
     if (!navigator.onLine) {
@@ -2233,11 +2257,61 @@ function tryNativeEngineFallback(channel, session) {
     return true;
 }
 
+const PLAYON_DIAGNOSTICS_KEY = "playon_playback_diagnostics_v1";
+let playONDiagnosticSession = null;
+
+function savePlayONDiagnostic(event, extra = {}) {
+    const diagnostic = currentAttemptDiagnostic;
+    if (!diagnostic) return;
+    const entry = {
+        at: Date.now(),
+        session: diagnostic.session,
+        channel: diagnostic.channel,
+        provider: diagnostic.provider || "Unknown",
+        event,
+        elapsedMs: Math.max(0, Math.round(performance.now() - diagnostic.startedAt)),
+        ...extra
+    };
+    try {
+        const history = JSON.parse(localStorage.getItem(PLAYON_DIAGNOSTICS_KEY) || "[]");
+        const safeHistory = Array.isArray(history) ? history : [];
+        safeHistory.push(entry);
+        localStorage.setItem(PLAYON_DIAGNOSTICS_KEY, JSON.stringify(safeHistory.slice(-80)));
+    } catch (_) {
+        // Diagnostics are optional and must never interrupt playback.
+    }
+}
+
 function logPlaybackTiming(session, stage, details = "") {
     const diagnostic = currentAttemptDiagnostic;
     if (!diagnostic || diagnostic.session !== session) return;
     const elapsed = Math.round(performance.now() - diagnostic.startedAt);
+    if (["attempt-start", "loadeddata", "playing"].includes(stage)) {
+        savePlayONDiagnostic(stage);
+    }
     console.info(`PlayON timing [${diagnostic.channel}] ${stage}: ${elapsed}ms`, details);
+}
+
+function recordPlayONQualityChange(session, level) {
+    if (session !== playbackSession || !currentAttemptDiagnostic) return;
+    savePlayONDiagnostic("quality-change", { level: Number.isFinite(level) ? level : -1 });
+}
+
+function recordPlayONStall(session, event) {
+    if (session !== playbackSession || !currentAttemptDiagnostic || !currentAttemptDiagnostic.hasPlayed) return;
+    const diagnostic = currentAttemptDiagnostic;
+    if (event === "start") {
+        if (diagnostic.stallStartedAt) return;
+        diagnostic.stallStartedAt = performance.now();
+        diagnostic.stallCount = (diagnostic.stallCount || 0) + 1;
+        savePlayONDiagnostic("stall-start", { stallCount: diagnostic.stallCount });
+        return;
+    }
+    if (!diagnostic.stallStartedAt) return;
+    const durationMs = Math.round(performance.now() - diagnostic.stallStartedAt);
+    diagnostic.stallStartedAt = 0;
+    diagnostic.stallTotalMs = (diagnostic.stallTotalMs || 0) + durationMs;
+    savePlayONDiagnostic("stall-end", { durationMs, stallTotalMs: diagnostic.stallTotalMs });
 }
 
 // Start HLS at no more than 720p. Allow higher renditions only after
@@ -2385,8 +2459,20 @@ function startChannelAttempt(index, session, streamUrl = null) {
     currentAttemptIndex = index;
     currentAttemptURL = attemptChannel.url;
     currentAttemptStartedAt = Date.now();
-    currentAttemptDiagnostic = { session, channel: channel.name, startedAt: performance.now() };
-    logPlaybackTiming(session, "attempt-start", attemptChannel.url);
+    currentAttemptDiagnostic = {
+        session,
+        channel: channel.name,
+        provider: channel.sourceServerMap?.[attemptChannel.url] || channel.server || "Unknown",
+        startedAt: performance.now(),
+        hasPlayed: false,
+        stallStartedAt: 0,
+        stallCount: 0,
+        stallTotalMs: 0
+    };
+    if (!playONDiagnosticSession || playONDiagnosticSession.session !== session) {
+        playONDiagnosticSession = { session, fallbackCount: 0 };
+    }
+    logPlaybackTiming(session, "attempt-start");
     ["loadstart", "loadedmetadata", "loadeddata", "canplay", "playing"].forEach(eventName => {
         video.addEventListener(eventName, () => logPlaybackTiming(session, eventName), { once: true });
     });
@@ -2534,6 +2620,14 @@ function startChannelAttempt(index, session, streamUrl = null) {
             if (!eventKey) return;
             player.on(eventKey, () => logPlaybackTiming(session, "hls:" + eventName));
         });
+
+        if (Hls.Events.LEVEL_SWITCHED) {
+            player.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => {
+                if (session === playbackSession && hls === player) {
+                    recordPlayONQualityChange(session, data?.level);
+                }
+            });
+        }
 
         if (Hls.Events.FRAG_LOADED) {
             player.on(Hls.Events.FRAG_LOADED, (_event, data) => {
