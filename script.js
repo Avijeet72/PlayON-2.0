@@ -187,6 +187,20 @@ video.addEventListener("playing", () => {
     clearProlongedBufferTimer();
     recordPlayONStall(playbackSession, "end");
 });
+video.addEventListener("timeupdate", () => {
+    const diagnostic = currentAttemptDiagnostic;
+    if (!diagnostic?.hasPlayed || Date.now() - (diagnostic.lastBufferSnapshotAt || 0) < 8000) return;
+    diagnostic.lastBufferSnapshotAt = Date.now();
+    savePlayONDiagnostic("buffer-snapshot", { buffer: getPlayONDiagnosticBufferState() });
+});
+video.addEventListener("error", () => {
+    if (!currentAttemptDiagnostic) return;
+    savePlayONDiagnostic("media-error", {
+        mediaErrorCode: Number(video.error?.code || 0) || null,
+        mediaErrorMessage: String(video.error?.message || "").slice(0, 180),
+        buffer: getPlayONDiagnosticBufferState()
+    });
+});
 
 let hls = null;
 let mpegtsPlayer = null;
@@ -2292,9 +2306,102 @@ function logPlaybackTiming(session, stage, details = "") {
     console.info(`PlayON timing [${diagnostic.channel}] ${stage}: ${elapsed}ms`, details);
 }
 
-function recordPlayONQualityChange(session, level) {
+function recordPlayONQualityChange(session, level, player) {
     if (session !== playbackSession || !currentAttemptDiagnostic) return;
-    savePlayONDiagnostic("quality-change", { level: Number.isFinite(level) ? level : -1 });
+    const rendition = Number.isFinite(level) && player?.levels ? player.levels[level] : null;
+    savePlayONDiagnostic("quality-change", {
+        level: Number.isFinite(level) ? level : -1,
+        height: Number(rendition?.height) || null,
+        bitrate: Number(rendition?.bitrate) || null
+    });
+}
+
+function getPlayONDiagnosticBufferState(player = hls) {
+    const bufferAheadSeconds = getChannelBufferAheadSeconds();
+    const levels = player?.levels || [];
+    const levelIndex = Number.isFinite(player?.currentLevel) ? player.currentLevel : -1;
+    const level = levelIndex >= 0 ? levels[levelIndex] : null;
+    const ranges = [];
+    try {
+        for (let i = 0; i < video.buffered.length && i < 4; i++) {
+            ranges.push({
+                start: Number(video.buffered.start(i).toFixed(2)),
+                end: Number(video.buffered.end(i).toFixed(2))
+            });
+        }
+    } catch (_) {}
+    return {
+        bufferAheadSeconds: Number(bufferAheadSeconds.toFixed(2)),
+        currentTime: Number((video.currentTime || 0).toFixed(2)),
+        readyState: Number(video.readyState),
+        networkState: Number(video.networkState),
+        paused: Boolean(video.paused),
+        playbackRate: Number(video.playbackRate || 1),
+        videoWidth: Number(video.videoWidth || 0),
+        videoHeight: Number(video.videoHeight || 0),
+        level: levelIndex,
+        height: Number(level?.height) || null,
+        bitrate: Number(level?.bitrate) || null,
+        bufferedRanges: ranges
+    };
+}
+
+function recordPlayONHlsError(session, data, player) {
+    if (session !== playbackSession || !currentAttemptDiagnostic || !data) return;
+    const response = data.response || {};
+    savePlayONDiagnostic("hls-error", {
+        type: String(data.type || "unknown").slice(0, 80),
+        details: String(data.details || "unknown").slice(0, 120),
+        fatal: Boolean(data.fatal),
+        reason: String(data.reason || "").slice(0, 180),
+        responseCode: Number(response.code || response.status || 0) || null,
+        buffer: getPlayONDiagnosticBufferState(player)
+    });
+}
+
+function recordPlayONFragmentDiagnostics(session, data, player) {
+    if (session !== playbackSession || !currentAttemptDiagnostic || !data) return;
+    const now = Date.now();
+    if (now - (currentAttemptDiagnostic.lastFragmentDiagnosticAt || 0) < 10000) return;
+    currentAttemptDiagnostic.lastFragmentDiagnosticAt = now;
+    const stats = data.stats || {};
+    const loaded = Number(stats.loaded || 0);
+    const total = Number(stats.total || 0);
+    const started = Number(stats.loading?.start || 0);
+    const ended = Number(stats.loading?.end || 0);
+    const durationMs = started > 0 && ended >= started ? Math.round(ended - started) : 0;
+    const throughputMbps = loaded > 0 && durationMs > 0
+        ? Number((loaded * 8 / durationMs / 1000).toFixed(3))
+        : null;
+    const frag = data.frag || {};
+    savePlayONDiagnostic("fragment-sample", {
+        level: Number.isFinite(data.frag?.level) ? data.frag.level : -1,
+        fragmentDurationSeconds: Number(frag.duration) || null,
+        downloadMs: durationMs || null,
+        loadedBytes: loaded || null,
+        expectedBytes: total || null,
+        throughputMbps,
+        buffer: getPlayONDiagnosticBufferState(player)
+    });
+}
+
+function finalizePlayONOpenStall() {
+    const diagnostic = currentAttemptDiagnostic;
+    if (!diagnostic?.stallStartedAt) return;
+    const durationMs = Math.max(0, Math.round(performance.now() - diagnostic.stallStartedAt));
+    diagnostic.stallStartedAt = 0;
+    diagnostic.stallTotalMs = (diagnostic.stallTotalMs || 0) + durationMs;
+    try {
+        const history = JSON.parse(localStorage.getItem(PLAYON_DIAGNOSTICS_KEY) || "[]");
+        const safeHistory = Array.isArray(history) ? history : [];
+        safeHistory.push({
+            at: Date.now(), session: diagnostic.session, channel: diagnostic.channel,
+            provider: diagnostic.provider || "Unknown", event: "stall-end",
+            elapsedMs: Math.max(0, Math.round(performance.now() - diagnostic.startedAt)),
+            durationMs, stallTotalMs: diagnostic.stallTotalMs, closedBy: "channel-change"
+        });
+        localStorage.setItem(PLAYON_DIAGNOSTICS_KEY, JSON.stringify(safeHistory.slice(-80)));
+    } catch (_) {}
 }
 
 window.PlayONDiagnostics = {
@@ -2312,10 +2419,17 @@ window.PlayONDiagnostics = {
             generatedAt: new Date().toISOString(),
             eventCount: events.length,
             playbackStarts: events.filter(item => item.event === "playback-started").length,
+            successfulStarts: events.filter(item => item.event === "playback-started").length,
             fallbackCount: events.filter(item => item.event === "fallback").length,
             stallCount: events.filter(item => item.event === "stall-start").length,
+            openStallCount: Math.max(0,
+                events.filter(item => item.event === "stall-start").length -
+                events.filter(item => item.event === "stall-end").length),
             totalStallMs: events.filter(item => item.event === "stall-end")
                 .reduce((sum, item) => sum + (item.durationMs || 0), 0),
+            hlsErrorCount: events.filter(item => item.event === "hls-error").length,
+            mediaErrorCount: events.filter(item => item.event === "media-error").length,
+            fragmentSamples: events.filter(item => item.event === "fragment-sample").length,
             qualityChanges: events.filter(item => item.event === "quality-change").length,
             events
         };
@@ -2333,14 +2447,20 @@ function recordPlayONStall(session, event) {
         if (diagnostic.stallStartedAt) return;
         diagnostic.stallStartedAt = performance.now();
         diagnostic.stallCount = (diagnostic.stallCount || 0) + 1;
-        savePlayONDiagnostic("stall-start", { stallCount: diagnostic.stallCount });
+        savePlayONDiagnostic("stall-start", {
+            stallCount: diagnostic.stallCount,
+            buffer: getPlayONDiagnosticBufferState()
+        });
         return;
     }
     if (!diagnostic.stallStartedAt) return;
     const durationMs = Math.round(performance.now() - diagnostic.stallStartedAt);
     diagnostic.stallStartedAt = 0;
     diagnostic.stallTotalMs = (diagnostic.stallTotalMs || 0) + durationMs;
-    savePlayONDiagnostic("stall-end", { durationMs, stallTotalMs: diagnostic.stallTotalMs });
+    savePlayONDiagnostic("stall-end", {
+        durationMs, stallTotalMs: diagnostic.stallTotalMs,
+        buffer: getPlayONDiagnosticBufferState()
+    });
 }
 
 // Start HLS at no more than 720p. Allow higher renditions only after
@@ -2474,6 +2594,7 @@ function configureAdaptiveHlsQuality(player, session) {
 
 function startChannelAttempt(index, session, streamUrl = null) {
     if (session !== playbackSession) return;
+    finalizePlayONOpenStall();
     recoveryTransitioning = false;
 
     const channel = channelList[index];
@@ -2653,7 +2774,7 @@ function startChannelAttempt(index, session, streamUrl = null) {
         if (Hls.Events.LEVEL_SWITCHED) {
             player.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => {
                 if (session === playbackSession && hls === player) {
-                    recordPlayONQualityChange(session, data?.level);
+                    recordPlayONQualityChange(session, data?.level, player);
                 }
             });
         }
@@ -2662,6 +2783,7 @@ function startChannelAttempt(index, session, streamUrl = null) {
             player.on(Hls.Events.FRAG_LOADED, (_event, data) => {
                 if (session !== playbackSession || hls !== player) return;
                 recordHlsFragment(attemptChannel.url, data);
+                recordPlayONFragmentDiagnostics(session, data, player);
             });
         }
 
@@ -2675,6 +2797,7 @@ function startChannelAttempt(index, session, streamUrl = null) {
 
         player.on(Hls.Events.ERROR, (_event, data) => {
             if (session !== playbackSession || hls !== player) return;
+            recordPlayONHlsError(session, data, player);
 
             if (
                 !data.fatal &&
@@ -2781,13 +2904,17 @@ function startChannelAttempt(index, session, streamUrl = null) {
             if (eventKey) player.on(eventKey, () => logPlaybackTiming(session, "hls:" + eventName));
         });
         if (Hls.Events.FRAG_LOADED) player.on(Hls.Events.FRAG_LOADED, (_event, data) => {
-            if (session === playbackSession && hls === player) recordHlsFragment(attemptChannel.url, data);
+            if (session === playbackSession && hls === player) {
+                recordHlsFragment(attemptChannel.url, data);
+                recordPlayONFragmentDiagnostics(session, data, player);
+            }
         });
         player.on(Hls.Events.MANIFEST_PARSED, () => {
             if (session === playbackSession && hls === player) video.play().catch(error => console.warn("PlayON HLS play request failed:", error));
         });
         player.on(Hls.Events.ERROR, (_event, data) => {
             if (session !== playbackSession || hls !== player) return;
+            recordPlayONHlsError(session, data, player);
             if (!data.fatal && !lowDelayFallbackForSession && data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) {
                 const now = Date.now();
                 if (!lowDelayStallWindowStart || now - lowDelayStallWindowStart > 30000) {
