@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -393,52 +395,79 @@ private fun ChannelCard(
 ) {
     var focused by remember { mutableStateOf(false) }
     val active = selected || focused
-    Row(
-        Modifier.fillMaxWidth().height(if (focused || selected) 86.dp else 82.dp)
+    Box(
+        Modifier.fillMaxWidth()
+            .height(if (active) 150.dp else 142.dp)
             .background(
                 Brush.linearGradient(
-                    if (active) listOf(Color(0xFF123B49), Color(0xFF102A45))
-                    else listOf(PlayOnSurface, Color(0xFF101923))
+                    if (active) listOf(Color(0xFF073D3A), Color(0xFF10152A))
+                    else listOf(Color(0xFF0B0D18), Color(0xFF0A0C16))
                 ),
-                RoundedCornerShape(10.dp)
+                RoundedCornerShape(17.dp)
             )
-            .border(1.dp, if (active) PlayOnTeal else PlayOnBorder.copy(alpha = .7f), RoundedCornerShape(10.dp))
+            .border(
+                if (active) 2.dp else 1.dp,
+                if (active) PlayOnTeal else Color(0xFF303744),
+                RoundedCornerShape(17.dp)
+            )
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .focusable()
-            .padding(horizontal = 10.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 7.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
-        if (!channel.logoUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = channel.logoUrl,
-                contentDescription = channel.name,
-                modifier = Modifier.size(46.dp).background(Color(0xFF07111B), RoundedCornerShape(8.dp))
-                    .padding(4.dp)
-            )
-        } else {
-            Box(
-                Modifier.size(46.dp).background(
-                    Brush.linearGradient(listOf(PlayOnTeal.copy(alpha = .22f), PlayOnBlue.copy(alpha = .25f))),
-                    RoundedCornerShape(8.dp)
-                ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(channel.name.take(1).uppercase(), color = PlayOnTeal, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-            }
-        }
-        Spacer(Modifier.width(9.dp))
-        Column(Modifier.weight(1f)) {
-            Text(channel.name, color = PlayOnText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-            Text(channel.group, color = PlayOnMuted, fontSize = 9.sp, maxLines = 1)
-        }
-        IconButton(onClick = onFavorite, modifier = Modifier.size(30.dp)) {
+        IconButton(
+            onClick = onFavorite,
+            modifier = Modifier.align(Alignment.TopEnd).size(30.dp)
+        ) {
             Icon(
                 if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                 contentDescription = if (favorite) "Remove favourite" else "Add favourite",
-                tint = if (favorite) PlayOnTeal else PlayOnMuted,
-                modifier = Modifier.size(16.dp)
+                tint = if (favorite) Color(0xFFFF647C) else Color(0xFF9ADFD7),
+                modifier = Modifier.size(23.dp)
             )
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 3.dp)
+        ) {
+            Box(
+                Modifier.size(70.dp).background(Color.White, RoundedCornerShape(2.dp)).padding(5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.linearGradient(listOf(Color(0xFF071B2A), Color(0xFF06111E))),
+                        RoundedCornerShape(9.dp)
+                    ).border(1.dp, PlayOnTeal.copy(alpha = .8f), RoundedCornerShape(9.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.PlayArrow, null, tint = PlayOnTeal, modifier = Modifier.size(35.dp))
+                        Text("PlayON", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                channel.name,
+                color = Color(0xFF9AE6D8),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+            if (selected) {
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    "• NOW PLAYING",
+                    color = Color.White,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.background(Color(0xFF087D87), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
         }
     }
 }
