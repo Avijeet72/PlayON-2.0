@@ -2297,6 +2297,35 @@ function recordPlayONQualityChange(session, level) {
     savePlayONDiagnostic("quality-change", { level: Number.isFinite(level) ? level : -1 });
 }
 
+window.PlayONDiagnostics = {
+    getHistory() {
+        try {
+            const value = JSON.parse(localStorage.getItem(PLAYON_DIAGNOSTICS_KEY) || "[]");
+            return Array.isArray(value) ? value : [];
+        } catch (_) {
+            return [];
+        }
+    },
+    getReport() {
+        const events = this.getHistory();
+        return {
+            generatedAt: new Date().toISOString(),
+            eventCount: events.length,
+            playbackStarts: events.filter(item => item.event === "playback-started").length,
+            fallbackCount: events.filter(item => item.event === "fallback").length,
+            stallCount: events.filter(item => item.event === "stall-start").length,
+            totalStallMs: events.filter(item => item.event === "stall-end")
+                .reduce((sum, item) => sum + (item.durationMs || 0), 0),
+            qualityChanges: events.filter(item => item.event === "quality-change").length,
+            events
+        };
+    },
+    clear() {
+        try { localStorage.removeItem(PLAYON_DIAGNOSTICS_KEY); return true; }
+        catch (_) { return false; }
+    }
+};
+
 function recordPlayONStall(session, event) {
     if (session !== playbackSession || !currentAttemptDiagnostic || !currentAttemptDiagnostic.hasPlayed) return;
     const diagnostic = currentAttemptDiagnostic;
