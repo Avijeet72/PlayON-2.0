@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -185,7 +186,7 @@ private fun PlayONApp() {
         Surface(Modifier.fillMaxSize(), color = PlayOnBackground) {
             Column(Modifier.fillMaxSize()) {
                 Row(
-                    Modifier.fillMaxWidth().height(72.dp).background(Color.Black)
+                    Modifier.fillMaxWidth().height(56.dp).background(Color.Black)
                         .border(width = 1.dp, color = Color(0xFF20242B)),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -286,7 +287,7 @@ private fun PlayONApp() {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 channels.getOrNull(selected)?.name ?: "Choose a channel",
-                                color = Color(0xFF9AF2D8), fontWeight = FontWeight.Bold, fontSize = if (isTv) 16.sp else 20.sp,
+                                color = Color(0xFF9AF2D8), fontWeight = FontWeight.Bold, fontSize = if (isTv) 16.sp else 16.sp,
                                 maxLines = 1
                             )
                             Text(status, color = PlayOnMuted, fontSize = 10.sp, maxLines = 1)
