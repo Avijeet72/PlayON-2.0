@@ -19,6 +19,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
@@ -134,7 +136,24 @@ private fun PlayONApp() {
     }
 
     DisposableEffect(player) {
-        onDispose { player.release() }
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                status = when (playbackState) {
+                    Player.STATE_BUFFERING -> "Buffering…"
+                    Player.STATE_READY -> "LIVE · Connected"
+                    Player.STATE_ENDED -> "Stream ended"
+                    else -> status
+                }
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                status = "Stream unavailable · Try another channel"
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
     }
     LaunchedEffect(Unit) { loadPlaylist() }
     BackHandler(enabled = showPlaylistEditor || showMenu || favoritesOnly) {
@@ -388,8 +407,13 @@ private fun ChannelCard(
             Text(channel.name, color = PlayOnText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
             Text(channel.group, color = PlayOnMuted, fontSize = 9.sp, maxLines = 1)
         }
-        if (favorite) {
-            Icon(Icons.Default.Favorite, contentDescription = "Favourite", tint = PlayOnTeal, modifier = Modifier.size(14.dp).clickable { onFavorite() })
+        IconButton(onClick = onFavorite, modifier = Modifier.size(30.dp)) {
+            Icon(
+                if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                contentDescription = if (favorite) "Remove favourite" else "Add favourite",
+                tint = if (favorite) PlayOnTeal else PlayOnMuted,
+                modifier = Modifier.size(16.dp)
+            )
         }
     }
 }
