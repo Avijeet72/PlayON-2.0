@@ -960,24 +960,32 @@ function parseM3U(data, playlistUrl, server) {
                 streamUrls: [],
                 sourceServerMap: {},
                 sourceTierMap: {},
-                pendingSourceTier: "UNKNOWN"
+                pendingSourceTier: "UNKNOWN",
+                pendingSourceServer: ""
             };
             continue;
         }
 
         if (line.startsWith("#PLAYON-SOURCE-TIER:")) {
             if (!current) continue;
-            const tierValue = line.slice("#PLAYON-SOURCE-TIER:".length).split("|", 1)[0].trim().toUpperCase();
+            const tierParts = line.slice("#PLAYON-SOURCE-TIER:".length).split("|").map(part => part.trim());
+            const tierValue = (tierParts[0] || "").toUpperCase();
+            const serverPart = tierParts.find(part => /^server=/i.test(part));
             current.pendingSourceTier = ["STRONG", "MEDIUM", "SLOW", "WEAK", "UNCERTAIN"].includes(tierValue)
                 ? tierValue
                 : "UNKNOWN";
+            // Preserve the playlist builder's provider label (e.g. AynaOTT).
+            // The hostname alone may not identify the source provider.
+            current.pendingSourceServer = serverPart
+                ? serverPart.slice(serverPart.indexOf("=") + 1).trim()
+                : "";
             continue;
         }
 
         if (line.startsWith("#PLAYON-SOURCE:")) {
             if (!current) continue;
             const directive = line.slice("#PLAYON-SOURCE:".length).trim();
-            let sourceServer = server.name;
+            let sourceServer = current.pendingSourceServer || server.name;
             let sourceURL = "";
             let sourceTier = current.pendingSourceTier || "UNKNOWN";
 
@@ -1000,12 +1008,13 @@ function parseM3U(data, playlistUrl, server) {
                 const url = new URL(sourceURL, playlistUrl);
                 if (["http:", "https:"].includes(url.protocol)) {
                     if (!current.streamUrls.includes(url.href)) current.streamUrls.push(url.href);
-                    if (tieredMatch) {
+                    if (tieredMatch && !current.pendingSourceServer) {
                         sourceServer = url.hostname;
                     }
                     current.sourceServerMap[url.href] = sourceServer;
                     current.sourceTierMap[url.href] = sourceTier;
                     current.pendingSourceTier = "UNKNOWN";
+                    current.pendingSourceServer = "";
                 }
             } catch (error) {
                 console.warn("Invalid PlayON source directive:", sourceURL);
