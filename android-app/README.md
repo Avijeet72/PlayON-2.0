@@ -1,12 +1,13 @@
 # PlayON Android
 
-Android application wrapper for the live PlayON 2.0 website.
+Android application for the PlayON 2.0 interface.
 
 ## Interface and playback
-- Loads the same live website used by desktop and mobile browsers: https://playon-2-0.pages.dev/
-- Uses the website's own responsive layout, channel grid, playlist manager, favourites, settings, Stream Monitor and PlayON Remote.
-- Keeps the website's HLS, MPEG-TS and DASH playback logic in one shared codebase.
-- Supports Android WebView media playback and JavaScript storage for saved preferences and playlists.
+- Loads the same PlayON 2.0 website used by desktop and mobile browsers: https://playon-2-0.pages.dev/
+- Keeps the website's responsive layout, channel grid, playlist manager, favourites, settings, Stream Monitor and PlayON Remote.
+- Android playback is being migrated from WebView media playback to a native AndroidX Media3 / ExoPlayer engine.
+- The WebView remains responsible for the existing PlayON interface and channel/playlist logic.
+- The native engine uses Media3 HLS and DASH modules with an OkHttp data source. The current bridge is an initial implementation and must be verified on physical devices before being treated as production-ready.
 
 ## Fullscreen and landscape
 - The website player fullscreen control is handled by Android WebChromeClient.
