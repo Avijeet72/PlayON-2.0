@@ -1868,7 +1868,9 @@ function getChannelFallbackUrls(channel) {
         const tierUrls = urls.filter(url =>
             String(tierMap[url] || "UNKNOWN").toUpperCase() === tier
         );
-        ordered.push(...(tier === "UNKNOWN" ? tierUrls : rankStreamUrls(tierUrls)));
+        ordered.push(...(window.PlayONAutoTune?.rankSources
+            ? window.PlayONAutoTune.rankSources(tierUrls, getStreamMetric, tierMap, channel?.sourceServerMap)
+            : (tier === "UNKNOWN" ? tierUrls : rankStreamUrls(tierUrls))));
     }
     return ordered;
 }
@@ -2291,20 +2293,33 @@ function configureAdaptiveHlsQuality(player, session) {
         applyPlayONHlsQualityMode(player);
 
         if ((playONSettings.qualityMode || "auto") !== "auto") return;
-        stableUpgradeTimer = window.setTimeout(() => {
+        const tuneQuality = () => {
             if (session !== playbackSession || hls !== player || video.paused) return;
-            if (getChannelBufferAheadSeconds() < 10) return;
-            const target = getPlayONQualityLevel(player.levels, 720);
-            if (target) player.autoLevelCapping = target.index;
-            console.info("PlayON: Stable playback; quality ceiling raised to 720p.");
-            stableUpgradeTimer = window.setTimeout(() => {
-                if (session !== playbackSession || hls !== player || video.paused) return;
-                if (getChannelBufferAheadSeconds() < 12) return;
-                const high = getPlayONQualityLevel(player.levels, 1080);
-                if (high) player.autoLevelCapping = high.index;
-                console.info("PlayON: Sustained stable playback; quality ceiling raised to 1080p.");
-            }, 30000);
-        }, 25000);
+            const buffer = getChannelBufferAheadSeconds();
+            const metric = getStreamMetric(currentAttemptURL) || {};
+            const suggested = window.PlayONAutoTune?.recommendQualityCeiling(
+                player.levels,
+                "auto",
+                Number(metric.throughputMbps) || 0,
+                buffer
+            );
+            if (suggested < 0) return;
+            const current = Number.isInteger(player.autoLevelCapping)
+                ? player.autoLevelCapping
+                : player.currentLevel;
+            // Avoid quality oscillation: lower promptly under pressure; raise only with a healthy buffer.
+            if (buffer < 4 && suggested < current) {
+                player.autoLevelEnabled = true;
+                player.autoLevelCapping = suggested;
+                console.info("PlayON Auto Tune: quality reduced for buffer protection.");
+            } else if (buffer >= 9 && suggested > current) {
+                player.autoLevelEnabled = true;
+                player.autoLevelCapping = suggested;
+                console.info("PlayON Auto Tune: quality ceiling raised using measured throughput.");
+            }
+        };
+        tuneQuality();
+        stableUpgradeTimer = window.setInterval(tuneQuality, 15000);
     };
 
     const manifestEvent = Hls.Events.MANIFEST_PARSED;
