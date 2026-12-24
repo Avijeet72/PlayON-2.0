@@ -86,10 +86,15 @@ class NativePlaybackEngine(
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                onEvent(if (isPlaying) "playing" else "paused", "{}")
+                // ExoPlayer also reports isPlaying=false while it is buffering.
+                // Do not mark the HTML media element as paused unless playback
+                // was actually paused by the user or the app.
                 if (isPlaying) {
+                    onEvent("playing", "{}")
                     mainHandler.removeCallbacks(progressTask)
                     mainHandler.post(progressTask)
+                } else if (!created.playWhenReady) {
+                    onEvent("paused", "{}")
                 }
             }
 
