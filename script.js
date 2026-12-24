@@ -2353,7 +2353,6 @@ function recordPlayONHlsError(session, data, player) {
         type: String(data.type || "unknown").slice(0, 80),
         details: String(data.details || "unknown").slice(0, 120),
         fatal: Boolean(data.fatal),
-        reason: String(data.reason || "").slice(0, 180),
         responseCode: Number(response.code || response.status || 0) || null,
         buffer: getPlayONDiagnosticBufferState(player)
     });
