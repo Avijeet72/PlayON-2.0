@@ -5,6 +5,7 @@ import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,8 +67,11 @@ private const val DEFAULT_PLAYLIST = "https://raw.githubusercontent.com/Avijeet7
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8, 13, 20)
-        window.navigationBarColor = android.graphics.Color.rgb(8, 13, 20)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        window.statusBarColor = android.graphics.Color.rgb(13, 15, 20)
+        window.navigationBarColor = android.graphics.Color.rgb(8, 8, 7)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = 0
         setContent { PlayONApp() }
     }
 }
@@ -177,31 +181,29 @@ private fun PlayONApp() {
         Surface(Modifier.fillMaxSize(), color = PlayOnBackground) {
             Column(Modifier.fillMaxSize()) {
                 Row(
-                    Modifier.fillMaxWidth().height(58.dp).background(Color(0xF20D1722))
+                    Modifier.fillMaxWidth().height(52.dp).background(Color(0xF20D0F14))
                         .border(width = 1.dp, color = PlayOnBorder.copy(alpha = .65f)),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Default.Menu, "Open menu", tint = PlayOnTeal)
+                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Default.Menu, "Open menu", tint = PlayOnTeal, modifier = Modifier.size(25.dp))
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Play", color = PlayOnText, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 1.dp)) {
+                        Text("Play", color = Color(0xFFE6F7F7), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                         Box(
-                            Modifier.size(23.dp).background(
-                                Brush.linearGradient(listOf(PlayOnTeal, PlayOnBlue)), CircleShape
+                            Modifier.size(27.dp).background(
+                                Brush.linearGradient(listOf(Color(0xFF67E8F9), PlayOnBlue)), CircleShape
                             ),
                             contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFF031724), modifier = Modifier.size(19.dp)) }
-                        Text("N", color = PlayOnTeal, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                        ) { Icon(Icons.Default.PlayArrow, null, tint = Color(0xFF031724), modifier = Modifier.size(21.dp)) }
+                        Text("N", color = Color(0xFF99F6E4), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                     }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { favoritesOnly = !favoritesOnly }) {
-                        Icon(Icons.Default.Favorite, "Favourites", tint = if (favoritesOnly) PlayOnTeal else PlayOnMuted)
+                    IconButton(onClick = { favoritesOnly = !favoritesOnly }, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Default.FavoriteBorder, "Favourites", tint = if (favoritesOnly) PlayOnTeal else PlayOnMuted, modifier = Modifier.size(20.dp))
                     }
-                    Box {
-                        IconButton(onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, "More", tint = PlayOnMuted)
-                        }
+                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Default.MoreVert, "More", tint = PlayOnMuted, modifier = Modifier.size(22.dp))
                     }
                 }
 
@@ -249,13 +251,13 @@ private fun PlayONApp() {
                 }
 
                 Column(
-                    Modifier.fillMaxSize().padding(horizontal = if (isTv) 18.dp else 8.dp)
+                    Modifier.fillMaxSize().padding(horizontal = if (isTv) 18.dp else 6.dp)
                 ) {
-                    Spacer(Modifier.height(if (isTv) 10.dp else 6.dp))
+                    Spacer(Modifier.height(if (isTv) 10.dp else 2.dp))
                     Box(
                         Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                            .background(Color.Black, RoundedCornerShape(10.dp))
-                            .border(1.dp, PlayOnBorder, RoundedCornerShape(10.dp))
+                            .background(Color.Black, RoundedCornerShape(if (isTv) 10.dp else 7.dp))
+                            .border(1.dp, PlayOnBorder, RoundedCornerShape(if (isTv) 10.dp else 7.dp))
                     ) {
                         AndroidView(
                             factory = { viewContext ->
@@ -273,7 +275,7 @@ private fun PlayONApp() {
                         )
                     }
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 9.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = if (isTv) 9.dp else 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -330,7 +332,7 @@ private fun PlayONApp() {
                         }
                     } else {
                         LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = if (isTv) 150.dp else 142.dp),
+                            columns = GridCells.Adaptive(minSize = if (isTv) 170.dp else 145.dp),
                             modifier = Modifier.fillMaxWidth().weight(1f),
                             contentPadding = PaddingValues(bottom = 18.dp),
                             horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -369,7 +371,7 @@ private fun ChannelCard(
     var focused by remember { mutableStateOf(false) }
     val active = selected || focused
     Row(
-        Modifier.fillMaxWidth().height(82.dp)
+        Modifier.fillMaxWidth().height(if (focused || selected) 86.dp else 82.dp)
             .background(
                 Brush.linearGradient(
                     if (active) listOf(Color(0xFF123B49), Color(0xFF102A45))
