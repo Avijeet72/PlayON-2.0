@@ -6,10 +6,12 @@ import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.view.TextureView
 import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -22,12 +24,40 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.ViewCompat
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     private lateinit var root: FrameLayout
     private lateinit var webView: WebView
+    private lateinit var nativeTextureView: TextureView
+    private lateinit var nativePlayback: NativePlaybackEngine
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+
+    private val nativeBridge = object {
+        @JavascriptInterface
+        fun play(url: String): Boolean {
+            if (!url.startsWith("https://", true) && !url.startsWith("http://", true)) return false
+            runOnUiThread { nativePlayback.play(url) }
+            return true
+        }
+
+        @JavascriptInterface
+        fun updateBounds(left: Double, top: Double, width: Double, height: Double) {
+            runOnUiThread {
+                val scale = resources.displayMetrics.density * webView.scale
+                nativePlayback.updateBounds(left, top, width, height, scale)
+            }
+        }
+
+        @JavascriptInterface fun stop() { runOnUiThread { nativePlayback.stop() } }
+        @JavascriptInterface fun pause() { runOnUiThread { nativePlayback.pause() } }
+        @JavascriptInterface fun resume() { runOnUiThread { nativePlayback.resume() } }
+        @JavascriptInterface fun seekTo(seconds: Double) { runOnUiThread { nativePlayback.seekTo(seconds) } }
+        @JavascriptInterface fun setVolume(value: Float) { runOnUiThread { nativePlayback.setVolume(value) } }
+        @JavascriptInterface fun setMuted(value: Boolean) { runOnUiThread { nativePlayback.setMuted(value) } }
+        @JavascriptInterface fun setQuality(mode: String) { runOnUiThread { nativePlayback.setQuality(mode) } }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,13 +76,32 @@ class MainActivity : ComponentActivity() {
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-        webView = WebView(this).apply {
+
+        // TextureView is deliberately below the WebView. The web page's
+        // controls remain on top while its HTML video surface becomes transparent.
+        nativeTextureView = TextureView(this).apply {
             setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+            isFocusable = false
+            isFocusableInTouchMode = false
+        }
+        root.addView(nativeTextureView, 0, FrameLayout.LayoutParams(1, 1))
+        nativePlayback = NativePlaybackEngine(this, nativeTextureView) { event, payload ->
+            runOnUiThread {
+                if (::webView.isInitialized) {
+                    val js = "window.__PlayONNativeEvent && window.__PlayONNativeEvent(" +
+                        "${JSONObject.quote(event)}, $payload);"
+                    webView.evaluateJavascript(js, null)
+                }
+            }
+        }
+
+        webView = WebView(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
-
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
@@ -70,16 +119,12 @@ class MainActivity : ComponentActivity() {
                 allowContentAccess = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 cacheMode = WebSettings.LOAD_DEFAULT
-                // Keep the WebView render surface ready for video and avoid
-                // dropping its renderer priority while playback is active.
                 setOffscreenPreRaster(true)
             }
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                setRendererPriorityPolicy(
-                    WebView.RENDERER_PRIORITY_IMPORTANT,
-                    true
-                )
+                setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
             }
+            addJavascriptInterface(nativeBridge, "PlayONNative")
         }
 
         CookieManager.getInstance().setAcceptCookie(true)
@@ -104,6 +149,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 return uri.scheme != "about"
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                if (Uri.parse(url).host == "playon-2-0.pages.dev") {
+                    installNativePlaybackHook()
+                } else {
+                    nativePlayback.stop()
+                }
             }
         }
 
@@ -168,6 +222,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun installNativePlaybackHook() {
+        val bridgeScript = assets.open("native-playback-bridge.js")
+            .bufferedReader(Charsets.UTF_8).use { it.readText() }
+        webView.evaluateJavascript(bridgeScript, null)
+    }
+
     private fun exitFullscreen() {
         val view = fullscreenView ?: return
         root.removeView(view)
@@ -195,6 +255,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         if (::webView.isInitialized) webView.onPause()
+        if (::nativePlayback.isInitialized) nativePlayback.pause()
         super.onPause()
     }
 
@@ -204,9 +265,11 @@ class MainActivity : ComponentActivity() {
             webView.stopLoading()
             webView.webChromeClient = null
             webView.loadUrl("about:blank")
+            webView.removeJavascriptInterface("PlayONNative")
             webView.removeAllViews()
             webView.destroy()
         }
+        if (::nativePlayback.isInitialized) nativePlayback.release()
         super.onDestroy()
     }
 }
