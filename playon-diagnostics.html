@@ -27,7 +27,7 @@ th{color:#9fb2c7;font-weight:600}td{overflow-wrap:anywhere}
 <body>
 <header>
 <div><h1>PlayON Playback Diagnostics</h1><p>Local playback measurements from this browser only. No stream URLs are collected.</p></div>
-<div class="actions"><button onclick="refreshReport()">Refresh</button><button class="primary" onclick="copyReport()">Copy report</button><button onclick="downloadReport()">Export JSON</button></div>
+<div class="actions"><button type="button" id="refreshReportButton">Refresh</button><button type="button" class="primary" id="copyReportButton">Copy report</button><button type="button" id="downloadReportButton">Export JSON</button></div>
 </header>
 <div class="grid">
 <div class="card"><div class="label">Successful starts</div><div class="value" id="starts">0</div></div>
@@ -42,7 +42,7 @@ th{color:#9fb2c7;font-weight:600}td{overflow-wrap:anywhere}
 <div class="card"><div class="label">Native media errors</div><div class="value" id="mediaerrors">0</div></div>
 <div class="card"><div class="label">Fragment samples</div><div class="value" id="fragments">0</div></div>
 </div>
-<section><h2>Recent playback events</h2><div id="events" class="empty">No playback diagnostics yet. Open PlayON, play a few channels, then return here and tap Refresh.</div></section>
+<p id="refreshStatus" class="muted" role="status" aria-live="polite">Loading latest browser data…</p><section><h2>Recent playback events</h2><div id="events" class="empty">No playback diagnostics yet. Open PlayON, play a few channels, then return here and tap Refresh.</div></section>
 <section><h2>How to test</h2><p>1. Open PlayON in this same browser and play several channels.</p><p>2. Try changing channels and let at least one channel play for a while.</p><p>3. Return here and tap Refresh, then Copy report to share the measurements.</p><p>4. If buffering happens, keep the channel selected until it resumes or you switch away. The report records buffer level, player readiness, HLS error category, rendition bitrate and periodic fragment download samples.</p><p class="muted">Measurements stay in this browser's local storage. Clearing browser site data will clear them. Stream URLs and signed query strings are not stored in diagnostic events. This page does not test stream availability independently.</p></section>
 <script>
 const KEY="playon_playback_diagnostics_v1";
@@ -55,6 +55,8 @@ function buildReport(){
 }
 function refreshReport(){
  const r=buildReport();
+ const status=document.getElementById("refreshStatus");
+ if(status) status.textContent="Updated "+new Date().toLocaleTimeString()+" · "+r.eventCount+" events in this browser";
  document.getElementById("starts").textContent=r.successfulStarts;
  document.getElementById("startup").textContent=r.averageStartupMs===null?"—":(r.averageStartupMs/1000).toFixed(2)+"s";
  document.getElementById("median").textContent=r.medianStartupMs===null?"—":(r.medianStartupMs/1000).toFixed(2)+"s";
@@ -79,7 +81,20 @@ function refreshReport(){
 }
 async function copyReport(){const text=JSON.stringify(buildReport(),null,2);try{await navigator.clipboard.writeText(text);alert("Playback report copied.")}catch(_){const box=document.createElement("textarea");box.value=text;document.body.appendChild(box);box.select();document.execCommand("copy");box.remove();alert("Playback report copied.")}}
 function downloadReport(){const blob=new Blob([JSON.stringify(buildReport(),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="playon-playback-report.json";a.click();URL.revokeObjectURL(url)}
-refreshReport();
+function refreshSafely(){
+ try { refreshReport(); }
+ catch(error) {
+  const status=document.getElementById("refreshStatus");
+  if(status) status.textContent="Refresh error: "+String(error && error.message || error);
+ }
+}
+document.getElementById("refreshReportButton").addEventListener("click",refreshSafely);
+document.getElementById("copyReportButton").addEventListener("click",copyReport);
+document.getElementById("downloadReportButton").addEventListener("click",downloadReport);
+refreshSafely();
+window.setInterval(refreshSafely,3000);
+window.addEventListener("pageshow",refreshSafely);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshSafely()});
 </script>
 </body>
 </html>
