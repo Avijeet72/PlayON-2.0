@@ -2215,11 +2215,13 @@ function destroyPlaybackEngines() {
         }
         mpegtsPlayer = null;
     }
-}
+
+    // DASH cleanup must run for every channel switch and fallback attempt.
     if (dashPlayer) {
         try { dashPlayer.reset(); } catch (error) { console.warn("DASH cleanup:", error); }
         dashPlayer = null;
     }
+}
 
 function getStreamFormat(url) {
     let path = "";
