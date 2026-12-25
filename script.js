@@ -159,20 +159,31 @@ function clearProlongedBufferTimer() {
 }
 
 function scheduleProlongedBufferRecovery() {
-    clearProlongedBufferTimer();
-    if (!playONSettings.smartRecovery || video.paused) return;
+    // waiting/stalled can fire repeatedly during one buffering episode.
+    // Keep the first timer instead of resetting it on every event.
+    if (prolongedBufferTimer || !playONSettings.smartRecovery || video.paused) return;
+
     const watchedSession = playbackSession;
+    const watchedIndex = currentAttemptIndex;
+    const watchedUrl = currentAttemptURL;
     const startTime = video.currentTime;
+
     prolongedBufferTimer = setTimeout(() => {
         prolongedBufferTimer = null;
-        if (watchedSession !== playbackSession || video.paused || video.currentTime > startTime + 0.25) return;
-        console.warn("PlayON: Buffering lasted 15 seconds. Switching away from the stalled source.");
+        if (
+            watchedSession !== playbackSession ||
+            watchedIndex !== currentAttemptIndex ||
+            watchedUrl !== currentAttemptURL ||
+            video.paused ||
+            video.currentTime > startTime + 0.25
+        ) return;
+
+        console.warn("PlayON: Buffering made no progress for 5 seconds. Starting recovery.");
         if (currentAttemptURL) {
             recordStreamFailure(currentAttemptURL);
-            sameUrlRetryUsed.add(currentAttemptURL);
         }
         tryNextFallback(watchedSession);
-    }, 15000);
+    }, 5000);
 }
 
 video.addEventListener("waiting", () => {
