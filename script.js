@@ -181,6 +181,9 @@ function scheduleProlongedBufferRecovery() {
         console.warn("PlayON: Buffering made no progress for 5 seconds. Starting recovery.");
         if (currentAttemptURL) {
             recordStreamFailure(currentAttemptURL);
+            // A source that has stalled for the full recovery window should
+            // not consume another retry before trying the next playlist URL.
+            sameUrlRetryUsed.add(currentAttemptURL);
         }
         tryNextFallback(watchedSession);
     }, 5000);
