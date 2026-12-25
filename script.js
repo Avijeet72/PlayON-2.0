@@ -1048,6 +1048,14 @@ function parseM3U(data, playlistUrl, server) {
                     if (tieredMatch && !current.pendingSourceServer) {
                         sourceServer = url.hostname;
                     }
+                    // This exact Ekattor HD Main Server URL is confirmed by the
+                    // playlist owner as Akash Go; do not relabel other GPCDN URLs.
+                    if (
+                        /ekattor\\s*hd/i.test(`${current.name} ${current.tvgName}`) &&
+                        url.href === "https://nkafmbewiff.gpcdn.net/tile_1/master.m3u8"
+                    ) {
+                        sourceServer = "Akash Go";
+                    }
                     current.sourceServerMap[url.href] = sourceServer;
                     current.sourceTierMap[url.href] = sourceTier;
                     current.pendingSourceTier = "UNKNOWN";
@@ -1072,7 +1080,10 @@ function parseM3U(data, playlistUrl, server) {
             if (!["http:", "https:"].includes(url.protocol)) continue;
             if (!current.streamUrls.includes(url.href)) current.streamUrls.push(url.href);
             if (!current.sourceServerMap[url.href]) {
-                current.sourceServerMap[url.href] = server.name;
+                const isEkattorAkashGo =
+                    /ekattor\\s*hd/i.test(`${current.name} ${current.tvgName}`) &&
+                    url.href === "https://nkafmbewiff.gpcdn.net/tile_1/master.m3u8";
+                current.sourceServerMap[url.href] = isEkattorAkashGo ? "Akash Go" : server.name;
             }
             current.sourceTierMap[url.href] = "UNKNOWN";
         } catch (error) {
@@ -1908,16 +1919,23 @@ function getChannelFallbackUrls(channel) {
     // Legacy playlists keep their existing learned speed/reliability ranking.
     if (!hasExplicitTiers) return rankStreamUrls(urls);
 
-    // For PlayON master playlists, never let local history move a Medium or
-    // Slow source ahead of a Strong source. Metrics only rank within a tier.
+    // Apply provider priority across all tiers: AynaOTT first, Akash Go
+    // second, then other sources. Tier and performance rank within each provider.
+    if (window.PlayONAutoTune?.rankSources) {
+        return window.PlayONAutoTune.rankSources(
+            urls,
+            getStreamMetric,
+            tierMap,
+            channel?.sourceServerMap
+        );
+    }
+
+    // Compatibility fallback for older cached Auto Tune engines.
     const ordered = [];
     for (const tier of ["STRONG", "MEDIUM", "SLOW", "WEAK", "UNCERTAIN", "UNKNOWN"]) {
-        const tierUrls = urls.filter(url =>
+        ordered.push(...urls.filter(url =>
             String(tierMap[url] || "UNKNOWN").toUpperCase() === tier
-        );
-        ordered.push(...(window.PlayONAutoTune?.rankSources
-            ? window.PlayONAutoTune.rankSources(tierUrls, getStreamMetric, tierMap, channel?.sourceServerMap)
-            : (tier === "UNKNOWN" ? tierUrls : rankStreamUrls(tierUrls))));
+        ));
     }
     return ordered;
 }
