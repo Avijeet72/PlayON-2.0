@@ -2520,7 +2520,8 @@ function getPlayONQualityLevel(levels, maxHeight) {
 
 function applyPlayONHlsQualityMode(player, mode = playONSettings.qualityMode || "auto") {
     if (!player || !Array.isArray(player.levels) || !player.levels.length) return;
-    const targetHeight = mode === "480p" ? 480 : mode === "720p" ? 720 : mode === "1080p" ? 1080 : 480;
+    // Auto mode always begins conservatively: never above 720p.
+    const targetHeight = mode === "480p" ? 480 : mode === "720p" ? 720 : mode === "1080p" ? 1080 : 720;
     const target = getPlayONQualityLevel(player.levels, targetHeight);
     if (!target) return;
 
@@ -2535,18 +2536,20 @@ function applyPlayONHlsQualityMode(player, mode = playONSettings.qualityMode || 
     }
 }
 
-// Start HLS conservatively, then raise the quality ceiling only after stable playback.
-// A stall temporarily lowers the ceiling; hls.js continues selecting within that ceiling.
+// Auto quality upgrades require a sustained healthy buffer. Stalls immediately
+// lower the ceiling and impose a recovery hold before any upgrade is considered.
 function configureAdaptiveHlsQuality(player, session) {
     if (!player || !window.Hls) return;
 
     let qualityReady = false;
     let stallRecoveryTimer = null;
     let stableUpgradeTimer = null;
+    let stableSince = 0;
+    let qualityHoldUntil = 0;
 
     const clearQualityTimers = () => {
         if (stallRecoveryTimer) clearTimeout(stallRecoveryTimer);
-        if (stableUpgradeTimer) clearTimeout(stableUpgradeTimer);
+        if (stableUpgradeTimer) clearInterval(stableUpgradeTimer);
         stallRecoveryTimer = null;
         stableUpgradeTimer = null;
     };
@@ -2558,9 +2561,23 @@ function configureAdaptiveHlsQuality(player, session) {
         applyPlayONHlsQualityMode(player);
 
         if ((playONSettings.qualityMode || "auto") !== "auto") return;
+
         const tuneQuality = () => {
             if (session !== playbackSession || hls !== player || video.paused) return;
             const buffer = getChannelBufferAheadSeconds();
+            const now = Date.now();
+
+            // Any weak buffer resets the continuous-stability window.
+            if (buffer < 9) {
+                stableSince = 0;
+                return;
+            }
+            if (!stableSince) stableSince = now;
+
+            // Do not raise the cap during the post-stall hold or before
+            // 30 seconds of continuously healthy buffering.
+            if (now < qualityHoldUntil || now - stableSince < 30000) return;
+
             const metric = getStreamMetric(currentAttemptURL) || {};
             const suggested = window.PlayONAutoTune?.recommendQualityCeiling(
                 player.levels,
@@ -2569,22 +2586,23 @@ function configureAdaptiveHlsQuality(player, session) {
                 buffer
             );
             if (suggested < 0) return;
+
             const current = Number.isInteger(player.autoLevelCapping)
                 ? player.autoLevelCapping
                 : player.currentLevel;
-            // Avoid quality oscillation: lower promptly under pressure; raise only with a healthy buffer.
-            if (buffer < 4 && suggested < current) {
+            if (Number.isInteger(current) && suggested > current && buffer >= 12) {
                 player.autoLevelEnabled = true;
                 player.autoLevelCapping = suggested;
-                console.info("PlayON Auto Tune: quality reduced for buffer protection.");
-            } else if (buffer >= 9 && suggested > current) {
+                console.info("PlayON Auto Tune: quality ceiling raised after 30s stable buffer.");
+            } else if (Number.isInteger(current) && suggested < current) {
                 player.autoLevelEnabled = true;
                 player.autoLevelCapping = suggested;
-                console.info("PlayON Auto Tune: quality ceiling raised using measured throughput.");
+                console.info("PlayON Auto Tune: quality reduced to protect buffer.");
             }
         };
+
         tuneQuality();
-        stableUpgradeTimer = window.setInterval(tuneQuality, 15000);
+        stableUpgradeTimer = window.setInterval(tuneQuality, 5000);
     };
 
     const manifestEvent = Hls.Events.MANIFEST_PARSED;
@@ -2597,25 +2615,41 @@ function configureAdaptiveHlsQuality(player, session) {
                 (playONSettings.qualityMode || "auto") !== "auto" ||
                 data.fatal || data.details !== Hls.ErrorDetails.BUFFER_STALLED_ERROR) return;
 
-            clearQualityTimers();
-            const current = player.levels[player.autoLevelCapping] || player.levels[player.currentLevel];
+            stableSince = 0;
+            qualityHoldUntil = Date.now() + 30000;
+            if (stallRecoveryTimer) clearTimeout(stallRecoveryTimer);
+
+            const levels = player.levels || [];
+            const currentIndex = Number.isInteger(player.autoLevelCapping)
+                ? player.autoLevelCapping
+                : player.currentLevel;
+            const current = levels[currentIndex] || levels[player.currentLevel];
             const currentHeight = Number(current?.height) || 1080;
-            const lower = player.levels
+            const lower = levels
                 .map((level, index) => ({ index, height: Number(level.height) || 0, bitrate: Number(level.bitrate) || 0 }))
                 .filter(level => level.height > 0 && level.height < currentHeight)
                 .sort((a, b) => b.height - a.height || b.bitrate - a.bitrate)[0];
+
             if (lower) {
                 player.autoLevelEnabled = true;
                 player.autoLevelCapping = lower.index;
-                console.warn("PlayON: Buffer stall detected; temporarily reducing quality ceiling to", lower.height || "lowest available", "p.");
+                console.warn("PlayON: Stall detected; immediately lowering quality ceiling to", lower.height, "p.");
+            } else if (Number.isInteger(currentIndex)) {
+                // Keep Auto ABR pinned at the current lowest known ceiling.
+                player.autoLevelEnabled = true;
+                player.autoLevelCapping = currentIndex;
             }
 
             stallRecoveryTimer = window.setTimeout(() => {
                 if (session !== playbackSession || hls !== player || video.paused) return;
-                if (getChannelBufferAheadSeconds() < 10) return;
+                const buffer = getChannelBufferAheadSeconds();
+                if (buffer < 12) return;
+                // Recovery never restores 1080p directly; the stable-window
+                // tuner may raise the cap later after another 30s of health.
                 const safe = getPlayONQualityLevel(player.levels, 720);
                 if (safe) player.autoLevelCapping = safe.index;
-                console.info("PlayON: Buffer recovered; cautiously restoring quality ceiling.");
+                stableSince = Date.now();
+                console.info("PlayON: Buffer recovered; ceiling restored to at most 720p.");
             }, 30000);
         });
     }
