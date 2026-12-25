@@ -2804,6 +2804,19 @@ function startChannelAttempt(index, session, streamUrl = null) {
         hls = player;
         configureAdaptiveHlsQuality(player, session);
 
+        // After a fallback, keep the decoder near the newest available HLS
+        // live window instead of continuing from an old buffered position.
+        if (Hls.Events.LEVEL_UPDATED) {
+            player.on(Hls.Events.LEVEL_UPDATED, () => {
+                catchUpHlsToLiveEdge(player, session);
+            });
+        }
+        if (Hls.Events.FRAG_BUFFERED) {
+            player.on(Hls.Events.FRAG_BUFFERED, () => {
+                catchUpHlsToLiveEdge(player, session);
+            });
+        }
+
         // Diagnostic-only milestones: measure HLS startup without changing playback behaviour.
         ["MEDIA_ATTACHED", "MANIFEST_LOADING", "MANIFEST_LOADED", "MANIFEST_PARSED", "LEVEL_LOADED", "FRAG_LOADING", "FRAG_LOADED", "BUFFER_APPENDED"].forEach(eventName => {
             const eventKey = Hls.Events[eventName];
@@ -3432,6 +3445,39 @@ function seekToLiveEdge() {
         }
     } catch (error) {
         console.debug(error);
+    }
+}
+
+/**
+ * Keep HLS playback close to the current live window after source recovery.
+ * Only jump when playback is materially behind; tiny live-window movement
+ * is left to hls.js so normal playback is not interrupted.
+ */
+function catchUpHlsToLiveEdge(player, session) {
+    if (
+        session !== playbackSession ||
+        !player ||
+        hls !== player ||
+        !Number.isFinite(player.liveSyncPosition) ||
+        !video.seekable ||
+        !video.seekable.length
+    ) return;
+
+    try {
+        const seekableEnd = video.seekable.end(video.seekable.length - 1);
+        const liveTarget = Math.min(player.liveSyncPosition, seekableEnd - 0.5);
+        if (!Number.isFinite(liveTarget) || liveTarget <= 0) return;
+
+        const behindBy = liveTarget - video.currentTime;
+        if (behindBy > 8) {
+            console.info("PlayON: HLS playback is behind live edge; catching up.", {
+                behindBySeconds: Math.round(behindBy),
+                target: liveTarget
+            });
+            video.currentTime = liveTarget;
+        }
+    } catch (error) {
+        console.debug("PlayON: Could not catch HLS playback up to live edge.", error);
     }
 }
 
