@@ -1051,7 +1051,7 @@ function parseM3U(data, playlistUrl, server) {
                     // This exact Ekattor HD Main Server URL is confirmed by the
                     // playlist owner as Akash Go; do not relabel other GPCDN URLs.
                     if (
-                        /ekattor\\s*hd/i.test(`${current.name} ${current.tvgName}`) &&
+                        /ekattor\s*hd/i.test(`${current.name} ${current.tvgName}`) &&
                         url.href === "https://nkafmbewiff.gpcdn.net/tile_1/master.m3u8"
                     ) {
                         sourceServer = "Akash Go";
@@ -1081,7 +1081,7 @@ function parseM3U(data, playlistUrl, server) {
             if (!current.streamUrls.includes(url.href)) current.streamUrls.push(url.href);
             if (!current.sourceServerMap[url.href]) {
                 const isEkattorAkashGo =
-                    /ekattor\\s*hd/i.test(`${current.name} ${current.tvgName}`) &&
+                    /ekattor\s*hd/i.test(`${current.name} ${current.tvgName}`) &&
                     url.href === "https://nkafmbewiff.gpcdn.net/tile_1/master.m3u8";
                 current.sourceServerMap[url.href] = isEkattorAkashGo ? "Akash Go" : server.name;
             }
