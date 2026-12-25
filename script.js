@@ -1257,7 +1257,11 @@ function prefetchNextChannelManifest(currentIndex) {
     const active = getActiveChannels();
     const position = active.findIndex(item => item.index === currentIndex);
     const next = position >= 0 ? channelList[active[position + 1]?.index] : null;
-    const url = next?.url;
+    // Warm the same highest-ranked source that channel selection will try.
+    // This preserves explicit STRONG -> MEDIUM -> SLOW -> WEAK ordering
+    // (including provider priority) instead of blindly warming channel.url.
+    const rankedUrls = next ? getChannelFallbackUrls(next) : [];
+    const url = rankedUrls[0] || next?.url;
 
     // MPEG-TS and unknown URLs are not prefetched.
     if (!url || getStreamFormat(url) !== "hls") return;
