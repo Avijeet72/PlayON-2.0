@@ -2518,10 +2518,11 @@ function getPlayONQualityLevel(levels, maxHeight) {
     );
 }
 
-function applyPlayONHlsQualityMode(player, mode = playONSettings.qualityMode || "auto") {
+function applyPlayONHlsQualityMode(player, mode = playONSettings.qualityMode || "auto", maxAutoHeight = 0) {
     if (!player || !Array.isArray(player.levels) || !player.levels.length) return;
     // Auto mode always begins conservatively: never above 720p.
-    const targetHeight = mode === "480p" ? 480 : mode === "720p" ? 720 : mode === "1080p" ? 1080 : 720;
+    const requestedHeight = mode === "480p" ? 480 : mode === "720p" ? 720 : mode === "1080p" ? 1080 : 720;
+    const targetHeight = mode === "auto" && maxAutoHeight > 0 ? Math.min(requestedHeight, maxAutoHeight) : requestedHeight;
     const target = getPlayONQualityLevel(player.levels, targetHeight);
     if (!target) return;
 
@@ -2541,6 +2542,11 @@ function applyPlayONHlsQualityMode(player, mode = playONSettings.qualityMode || 
 function configureAdaptiveHlsQuality(player, session) {
     if (!player || !window.Hls) return;
 
+    const activeChannel = channelList[currentAttemptIndex];
+    const activeServer = activeChannel?.sourceServerMap?.[currentAttemptURL] || activeChannel?.server || "";
+    const isAkashGo = Boolean(window.PlayONAutoTune?.isAkashGoSource?.(currentAttemptURL, activeServer));
+    const autoQualityMaxHeight = isAkashGo ? 480 : 720;
+
     let qualityReady = false;
     let stallRecoveryTimer = null;
     let stableUpgradeTimer = null;
@@ -2558,7 +2564,7 @@ function configureAdaptiveHlsQuality(player, session) {
         if (session !== playbackSession || hls !== player || qualityReady) return;
         if (!Array.isArray(player.levels) || !player.levels.length) return;
         qualityReady = true;
-        applyPlayONHlsQualityMode(player);
+        applyPlayONHlsQualityMode(player, playONSettings.qualityMode || "auto", autoQualityMaxHeight);
 
         if ((playONSettings.qualityMode || "auto") !== "auto") return;
 
@@ -2605,15 +2611,16 @@ function configureAdaptiveHlsQuality(player, session) {
                 buffer
             );
             if (suggested < 0) return;
+            const safeSuggested = isAkashGo ? (getPlayONQualityLevel(player.levels, 480)?.index ?? suggested) : suggested;
 
             const current = Number.isInteger(player.autoLevelCapping)
                 ? player.autoLevelCapping
                 : player.currentLevel;
-            if (Number.isInteger(current) && suggested > current && buffer >= 12) {
+            if (Number.isInteger(current) && safeSuggested > current && buffer >= 12) {
                 player.autoLevelEnabled = true;
-                player.autoLevelCapping = suggested;
+                player.autoLevelCapping = safeSuggested;
                 console.info("PlayON Auto Tune: quality ceiling raised after 30s stable buffer.");
-            } else if (Number.isInteger(current) && suggested < current) {
+            } else if (Number.isInteger(current) && safeSuggested < current) {
                 player.autoLevelEnabled = true;
                 player.autoLevelCapping = suggested;
                 console.info("PlayON Auto Tune: quality reduced to protect buffer.");
@@ -2665,7 +2672,7 @@ function configureAdaptiveHlsQuality(player, session) {
                 if (buffer < 12) return;
                 // Recovery never restores 1080p directly; the stable-window
                 // tuner may raise the cap later after another 30s of health.
-                const safe = getPlayONQualityLevel(player.levels, 720);
+                const safe = getPlayONQualityLevel(player.levels, autoQualityMaxHeight);
                 if (safe) player.autoLevelCapping = safe.index;
                 stableSince = Date.now();
                 console.info("PlayON: Buffer recovered; ceiling restored to at most 720p.");
