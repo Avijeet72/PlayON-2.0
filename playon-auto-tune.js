@@ -5,7 +5,7 @@
 (function (root) {
     "use strict";
 
-    const VERSION = "1.0.0";
+    const VERSION = "1.1.0";
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     const number = (value, fallback = 0) => {
         const parsed = Number(value);
@@ -26,6 +26,10 @@
     function isAynaSource(url, serverName) {
         return /ayna/i.test(String(serverName || "")) ||
             /aynaott|ayna/i.test(String(url || ""));
+    }
+
+    function isAkashGoSource(url, serverName) {
+        return /akash\\s*[-_]?\\s*go/i.test(String(serverName || "")) || /akash[-_]?go/i.test(String(url || ""));
     }
 
     function sourceScore(metric) {
@@ -56,15 +60,17 @@
         return unique.map((url, index) => {
             const tier = String(tiers[url] || "UNKNOWN").toUpperCase();
             const metric = typeof getMetric === "function" ? getMetric(url) : null;
-            const ayna = tier === "STRONG" && isAynaSource(url, servers[url]);
-            return { url, index, tier, ayna, score: sourceScore(metric) };
+            const ayna = isAynaSource(url, servers[url]);
+            const akashGo = isAkashGoSource(url, servers[url]);
+            return { url, index, tier, ayna, akashGo, score: sourceScore(metric) };
         }).sort((a, b) => {
-            // Never allow a lower validation tier to outrank a higher one.
+            // AynaOTT is primary; Akash Go is the designated backup. Dead stays last.
+            const providerRank = item => item.tier === "DEAD" ? 3 : item.ayna ? 0 : item.akashGo ? 1 : 2;
+            const providerDelta = providerRank(a) - providerRank(b);
+            if (providerDelta !== 0) return providerDelta;
             const tierOrder = ["STRONG", "MEDIUM", "SLOW", "WEAK", "UNCERTAIN", "UNKNOWN", "DEAD"];
             const tierDelta = tierOrder.indexOf(a.tier) - tierOrder.indexOf(b.tier);
             if (tierDelta !== 0) return (tierDelta < 0 ? -1 : 1);
-            // User's validated preference: Strong AynaOTT first within Strong tier.
-            if (a.ayna !== b.ayna) return a.ayna ? -1 : 1;
             const scoreDelta = b.score - a.score;
             return Math.abs(scoreDelta) > 0.08 ? scoreDelta : a.index - b.index;
         }).map(item => item.url);
@@ -108,6 +114,7 @@
         version: VERSION,
         getNetworkSnapshot,
         rankSources,
+        isAkashGoSource,
         recommendQualityCeiling
     });
 })(window);
