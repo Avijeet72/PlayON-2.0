@@ -21,6 +21,10 @@ const DEFAULT_SERVERS = [
             },
            {
                 url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/PlayON.m3u",
+                enabled: false
+            },
+           {
+                url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/AynaOTT-active.m3u",
                 enabled: true
             },
             {
