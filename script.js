@@ -178,7 +178,7 @@ function scheduleProlongedBufferRecovery() {
             video.currentTime > startTime + 0.25
         ) return;
 
-        console.warn("PlayON: Buffering made no progress for 5 seconds. Starting recovery.");
+        console.warn("PlayON: Buffering made no progress for 3 seconds. Starting recovery.");
         if (currentAttemptURL) {
             recordStreamFailure(currentAttemptURL);
             // A source that has stalled for the full recovery window should
@@ -186,7 +186,7 @@ function scheduleProlongedBufferRecovery() {
             sameUrlRetryUsed.add(currentAttemptURL);
         }
         tryNextFallback(watchedSession);
-    }, 5000);
+    }, 3000);
 }
 
 video.addEventListener("waiting", () => {
