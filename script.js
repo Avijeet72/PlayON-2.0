@@ -16,7 +16,7 @@ const DEFAULT_SERVERS = [
         enabled: true,
         urls: [
             {
-                url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/PlayON.m3u",
+                url: "https://playon-playlist-gateway.playon2.workers.dev/playlist?name=PlayON.m3u",
                 enabled: true
             },
             {
@@ -24,11 +24,11 @@ const DEFAULT_SERVERS = [
                 enabled: true
             },
             {
-                url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/temporay.m3u",
+                url: "https://playon-playlist-gateway.playon2.workers.dev/playlist?name=temporay.m3u",
                 enabled: true
             },
             {
-                url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/21dec26",
+                url: "https://playon-playlist-gateway.playon2.workers.dev/playlist?name=21dec26",
                 enabled: true
             }
         ]
@@ -36,27 +36,27 @@ const DEFAULT_SERVERS = [
     {
         name: "Server 2 - Bypass",
         enabled: true,
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Tvchit-active.m3u"
+        url: "https://playon-playlist-gateway.playon2.workers.dev/playlist?name=Tvchit-active.m3u"
     },
     {
         name: "Server 3 - BDIX",
         enabled: true,
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Bypass-3-active.m3u"
+        url: "https://playon-playlist-gateway.playon2.workers.dev/playlist?name=Bypass-3-active.m3u"
     },
     {
         name: "Server 4 - BD IPTV",
         enabled: true,
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/neoxinic-active.m3u"
+        url: "https://playon-playlist-gateway.playon2.workers.dev/playlist?name=neoxinic-active.m3u"
     },
     {
         name: "Server 5 - Multiple",
         enabled: true,
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/Rokonip.m3u"
+        url: "https://playon-playlist-gateway.playon2.workers.dev/playlist?name=Rokonip.m3u"
     },
     {
         name: "Server 6 - FreeHunter",
         enabled: true,
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/FreeHunter-active.m3u"
+        url: "https://playon-playlist-gateway.playon2.workers.dev/playlist?name=FreeHunter-active.m3u"
     },
     {
         name: "Server 7 - SHIPTV",
@@ -66,7 +66,7 @@ const DEFAULT_SERVERS = [
     {
         name: "Server 8 - Backup Server 4",
         enabled: true,
-        url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/backupserver4.m3u"
+        url: "https://playon-playlist-gateway.playon2.workers.dev/playlist?name=backupserver4.m3u"
     }
 ];
 
