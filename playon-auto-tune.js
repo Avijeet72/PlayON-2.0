@@ -29,7 +29,7 @@
     }
 
     function isAkashGoSource(url, serverName) {
-        return /akash\\s*[-_]?\\s*go/i.test(String(serverName || "")) || /akash[-_]?go/i.test(String(url || ""));
+        return /akash\s*[-_]?\s*go/i.test(String(serverName || "")) || /akash[-_]?go/i.test(String(url || ""));
     }
 
     function sourceScore(metric) {
