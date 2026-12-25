@@ -1202,13 +1202,38 @@ async function warmNextHlsMedia(url, signal) {
     const segmentResponse = await fetch(segmentURL.href, fetchOptions);
     if (!segmentResponse.ok) return;
 
-    // Bound background data use to 4 MB. If size is unknown, keep only the manifest warm.
-    const size = Number(segmentResponse.headers.get("content-length") || 0);
-    if (!size || size > 4 * 1024 * 1024) {
+    // Warm at most 4 MB of the next channel's first segment. Some IPTV
+    // CDNs omit Content-Length, so enforce the cap while streaming instead
+    // of skipping useful prefetches whenever the size header is unavailable.
+    const maxBytes = 4 * 1024 * 1024;
+    const declaredSize = Number(segmentResponse.headers.get("content-length") || 0);
+    if (declaredSize > maxBytes) {
         try { await segmentResponse.body?.cancel(); } catch (_) {}
         return;
     }
-    await segmentResponse.arrayBuffer();
+
+    if (!segmentResponse.body?.getReader) {
+        if (declaredSize > 0 && declaredSize <= maxBytes) {
+            await segmentResponse.arrayBuffer();
+        }
+        return;
+    }
+
+    const reader = segmentResponse.body.getReader();
+    let receivedBytes = 0;
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            receivedBytes += value?.byteLength || 0;
+            if (receivedBytes > maxBytes) {
+                await reader.cancel();
+                break;
+            }
+        }
+    } finally {
+        try { reader.releaseLock(); } catch (_) {}
+    }
 }
 
 function clearNextChannelManifestPrefetch() {
