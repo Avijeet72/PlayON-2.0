@@ -2579,12 +2579,13 @@ function configureAdaptiveHlsQuality(player, session) {
                 stableSince = 0;
                 if (buffer < 4) {
                     const metric = getStreamMetric(currentAttemptURL) || {};
-                    const safer = window.PlayONAutoTune?.recommendQualityCeiling(
+                    const suggestedSafer = window.PlayONAutoTune?.recommendQualityCeiling(
                         player.levels,
                         "auto",
                         Number(metric.throughputMbps) || 0,
                         buffer
                     );
+                    const safer = isAkashGo ? (getPlayONQualityLevel(player.levels, 480)?.index ?? suggestedSafer) : suggestedSafer;
                     const currentCap = Number.isInteger(player.autoLevelCapping)
                         ? player.autoLevelCapping
                         : player.currentLevel;
@@ -2622,7 +2623,7 @@ function configureAdaptiveHlsQuality(player, session) {
                 console.info("PlayON Auto Tune: quality ceiling raised after 30s stable buffer.");
             } else if (Number.isInteger(current) && safeSuggested < current) {
                 player.autoLevelEnabled = true;
-                player.autoLevelCapping = suggested;
+                player.autoLevelCapping = safeSuggested;
                 console.info("PlayON Auto Tune: quality reduced to protect buffer.");
             }
         };
@@ -2675,7 +2676,7 @@ function configureAdaptiveHlsQuality(player, session) {
                 const safe = getPlayONQualityLevel(player.levels, autoQualityMaxHeight);
                 if (safe) player.autoLevelCapping = safe.index;
                 stableSince = Date.now();
-                console.info("PlayON: Buffer recovered; ceiling restored to at most 720p.");
+                console.info("PlayON: Buffer recovered; ceiling restored to at most", autoQualityMaxHeight, "p.");
             }, 30000);
         });
     }
