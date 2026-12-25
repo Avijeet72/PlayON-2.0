@@ -68,7 +68,7 @@ const DEFAULT_SERVERS = [
     },
    {
         name: "Server 7 - Temporary",
-        enabled: true,
+        enabled: false,
         url: "https://raw.githubusercontent.com/Avijeet72/my-playlist/refs/heads/main/temporay.m3u"
     },
     {
