@@ -2567,9 +2567,28 @@ function configureAdaptiveHlsQuality(player, session) {
             const buffer = getChannelBufferAheadSeconds();
             const now = Date.now();
 
-            // Any weak buffer resets the continuous-stability window.
+            // A critically low buffer triggers a quality downgrade immediately.
+            // Any buffer below the healthy threshold resets the upgrade window.
             if (buffer < 9) {
                 stableSince = 0;
+                if (buffer < 4) {
+                    const metric = getStreamMetric(currentAttemptURL) || {};
+                    const safer = window.PlayONAutoTune?.recommendQualityCeiling(
+                        player.levels,
+                        "auto",
+                        Number(metric.throughputMbps) || 0,
+                        buffer
+                    );
+                    const currentCap = Number.isInteger(player.autoLevelCapping)
+                        ? player.autoLevelCapping
+                        : player.currentLevel;
+                    if (Number.isInteger(safer) && safer >= 0 &&
+                        Number.isInteger(currentCap) && safer < currentCap) {
+                        player.autoLevelEnabled = true;
+                        player.autoLevelCapping = safer;
+                        console.warn("PlayON Auto Tune: critically low buffer; lowering quality ceiling.");
+                    }
+                }
                 return;
             }
             if (!stableSince) stableSince = now;
