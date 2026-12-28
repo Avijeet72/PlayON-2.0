@@ -133,7 +133,13 @@ class MainActivity : ComponentActivity() {
         }
         controlsOverlay.addView(playPauseButton, LinearLayout.LayoutParams(dp(92), dp(92)).apply { leftMargin = dp(28); rightMargin = dp(28) })
         controlsOverlay.addView(navControl("⏭") { playRelative(1); revealControls() }, LinearLayout.LayoutParams(dp(64), dp(64)))
-        stage.addView(controlsOverlay, android.widget.FrameLayout.LayoutParams(-1, dp(112), Gravity.CENTER))
+        val navigationParams = android.widget.FrameLayout.LayoutParams(-1, dp(112), Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+        stage.addView(controlsOverlay, navigationParams)
+        // Position from measured player bounds after layout.
+        stage.doOnLayout {
+            controlsOverlay.y = (stage.height - controlsOverlay.height) / 2f
+            controlsOverlay.bringToFront()
+        }
         stage.setOnClickListener { toggleControls() }
         playerView.setOnClickListener { toggleControls() }
         controlsOverlay.visibility = View.VISIBLE
@@ -167,6 +173,7 @@ class MainActivity : ComponentActivity() {
         sizingControls.addView(sizingButton("Fit", AspectRatioFrameLayout.RESIZE_MODE_FIT, true))
         sizingControls.addView(sizingButton("Stretch", AspectRatioFrameLayout.RESIZE_MODE_FILL, false))
         stage.addView(sizingControls, android.widget.FrameLayout.LayoutParams(-2, dp(42), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(8) })
+        sizingControls.bringToFront()
 
         stage.addView(button("⛶", 22, teal) { toggleFullscreen() }.apply {
             background = rounded(0xEE07131B.toInt(), 12, 0xFF28717B.toInt(), 1)
