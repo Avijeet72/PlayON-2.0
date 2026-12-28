@@ -90,8 +90,17 @@ class PlaylistRepository {
                 if (result.channels.isEmpty()) continue
                 successfulFeeds++
                 result.channels.forEach { candidate ->
-                    val targetIndex = indexByName[canonicalName(candidate.name)] ?: return@forEach
-                    val target = merged[targetIndex]
+                    val key = canonicalName(candidate.name)
+                    var targetIndex = indexByName[key]
+                    // SA TV is absent from the master; recover it from a validated backup feed.
+                    if (targetIndex == null && key == "satv") {
+                        val added = candidate.copy(name = "SA TV")
+                        merged.add(added)
+                        targetIndex = merged.lastIndex
+                        indexByName[key] = targetIndex
+                        seenUrls[targetIndex] = added.streamSources.map { it.url }.toMutableSet()
+                    }
+                    targetIndex ?: return@forEach
                     val known = seenUrls.getValue(targetIndex)
                     candidate.streamSources.forEach { source ->
                         if (source.url !in known && !source.tier.equals("DEAD", true) &&
@@ -99,18 +108,18 @@ class PlaylistRepository {
                             known.add(source.url)
                             val provider = source.provider.takeIf { it.isNotBlank() && it != "Unknown" }
                                 ?: result.feed.name
-                            target.streamSources.toMutableList().also { list ->
-                                list.add(source.copy(provider = provider))
-                                val ordered = list.withIndex().sortedWith(
-                                    compareBy<IndexedValue<StreamSource>> { tierRank(it.value.tier) }
-                                        .thenBy { providerRank(it.value.provider) }
-                                        .thenBy { it.index }
-                                ).map { it.value }
-                                merged[targetIndex] = target.copy(
-                                    streamUrls = ordered.map { it.url },
-                                    streamSources = ordered
-                                )
-                            }
+                            val current = merged[targetIndex]
+                            val list = current.streamSources.toMutableList()
+                            list.add(source.copy(provider = provider))
+                            val ordered = list.withIndex().sortedWith(
+                                compareBy<IndexedValue<StreamSource>> { tierRank(it.value.tier) }
+                                    .thenBy { providerRank(it.value.provider) }
+                                    .thenBy { it.index }
+                            ).map { it.value }
+                            merged[targetIndex] = current.copy(
+                                streamUrls = ordered.map { it.url },
+                                streamSources = ordered
+                            )
                             addedSources++
                         }
                     }
@@ -247,7 +256,7 @@ class PlaylistRepository {
     }
 
     private fun attribute(line: String, key: String): String? {
-        val regex = Regex(Regex.escape(key) + """\\s*=\\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE)
+        val regex = Regex(Regex.escape(key) + """\s*=\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE)
         return regex.find(line)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
     }
 
