@@ -2,7 +2,8 @@ package com.playon.app
 
 import android.content.Context
 import android.net.Uri
-import androidx.media3.common.C
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -16,33 +17,31 @@ import androidx.media3.ui.PlayerView
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
-class NativePlaybackEngine(
-    context: Context,
-    private val playerView: PlayerView,
-    private val onStatus: (String) -> Unit
-) {
+class NativePlaybackEngine(context: Context, private val playerView: PlayerView, private val onStatus: (String) -> Unit) {
     private val appContext = context.applicationContext
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
-    private val dataSource = DefaultDataSource.Factory(
-        appContext,
-        OkHttpDataSource.Factory(httpClient).setUserAgent("PlayON-Android/2.0")
-    )
+    private val handler = Handler(Looper.getMainLooper())
+    private val httpClient = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
+    private val dataSource = DefaultDataSource.Factory(appContext,
+        OkHttpDataSource.Factory(httpClient).setUserAgent("PlayON-Android/2.0"))
     private val loadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(1_500, 12_000, 500, 1_500)
-        .setPrioritizeTimeOverSizeThresholds(true)
-        .build()
-    private val player = ExoPlayer.Builder(appContext)
-        .setLoadControl(loadControl)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
-        .build()
+        .setPrioritizeTimeOverSizeThresholds(true).build()
+    private val player = ExoPlayer.Builder(appContext).setLoadControl(loadControl)
+        .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource)).build()
 
     private var activeChannel: TvChannel? = null
+    private var orderedSources: List<StreamSource> = emptyList()
     private var sourceIndex = 0
-    private var isTryingFallback = false
+    private var session = 0
+    private var fallbackCount = 0
+    private var lastFailureReason = ""
+    private var released = false
+    private val watchdog = Runnable {
+        if (!released && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
+            moveToNextSource("No playback progress within timeout")
+        }
+    }
 
     init {
         playerView.player = player
@@ -51,74 +50,97 @@ class NativePlaybackEngine(
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
-                    Player.STATE_BUFFERING -> onStatus("Buffering…")
-                    Player.STATE_READY -> {
-                        val channel = activeChannel?.name ?: "Live TV"
-                        onStatus("Playing • $channel • Source ${sourceIndex + 1}/${activeChannel?.streamUrls?.size ?: 1}")
-                        isTryingFallback = false
-                    }
+                    Player.STATE_BUFFERING -> { onStatus("Buffering • " + sourceLabel()); scheduleWatchdog() }
+                    Player.STATE_READY -> { handler.removeCallbacks(watchdog); onStatus("Ready • " + (activeChannel?.name ?: "Live TV") + " • " + sourceLabel()) }
                     Player.STATE_ENDED -> onStatus("Stream ended")
                 }
             }
-
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                val channel = activeChannel?.name ?: "Live TV"
                 if (isPlaying) {
-                    onStatus("Playing • $channel • Source ${sourceIndex + 1}/${activeChannel?.streamUrls?.size ?: 1}")
-                }
+                    handler.removeCallbacks(watchdog)
+                    onStatus("Playing • " + (activeChannel?.name ?: "Live TV") + " • " + sourceLabel())
+                } else if (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) scheduleWatchdog()
             }
-
-            override fun onPlayerError(error: PlaybackException) {
-                val sources = activeChannel?.streamUrls.orEmpty()
-                if (sourceIndex + 1 < sources.size) {
-                    sourceIndex++
-                    isTryingFallback = true
-                    onStatus("Source failed • Trying backup ${sourceIndex + 1}/${sources.size}")
-                    startCurrentSource()
-                } else {
-                    onStatus("Unable to play this channel: ${error.errorCodeName}")
-                }
-            }
+            override fun onPlayerError(error: PlaybackException) { moveToNextSource(error.errorCodeName) }
         })
     }
 
     fun play(channel: TvChannel) {
-        val sources = channel.streamUrls.filter { it.startsWith("http://") || it.startsWith("https://") }
-        if (sources.isEmpty()) {
-            onStatus("No playable source found")
-            return
-        }
-        activeChannel = channel.copy(streamUrls = sources)
-        sourceIndex = 0
-        isTryingFallback = false
-        startCurrentSource()
+        session++
+        handler.removeCallbacks(watchdog)
+        val raw = if (channel.streamSources.isNotEmpty()) channel.streamSources else channel.streamUrls.map { StreamSource(it) }
+        orderedSources = raw.filter { it.url.startsWith("http://") || it.url.startsWith("https://") }
+            .filterNot { it.tier.equals("DEAD", true) || it.tier.equals("UNCERTAIN", true) }
+            .withIndex().sortedWith(compareBy<IndexedValue<StreamSource>> { tierRank(it.value.tier) }
+                .thenBy { providerRank(it.value.provider) }.thenBy { it.index }).map { it.value }
+        activeChannel = channel.copy(streamUrls = orderedSources.map { it.url }, streamSources = orderedSources)
+        sourceIndex = 0; fallbackCount = 0; lastFailureReason = ""
+        if (orderedSources.isEmpty()) { onStatus("No verified playable source found"); return }
+        startCurrentSource(session)
     }
 
-    private fun startCurrentSource() {
-        val url = activeChannel?.streamUrls?.getOrNull(sourceIndex) ?: return
-        val uri = Uri.parse(url)
-        val path = uri.path.orEmpty().lowercase()
-        val item = MediaItem.Builder().setUri(uri)
+    private fun startCurrentSource(expectedSession: Int) {
+        if (released || expectedSession != session) return
+        val source = orderedSources.getOrNull(sourceIndex) ?: return
+        handler.removeCallbacks(watchdog)
+        val path = Uri.parse(source.url).path.orEmpty().lowercase()
+        val item = MediaItem.Builder().setUri(Uri.parse(source.url))
         if (path.endsWith(".m3u8")) item.setMimeType("application/x-mpegURL")
         if (path.endsWith(".mpd")) item.setMimeType("application/dash+xml")
-        if (!path.endsWith(".mpd")) {
-            item.setLiveConfiguration(
-                MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(2_000L).build()
-            )
-        }
+        if (!path.endsWith(".mpd")) item.setLiveConfiguration(
+            MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(2_000L).build())
+        onStatus("Trying " + sourceLabel() + " • " + (sourceIndex + 1) + "/" + orderedSources.size)
         player.stop()
         player.setMediaItem(item.build())
         player.prepare()
         player.playWhenReady = true
+        scheduleWatchdog()
     }
 
-    fun isPlaying(): Boolean = player.isPlaying
-    fun pause() = player.pause()
+    private fun scheduleWatchdog() {
+        handler.removeCallbacks(watchdog)
+        if (player.playWhenReady && sourceIndex < orderedSources.lastIndex) handler.postDelayed(watchdog, FALLBACK_TIMEOUT_MS)
+    }
+
+    private fun moveToNextSource(reason: String) {
+        if (released) return
+        if (sourceIndex >= orderedSources.lastIndex) {
+            lastFailureReason = reason
+            handler.removeCallbacks(watchdog)
+            onStatus("All " + orderedSources.size + " sources failed • " + reason)
+            return
+        }
+        fallbackCount++; lastFailureReason = reason; sourceIndex++
+        onStatus("Source failed • Trying " + sourceLabel() + " • Fallback " + fallbackCount)
+        startCurrentSource(session)
+    }
+
+    private fun sourceLabel(): String {
+        val source = orderedSources.getOrNull(sourceIndex) ?: return "No source"
+        return source.provider + " " + source.tier
+    }
+    fun currentSourceProvider() = orderedSources.getOrNull(sourceIndex)?.provider ?: "Unknown"
+    fun currentSourceTier() = orderedSources.getOrNull(sourceIndex)?.tier ?: "UNKNOWN"
+    fun currentSourceIndex() = sourceIndex
+    fun totalSources() = orderedSources.size
+    fun fallbackAttempts() = fallbackCount
+    fun failureReason() = lastFailureReason
+    fun isPlaying() = player.isPlaying
+    fun pause() { handler.removeCallbacks(watchdog); player.pause() }
     fun resume() = player.play()
     fun release() {
-        playerView.player = null
-        player.release()
-        httpClient.dispatcher.executorService.shutdown()
-        httpClient.connectionPool.evictAll()
+        released = true; handler.removeCallbacks(watchdog)
+        playerView.player = null; player.release()
+        httpClient.dispatcher.executorService.shutdown(); httpClient.connectionPool.evictAll()
     }
+
+    private fun tierRank(tier: String) = when (tier.uppercase()) {
+        "STRONG" -> 0; "MEDIUM" -> 1; "SLOW" -> 2; "WEAK" -> 3; else -> 4
+    }
+    private fun providerRank(provider: String) = when {
+        provider.contains("ayna", true) -> 0
+        provider.contains("akash", true) -> 2
+        else -> 1
+    }
+    companion object { private const val FALLBACK_TIMEOUT_MS = 8_000L }
 }
