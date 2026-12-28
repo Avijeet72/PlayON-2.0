@@ -176,6 +176,12 @@ class MainActivity : ComponentActivity() {
         sizingControls.addView(sizingButton("Full", AspectRatioFrameLayout.RESIZE_MODE_ZOOM, false))
         sizingControls.addView(sizingButton("Fit", AspectRatioFrameLayout.RESIZE_MODE_FIT, true))
         sizingControls.addView(sizingButton("Stretch", AspectRatioFrameLayout.RESIZE_MODE_FILL, false))
+        playerStage.addView(button("⛶", 22, teal) { toggleFullscreen() }.apply {
+            background = rounded(0xEE07131B.toInt(), 12, 0xFF28717B.toInt(), 1)
+            elevation = dp(14).toFloat()
+        }, android.widget.FrameLayout.LayoutParams(dp(46), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(8); bottomMargin = dp(8) })
+        normalStageParams = LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(4) }
+        pageContainer.addView(playerStage, normalStageParams)
         // Keep Full / Fit / Stretch below the video, not over the picture.
         pageContainer.addView(sizingControls, LinearLayout.LayoutParams(-2, dp(42)).apply {
             gravity = Gravity.CENTER_HORIZONTAL
@@ -183,12 +189,6 @@ class MainActivity : ComponentActivity() {
             bottomMargin = dp(2)
         })
 
-        playerStage.addView(button("⛶", 22, teal) { toggleFullscreen() }.apply {
-            background = rounded(0xEE07131B.toInt(), 12, 0xFF28717B.toInt(), 1)
-            elevation = dp(14).toFloat()
-        }, android.widget.FrameLayout.LayoutParams(dp(46), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(8); bottomMargin = dp(8) })
-        normalStageParams = LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(4) }
-        pageContainer.addView(playerStage, normalStageParams)
 
         val current = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val currentText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
