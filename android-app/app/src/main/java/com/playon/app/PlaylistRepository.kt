@@ -1,24 +1,43 @@
 package com.playon.app
 
+import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
 
 class PlaylistRepository {
-    fun load(playlistUrl: String): List<TvChannel> {
+    fun load(playlistUrl: String): List<TvChannel> = refresh(null, playlistUrl)
+
+    fun loadCached(context: Context, playlistUrl: String): List<TvChannel> {
+        val cached = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
+            .getString(cacheKey(playlistUrl), null) ?: return emptyList()
+        return parse(cached.lineSequence().toList(), playlistUrl)
+    }
+
+    fun refresh(context: Context?, playlistUrl: String): List<TvChannel> {
         val connection = (URL(playlistUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 12_000
-            readTimeout = 35_000
+            connectTimeout = 8_000
+            readTimeout = 20_000
             requestMethod = "GET"
             setRequestProperty("User-Agent", "PlayON-Android/2.0")
             setRequestProperty("Accept", "*/*")
             instanceFollowRedirects = true
         }
-        try {
+        val text = try {
             val status = connection.responseCode
             if (status !in 200..299) error("Playlist server returned HTTP $status")
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { parse(it.readLines(), playlistUrl) }
+            connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } finally { connection.disconnect() }
+        val parsed = parse(text.lineSequence().toList(), playlistUrl)
+        if (parsed.isEmpty()) error("Playlist contains no playable channels")
+        if (context != null) {
+            val saved = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
+                .edit().putString(cacheKey(playlistUrl), text).commit()
+            if (!saved) error("Could not save playlist cache")
+        }
+        return parsed
     }
+
+    private fun cacheKey(url: String) = "playlist_${url.hashCode()}"
 
     private fun parse(lines: List<String>, playlistUrl: String): List<TvChannel> {
         val channels = mutableListOf<TvChannel>()
