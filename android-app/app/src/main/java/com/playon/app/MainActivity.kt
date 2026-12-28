@@ -110,23 +110,64 @@ class MainActivity : ComponentActivity() {
         }
         stage.addView(playerView, android.widget.FrameLayout.LayoutParams(-1, -1))
         controlsOverlay = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                intArrayOf(0xCC000000.toInt(), 0x00000000))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x00000000, 0x55000000, 0x00000000))
+            isClickable = false
         }
-        controlsOverlay.addView(button("‹", 30, teal) { playRelative(-1); revealControls() }, LinearLayout.LayoutParams(dp(58), dp(62)))
-        playPauseButton = button("▶", 25, Color.BLACK) {
+        val previousButton = button("|◀", 23, teal) { playRelative(-1); revealControls() }.apply {
+            background = rounded(0xE6101B2B.toInt(), 40, 0xFF159CB4.toInt(), 2)
+        }
+        controlsOverlay.addView(previousButton, LinearLayout.LayoutParams(dp(58), dp(58)))
+        playPauseButton = button("▶", 34, Color.BLACK) {
             if (playback.isPlaying()) playback.pause() else playback.resume()
             playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
             revealControls()
-        }.apply { background = rounded(0xFFFFC400.toInt(), 40) }
+        }.apply {
+            background = rounded(0xFFFFC400.toInt(), 48, 0xFFFFE08A.toInt(), 2)
+        }
         controlsOverlay.addView(playPauseButton,
-            LinearLayout.LayoutParams(dp(66), dp(66)).apply { leftMargin = dp(20); rightMargin = dp(20) })
-        controlsOverlay.addView(button("›", 30, teal) { playRelative(1); revealControls() }, LinearLayout.LayoutParams(dp(58), dp(62)))
-        stage.addView(controlsOverlay, android.widget.FrameLayout.LayoutParams(-1, dp(82), Gravity.BOTTOM))
+            LinearLayout.LayoutParams(dp(86), dp(86)).apply { leftMargin = dp(26); rightMargin = dp(26) })
+        val nextButton = button("▶|", 23, teal) { playRelative(1); revealControls() }.apply {
+            background = rounded(0xE6101B2B.toInt(), 40, 0xFF159CB4.toInt(), 2)
+        }
+        controlsOverlay.addView(nextButton, LinearLayout.LayoutParams(dp(58), dp(58)))
+        stage.addView(controlsOverlay, android.widget.FrameLayout.LayoutParams(
+            -1, -2, Gravity.CENTER
+        ))
         stage.setOnClickListener { toggleControls() }
         playerView.setOnClickListener { toggleControls() }
         controlsOverlay.visibility = View.VISIBLE
+
+        // Persistent display sizing controls, kept inside the player at its lower edge.
+        val sizingControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = rounded(0xB907111B.toInt(), 18)
+            setPadding(dp(5), dp(2), dp(5), dp(2))
+        }
+        fun sizingButton(text: String, mode: Int, selected: Boolean) =
+            button(text, 10, if (selected) Color.BLACK else white) {
+                playerView.resizeMode = mode
+                sizingControls.tag = mode
+                for (i in 0 until sizingControls.childCount) {
+                    val item = sizingControls.getChildAt(i) as TextView
+                    val active = item.text == text
+                    item.setTextColor(if (active) Color.BLACK else white)
+                    item.background = rounded(if (active) 0xFFFFC400.toInt() else Color.TRANSPARENT, 12)
+                }
+            }.apply {
+                background = rounded(if (selected) 0xFFFFC400.toInt() else Color.TRANSPARENT, 12)
+                setPadding(dp(10), dp(5), dp(10), dp(5))
+            }
+        sizingControls.addView(sizingButton("Full", AspectRatioFrameLayout.RESIZE_MODE_ZOOM, false))
+        sizingControls.addView(sizingButton("Fit", AspectRatioFrameLayout.RESIZE_MODE_FIT, true))
+        sizingControls.addView(sizingButton("Stretch", AspectRatioFrameLayout.RESIZE_MODE_FILL, false))
+        stage.addView(sizingControls, android.widget.FrameLayout.LayoutParams(
+            -2, dp(30), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply { bottomMargin = dp(7) })
+
         stage.addView(button("⛶", 22, teal) { toggleFullscreen() }.apply {
             background = rounded(0xDD07131B.toInt(), 10)
         }, android.widget.FrameLayout.LayoutParams(dp(46), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply {
