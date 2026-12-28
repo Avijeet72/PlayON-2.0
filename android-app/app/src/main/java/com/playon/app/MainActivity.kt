@@ -45,10 +45,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var fullscreenButton: TextView
     private val controlsHandler = Handler(Looper.getMainLooper())
     private val hideControls = Runnable {
-        if (playbackReady()) {
-            if (::controlsOverlay.isInitialized) controlsOverlay.visibility = View.GONE
-            if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.GONE
-        }
+        if (::controlsOverlay.isInitialized) controlsOverlay.visibility = View.GONE
+        if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.GONE
     }
     private lateinit var playPauseButton: TextView
     private lateinit var status: TextView
@@ -614,17 +612,15 @@ class MainActivity : ComponentActivity() {
         controlsOverlay.visibility = View.VISIBLE
         if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.VISIBLE
         controlsHandler.removeCallbacks(hideControls)
-        if (playbackReady()) controlsHandler.postDelayed(hideControls, 3_000)
+        controlsHandler.postDelayed(hideControls, 3_000)
     }
 
     private fun toggleControls() {
         if (!::controlsOverlay.isInitialized) return
         if (controlsOverlay.visibility == View.VISIBLE || (::fullscreenButton.isInitialized && fullscreenButton.visibility == View.VISIBLE)) {
             controlsHandler.removeCallbacks(hideControls)
-            if (playbackReady()) {
-                controlsOverlay.visibility = View.GONE
-                if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.GONE
-            }
+            controlsOverlay.visibility = View.GONE
+            if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.GONE
         } else revealControls()
     }
 
