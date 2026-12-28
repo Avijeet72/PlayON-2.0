@@ -16,58 +16,73 @@ class PlaylistRepository {
         try {
             val status = connection.responseCode
             if (status !in 200..299) error("Playlist server returned HTTP $status")
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                parse(reader.readLines())
-            }
-        } finally {
-            connection.disconnect()
-        }
+            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { parse(it.readLines(), playlistUrl) }
+        } finally { connection.disconnect() }
     }
 
-    private fun parse(lines: List<String>): List<TvChannel> {
+    private fun parse(lines: List<String>, playlistUrl: String): List<TvChannel> {
         val channels = mutableListOf<TvChannel>()
         var name = ""
         var logo: String? = null
         var group = "All channels"
         var tvgId: String? = null
-        val sources = mutableListOf<String>()
+        val sources = mutableListOf<StreamSource>()
+        var pendingTier = "UNKNOWN"
+        var pendingProvider = "Unknown"
+
+        fun addSource(raw: String, tier: String, provider: String) {
+            val value = raw.trim()
+            if (!value.startsWith("http://", true) && !value.startsWith("https://", true)) return
+            if (tier == "DEAD" || tier == "UNCERTAIN") return
+            val resolved = try { URL(URL(playlistUrl), value).toString() } catch (_: Exception) { return }
+            if (sources.none { it.url == resolved }) sources += StreamSource(resolved, tier, provider.ifBlank { "Unknown" })
+        }
 
         fun finishChannel() {
             if (name.isNotBlank() && sources.isNotEmpty()) {
-                channels += TvChannel(
-                    name = name,
-                    streamUrls = sources.distinct(),
-                    logoUrl = logo,
-                    group = group,
-                    tvgId = tvgId
-                )
+                val ordered = sources.withIndex().sortedWith(
+                    compareBy<IndexedValue<StreamSource>> { tierRank(it.value.tier) }
+                        .thenBy { providerRank(it.value.provider) }.thenBy { it.index }
+                ).map { it.value }
+                channels += TvChannel(name, ordered.map { it.url }, logo, group, tvgId, ordered)
             }
-            name = ""
-            logo = null
-            group = "All channels"
-            tvgId = null
-            sources.clear()
+            name = ""; logo = null; group = "All channels"; tvgId = null
+            sources.clear(); pendingTier = "UNKNOWN"; pendingProvider = "Unknown"
         }
 
         for (raw in lines) {
             val line = raw.trim().removePrefix("\uFEFF")
             when {
-                line.startsWith("#EXTINF", ignoreCase = true) -> {
+                line.startsWith("#EXTINF", true) -> {
                     finishChannel()
-                    name = line.substringAfterLast(',', "").trim().ifBlank {
-                        attribute(line, "tvg-name") ?: "Unknown channel"
-                    }
+                    name = line.substringAfterLast(',', "").trim().ifBlank { attribute(line, "tvg-name") ?: "Unknown channel" }
                     logo = attribute(line, "tvg-logo")
                     group = attribute(line, "group-title") ?: "All channels"
                     tvgId = attribute(line, "tvg-id")
                 }
-                line.startsWith("#PLAYON-SOURCE:", ignoreCase = true) && name.isNotBlank() -> {
-                    val directive = line.substringAfter(':', "").trim()
-                    val candidate = directive.substringAfter('|', directive).trim()
-                    addUrl(candidate, sources)
+                line.startsWith("#PLAYON-SOURCE-TIER:", true) && name.isNotBlank() -> {
+                    val parts = line.substringAfter(':').split("|").map { it.trim() }
+                    pendingTier = parts.firstOrNull()?.uppercase()?.takeIf {
+                        it in setOf("STRONG", "MEDIUM", "SLOW", "WEAK", "UNCERTAIN", "DEAD")
+                    } ?: "UNKNOWN"
+                    pendingProvider = parts.firstOrNull { it.startsWith("server=", true) }
+                        ?.substringAfter('=')?.trim().orEmpty().ifBlank { "Unknown" }
                 }
-                line.startsWith("http://", true) || line.startsWith("https://", true) -> {
-                    if (name.isNotBlank()) addUrl(line, sources)
+                line.startsWith("#PLAYON-SOURCE:", true) && name.isNotBlank() -> {
+                    val directive = line.substringAfter(':').trim()
+                    val match = Regex("^(STRONG|MEDIUM|SLOW|WEAK|UNCERTAIN|DEAD)\\s+(.+)$", RegexOption.IGNORE_CASE).find(directive)
+                    if (match != null) addSource(match.groupValues[2], match.groupValues[1].uppercase(), pendingProvider)
+                    else {
+                        val separator = directive.indexOf('|')
+                        if (separator > 0) addSource(directive.substring(separator + 1), pendingTier,
+                            directive.substring(0, separator).trim().ifBlank { pendingProvider })
+                    }
+                    pendingTier = "UNKNOWN"; pendingProvider = "Unknown"
+                }
+                line.startsWith("#") -> Unit
+                (line.startsWith("http://", true) || line.startsWith("https://", true)) && name.isNotBlank() -> {
+                    addSource(line, pendingTier, pendingProvider)
+                    pendingTier = "UNKNOWN"; pendingProvider = "Unknown"
                 }
             }
         }
@@ -75,13 +90,14 @@ class PlaylistRepository {
         return channels
     }
 
-    private fun addUrl(value: String, target: MutableList<String>) {
-        val candidate = value.trim()
-        if ((candidate.startsWith("https://", true) || candidate.startsWith("http://", true)) &&
-            candidate !in target
-        ) target += candidate
+    private fun tierRank(tier: String) = when (tier.uppercase()) {
+        "STRONG" -> 0; "MEDIUM" -> 1; "SLOW" -> 2; "WEAK" -> 3; else -> 4
     }
-
+    private fun providerRank(provider: String) = when {
+        provider.contains("ayna", true) -> 0
+        provider.contains("akash", true) -> 2
+        else -> 1
+    }
     private fun attribute(line: String, key: String): String? {
         val regex = Regex(Regex.escape(key) + """\s*=\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE)
         return regex.find(line)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
