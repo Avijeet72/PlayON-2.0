@@ -424,7 +424,8 @@ class MainActivity : ComponentActivity() {
     private fun toggleFullscreen() {
         if (!::rootContainer.isInitialized || !::pageContainer.isInitialized || !::playerStage.isInitialized) return
         if (!fullscreen) {
-            // Expand only the video stage; do not rotate the whole app/page.
+            // Fullscreen is landscape and contains only the native video stage.
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             pageContainer.removeView(playerStage)
             pageContainer.visibility = View.GONE
             rootContainer.addView(playerStage, LinearLayout.LayoutParams(-1, -1))
@@ -437,6 +438,7 @@ class MainActivity : ComponentActivity() {
             pageContainer.visibility = View.VISIBLE
             fullscreen = false
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
 
