@@ -139,7 +139,6 @@ class MainActivity : ComponentActivity() {
         stage.post {
             controlsOverlay.y = (stage.height - controlsOverlay.height) / 2f
             controlsOverlay.bringToFront()
-            sizingControls.bringToFront()
         }
         stage.setOnClickListener { toggleControls() }
         playerView.setOnClickListener { toggleControls() }
