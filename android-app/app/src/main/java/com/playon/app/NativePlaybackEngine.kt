@@ -61,6 +61,13 @@ class NativePlaybackEngine(
                 }
             }
 
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                val channel = activeChannel?.name ?: "Live TV"
+                if (isPlaying) {
+                    onStatus("Playing • $channel • Source ${sourceIndex + 1}/${activeChannel?.streamUrls?.size ?: 1}")
+                }
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 val sources = activeChannel?.streamUrls.orEmpty()
                 if (sourceIndex + 1 < sources.size) {
