@@ -10,6 +10,8 @@ import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -24,10 +26,17 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         .readTimeout(15, TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
     private val dataSource = DefaultDataSource.Factory(appContext,
         OkHttpDataSource.Factory(httpClient).setUserAgent("PlayON-Android/2.0"))
+    private val bandwidthMeter = DefaultBandwidthMeter.Builder(appContext).build()
+    private val trackSelector = DefaultTrackSelector(appContext).apply {
+        setParameters(buildUponParameters().setMaxVideoSize(1280, 720).build())
+    }
     private val loadControl = DefaultLoadControl.Builder()
-        .setBufferDurationsMs(1_500, 12_000, 500, 1_500)
+        .setBufferDurationsMs(2_000, 25_000, 1_000, 2_500)
         .setPrioritizeTimeOverSizeThresholds(true).build()
-    private val player = ExoPlayer.Builder(appContext).setLoadControl(loadControl)
+    private val player = ExoPlayer.Builder(appContext)
+        .setBandwidthMeter(bandwidthMeter)
+        .setTrackSelector(trackSelector)
+        .setLoadControl(loadControl)
         .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource)).build()
 
     private var activeChannel: TvChannel? = null
@@ -37,6 +46,30 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     private var fallbackCount = 0
     private var lastFailureReason = ""
     private var released = false
+    private var stablePlaybackSinceMs = 0L
+    private var qualityRaisedTo1080 = false
+    private val qualityMonitor = object : Runnable {
+        override fun run() {
+            if (released) return
+            if (player.isPlaying) {
+                if (stablePlaybackSinceMs == 0L) stablePlaybackSinceMs = android.os.SystemClock.elapsedRealtime()
+                val stableFor = android.os.SystemClock.elapsedRealtime() - stablePlaybackSinceMs
+                val estimate = bandwidthMeter.bitrateEstimate
+                if (!qualityRaisedTo1080 && stableFor >= 30_000L && estimate >= 9_000_000L) {
+                    trackSelector.setParameters(trackSelector.buildUponParameters().setMaxVideoSize(1920, 1080).build())
+                    qualityRaisedTo1080 = true
+                    onStatus("Network stable • allowing up to 1080p")
+                } else if (qualityRaisedTo1080 && estimate < 6_000_000L) {
+                    trackSelector.setParameters(trackSelector.buildUponParameters().setMaxVideoSize(1280, 720).build())
+                    qualityRaisedTo1080 = false
+                    onStatus("Network weaker • limiting quality to 720p")
+                }
+            } else if (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
+                stablePlaybackSinceMs = 0L
+            }
+            handler.postDelayed(this, 10_000L)
+        }
+    }
     private val watchdog = Runnable {
         if (!released && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
             moveToNextSource("No playback progress within timeout")
@@ -47,6 +80,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         playerView.player = player
         playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
         playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+        handler.postDelayed(qualityMonitor, 10_000L)
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
@@ -75,6 +109,9 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
                 .thenBy { providerRank(it.value.provider) }.thenBy { it.index }).map { it.value }
         activeChannel = channel.copy(streamUrls = orderedSources.map { it.url }, streamSources = orderedSources)
         sourceIndex = 0; fallbackCount = 0; lastFailureReason = ""
+        stablePlaybackSinceMs = 0L
+        qualityRaisedTo1080 = false
+        trackSelector.setParameters(trackSelector.buildUponParameters().setMaxVideoSize(1280, 720).build())
         if (orderedSources.isEmpty()) { onStatus("No verified playable source found"); return }
         startCurrentSource(session)
     }
@@ -129,7 +166,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     fun pause() { handler.removeCallbacks(watchdog); player.pause() }
     fun resume() = player.play()
     fun release() {
-        released = true; handler.removeCallbacks(watchdog)
+        released = true; handler.removeCallbacks(watchdog); handler.removeCallbacks(qualityMonitor)
         playerView.player = null; player.release()
         httpClient.dispatcher.executorService.shutdown(); httpClient.connectionPool.evictAll()
     }
