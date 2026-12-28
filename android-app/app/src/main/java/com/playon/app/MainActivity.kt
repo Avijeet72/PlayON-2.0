@@ -127,22 +127,22 @@ class MainActivity : ComponentActivity() {
             elevation = dp(10).toFloat()
             isClickable = false
         }
-        fun navControl(symbol: String, action: () -> Unit) = button(symbol, 25, teal) { action() }.apply {
-            background = rounded(0xF0111B2B.toInt(), 48, 0xFF20BFD0.toInt(), 2)
-            elevation = dp(5).toFloat()
+        fun navControl(symbol: String, action: () -> Unit) = button(symbol, 21, teal) { action() }.apply {
+            background = rounded(0xF0111B2B.toInt(), 36, 0xFF20BFD0.toInt(), 1)
+            elevation = dp(3).toFloat()
             includeFontPadding = false
         }
-        controlsOverlay.addView(navControl("⏮") { playRelative(-1); revealControls() }, LinearLayout.LayoutParams(dp(64), dp(64)))
-        playPauseButton = button("▶", 36, Color.BLACK) {
+        controlsOverlay.addView(navControl("⏮") { playRelative(-1); revealControls() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        playPauseButton = button("▶", 28, Color.BLACK) {
             if (playback.isPlaying()) playback.pause() else playback.resume()
             playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
             revealControls()
         }.apply {
-            background = rounded(0xFFFFC400.toInt(), 52, 0xFFFFE08A.toInt(), 2)
-            elevation = dp(7).toFloat()
+            background = rounded(0xFFFFC400.toInt(), 40, 0xFFFFE08A.toInt(), 1)
+            elevation = dp(4).toFloat()
             includeFontPadding = false
         }
-        controlsOverlay.addView(playPauseButton, LinearLayout.LayoutParams(dp(92), dp(92)).apply { leftMargin = dp(28); rightMargin = dp(28) })
+        controlsOverlay.addView(playPauseButton, LinearLayout.LayoutParams(dp(64), dp(64)).apply { leftMargin = dp(16); rightMargin = dp(16) })
         controlsOverlay.addView(navControl("⏭") { playRelative(1); revealControls() }, LinearLayout.LayoutParams(dp(64), dp(64)))
         // Keep playback controls mathematically centered in the video stage.
         // FrameLayout recalculates CENTER after portrait/landscape size changes.
