@@ -273,6 +273,7 @@ class MainActivity : ComponentActivity() {
 
     private fun loadPlaylist() {
         status.text = "Loading channels…"
+        currentStatusText = "Loading channels…"
         io.execute {
             try {
                 val loaded = repository.load(currentPlaylistUrl)
@@ -281,6 +282,7 @@ class MainActivity : ComponentActivity() {
                     activeView = "ALL"
                     renderChannels()
                     status.text = "Ready • Native ExoPlayer"
+                    currentStatusText = "Ready • Native ExoPlayer"
                     if (currentChannel == null && loaded.isNotEmpty()) playChannel(loaded.first())
                 }
             } catch (e: Exception) {
@@ -399,9 +401,9 @@ class MainActivity : ComponentActivity() {
         val items = arrayOf("Home", "Live TV", "All Channels", "Favourites", "My Playlists", "Playlist Servers", "Refresh Playlist", "TV Mode", "PlayON Remote", "Stream Monitor", "Settings", "About PlayON")
         android.app.AlertDialog.Builder(this).setTitle("PlayON Menu").setItems(items) { _, which ->
             when (which) {
-                0 -> { activeView = "ALL"; category = "ALL"; search.setText(""); renderChannels(); pageContainer.smoothScrollTo(0, 0) }
-                1, 2 -> { activeView = "ALL"; category = "ALL"; renderChannels(); pageContainer.smoothScrollTo(0, 0); playerStage.requestFocus() }
-                3 -> { activeView = "FAVOURITES"; category = "ALL"; renderChannels(); pageContainer.smoothScrollTo(0, 0) }
+                0 -> { activeView = "ALL"; category = "ALL"; search.setText(""); renderChannels();  }
+                1, 2 -> { activeView = "ALL"; category = "ALL"; renderChannels(); playerStage.requestFocus() }
+                3 -> { activeView = "FAVOURITES"; category = "ALL"; renderChannels();  }
                 4 -> showMyPlaylists()
                 5 -> showPlaylistServers()
                 6 -> loadPlaylist()
