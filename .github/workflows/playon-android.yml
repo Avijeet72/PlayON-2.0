@@ -36,9 +36,19 @@ jobs:
         working-directory: android-app
         run: |
           BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          KEYSTORE="$RUNNER_TEMP/playon-release.keystore"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE" \
+            -storepass android \
+            -alias playon \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=PlayON, OU=Android, O=PlayON, L=Vadodara, ST=Gujarat, C=IN"
           "$BUILD_TOOLS/apksigner" sign \
-            --ks "$HOME/.android/debug.keystore" \
-            --ks-key-alias androiddebugkey \
+            --ks "$KEYSTORE" \
+            --ks-key-alias playon \
             --ks-pass pass:android \
             --key-pass pass:android \
             --out app/build/outputs/apk/release/app-release.apk \
