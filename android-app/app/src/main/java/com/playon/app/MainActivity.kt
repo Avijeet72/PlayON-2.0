@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     private var tvMode = false
     private var currentStatusText = "Connecting to PlayON playlist…"
     private var fullscreen = false
+    @Volatile private var playlistLoading = false
     private val favourites = mutableSetOf<String>()
     private val bg = Color.rgb(3, 5, 10)
     private val panel = Color.rgb(13, 18, 30)
@@ -267,21 +268,37 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadPlaylist() {
-        status.text = "Loading channels…"
-        currentStatusText = "Loading channels…"
+        if (playlistLoading) return
+        playlistLoading = true
+        status.text = "Loading saved channels…"
+        currentStatusText = "Loading saved channels…"
         io.execute {
             try {
-                val loaded = repository.load(currentPlaylistUrl)
-                runOnUiThread {
-                    channels = loaded
+                val cached = repository.loadCached(this, currentPlaylistUrl)
+                if (cached.isNotEmpty()) runOnUiThread {
+                    channels = cached
                     activeView = "ALL"
                     renderChannels()
-                    status.text = "Ready • Native ExoPlayer"
-                    currentStatusText = "Ready • Native ExoPlayer"
-                    if (currentChannel == null && loaded.isNotEmpty()) playChannel(loaded.first())
+                    status.text = "Ready • ${cached.size} saved channels • Updating…"
+                    currentStatusText = status.text.toString()
+                }
+                val updated = repository.refresh(this, currentPlaylistUrl)
+                runOnUiThread {
+                    channels = updated
+                    activeView = "ALL"
+                    renderChannels()
+                    status.text = "Ready • ${updated.size} channels • Native ExoPlayer"
+                    currentStatusText = status.text.toString()
+                    playlistLoading = false
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "Playlist load failed: " + (e.message ?: "Network error") }
+                runOnUiThread {
+                    playlistLoading = false
+                    val message = if (channels.isNotEmpty()) "Using saved playlist • ${channels.size} channels • Refresh failed"
+                        else "Playlist load failed: ${e.message ?: "Network error"}"
+                    status.text = message
+                    currentStatusText = message
+                }
             }
         }
     }
