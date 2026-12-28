@@ -84,13 +84,17 @@ class PlaybackHistoryStore(context: Context) {
     fun score(source: StreamSource): Double {
         val s = stats(source)
         if (s.attempts < 2) return 50.0
-        val success = s.successRate * 45.0
+        val success = s.successRate * 30.0
         val speed = if (s.firstFrameSamples == 0) 12.5 else
             (25.0 * (1.0 - (s.averageFirstFrameMs.coerceAtMost(8_000L) / 8_000.0)))
         val stallsPerAttempt = s.stallCount.toDouble() / max(1, s.attempts)
         val stallFrequency = 15.0 * (1.0 - min(1.0, stallsPerAttempt))
         val stallDuration = 15.0 * (1.0 - min(1.0, s.totalStallMs.toDouble() / max(1, s.attempts) / 20_000.0))
-        return success + speed + stallFrequency + stallDuration
+        val ageMs = if (s.lastSuccessMs == 0L) Long.MAX_VALUE else
+            (System.currentTimeMillis() - s.lastSuccessMs).coerceAtLeast(0L)
+        val recency = if (ageMs == Long.MAX_VALUE) 0.0 else
+            15.0 * (1.0 - min(1.0, ageMs.toDouble() / (24 * 60 * 60 * 1_000.0)))
+        return success + speed + stallFrequency + stallDuration + recency
     }
 
     fun profileLabel(): String = profile
