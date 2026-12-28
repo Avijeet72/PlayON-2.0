@@ -33,6 +33,10 @@ class MainActivity : ComponentActivity() {
     private val repository = PlaylistRepository()
     private lateinit var playback: NativePlaybackEngine
     private lateinit var playerView: PlayerView
+    private lateinit var rootContainer: LinearLayout
+    private lateinit var pageContainer: LinearLayout
+    private lateinit var playerStage: android.widget.FrameLayout
+    private lateinit var normalStageParams: LinearLayout.LayoutParams
     private lateinit var grid: RecyclerView
     private lateinit var channelAdapter: ChannelAdapter
     private lateinit var menuButton: TextView
@@ -64,8 +68,8 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         // Fixed shell: only the RecyclerView below is allowed to scroll.
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
-        val page = LinearLayout(this).apply {
+        rootContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
+        pageContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
@@ -77,7 +81,7 @@ class MainActivity : ComponentActivity() {
             view.setPadding(dp(12), dp(8) + topInset, dp(12), dp(8))
             insets
         }
-        root.addView(page, LinearLayout.LayoutParams(-1, -1))
+        rootContainer.addView(pageContainer, LinearLayout.LayoutParams(-1, -1))
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         menuButton = button("☰", 24, teal) { showServerMenu() }
@@ -95,9 +99,9 @@ class MainActivity : ComponentActivity() {
         header.addView(button("▣", 21, teal) { showRemoteHelp() }, LinearLayout.LayoutParams(dp(42), dp(44)))
         overflowButton = button("⋮", 25, white) { showMenu() }
         header.addView(overflowButton, LinearLayout.LayoutParams(dp(38), dp(44)))
-        page.addView(header)
+        pageContainer.addView(header)
 
-        val stage = android.widget.FrameLayout(this).apply {
+        playerStage = android.widget.FrameLayout(this).apply {
             background = rounded(Color.BLACK, 15, Color.rgb(30, 115, 125), 1)
             clipToOutline = true
         }
@@ -108,7 +112,7 @@ class MainActivity : ComponentActivity() {
             setShutterBackgroundColor(Color.BLACK)
             keepScreenOn = true
         }
-        stage.addView(playerView, android.widget.FrameLayout.LayoutParams(-1, -1))
+        playerStage.addView(playerView, android.widget.FrameLayout.LayoutParams(-1, -1))
         controlsOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -134,13 +138,13 @@ class MainActivity : ComponentActivity() {
         controlsOverlay.addView(playPauseButton, LinearLayout.LayoutParams(dp(92), dp(92)).apply { leftMargin = dp(28); rightMargin = dp(28) })
         controlsOverlay.addView(navControl("⏭") { playRelative(1); revealControls() }, LinearLayout.LayoutParams(dp(64), dp(64)))
         val navigationParams = android.widget.FrameLayout.LayoutParams(-1, dp(112), Gravity.TOP or Gravity.CENTER_HORIZONTAL)
-        stage.addView(controlsOverlay, navigationParams)
+        playerStage.addView(controlsOverlay, navigationParams)
         // Position from measured player bounds after layout.
-        stage.post {
-            controlsOverlay.y = (stage.height - controlsOverlay.height) / 2f
+        playerStage.post {
+            controlsOverlay.y = (playerStage.height - controlsOverlay.height) / 2f
             controlsOverlay.bringToFront()
         }
-        stage.setOnClickListener { toggleControls() }
+        playerStage.setOnClickListener { toggleControls() }
         playerView.setOnClickListener { toggleControls() }
         controlsOverlay.visibility = View.VISIBLE
 
@@ -172,14 +176,19 @@ class MainActivity : ComponentActivity() {
         sizingControls.addView(sizingButton("Full", AspectRatioFrameLayout.RESIZE_MODE_ZOOM, false))
         sizingControls.addView(sizingButton("Fit", AspectRatioFrameLayout.RESIZE_MODE_FIT, true))
         sizingControls.addView(sizingButton("Stretch", AspectRatioFrameLayout.RESIZE_MODE_FILL, false))
-        stage.addView(sizingControls, android.widget.FrameLayout.LayoutParams(-2, dp(42), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(8) })
-        sizingControls.bringToFront()
+        // Keep Full / Fit / Stretch below the video, not over the picture.
+        pageContainer.addView(sizingControls, LinearLayout.LayoutParams(-2, dp(42)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(6)
+            bottomMargin = dp(2)
+        })
 
-        stage.addView(button("⛶", 22, teal) { toggleFullscreen() }.apply {
+        playerStage.addView(button("⛶", 22, teal) { toggleFullscreen() }.apply {
             background = rounded(0xEE07131B.toInt(), 12, 0xFF28717B.toInt(), 1)
             elevation = dp(14).toFloat()
         }, android.widget.FrameLayout.LayoutParams(dp(46), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(8); bottomMargin = dp(8) })
-        page.addView(stage, LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(10) })
+        normalStageParams = LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(4) }
+        pageContainer.addView(playerStage, normalStageParams)
 
         val current = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val currentText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -189,9 +198,9 @@ class MainActivity : ComponentActivity() {
         status = label("Connecting to PlayON playlist…", 10, muted)
         currentText.addView(status)
         current.addView(currentText, LinearLayout.LayoutParams(-1, -2))
-        page.addView(current)
+        pageContainer.addView(current)
 
-        val categories = horizontalStrip(page)
+        val categories = horizontalStrip(pageContainer)
         listOf("ALL", "BANGLA", "INDIAN", "NEWS", "SPORTS", "ENTERTAINMENT").forEach { name ->
             categories.addView(chip(name, name == category) {
                 category = name
@@ -206,7 +215,7 @@ class MainActivity : ComponentActivity() {
         heading.addView(label("All Channels", 22, pale, true), LinearLayout.LayoutParams(0, -2, 1f))
         countBadge = label("0 CHANNELS", 10, muted, true)
         heading.addView(countBadge)
-        page.addView(heading)
+        pageContainer.addView(heading)
 
         search = EditText(this).apply {
             hint = "⌕  Search channels…"
@@ -217,9 +226,9 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(14), 0, dp(14), 0)
             background = rounded(panel, 13, Color.rgb(42, 57, 75), 1)
         }
-        page.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(9) })
+        pageContainer.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(9) })
 
-        val servers = horizontalStrip(page)
+        val servers = horizontalStrip(pageContainer)
         listOf("Server 1 - Main", "Server 2 - Bypass", "Server 3 - BDIX", "Server 4 - BD IPTV").forEach {
             servers.addView(chip(it, it == "Server 1 - Main") { })
         }
@@ -235,9 +244,9 @@ class MainActivity : ComponentActivity() {
             renderChannels()
         }
         grid.adapter = channelAdapter
-        page.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+        pageContainer.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        setContentView(root)
+        setContentView(rootContainer)
         playback = NativePlaybackEngine(this, playerView) { message ->
             runOnUiThread {
                 if (::status.isInitialized) status.text = message
@@ -410,12 +419,22 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun toggleFullscreen() {
-        fullscreen = !fullscreen
-        requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        window.decorView.systemUiVisibility = if (fullscreen)
-            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-        else View.SYSTEM_UI_FLAG_VISIBLE
+        if (!::rootContainer.isInitialized || !::pageContainer.isInitialized || !::playerStage.isInitialized) return
+        if (!fullscreen) {
+            // Expand only the video stage; do not rotate the whole app/page.
+            pageContainer.removeView(playerStage)
+            pageContainer.visibility = View.GONE
+            rootContainer.addView(playerStage, LinearLayout.LayoutParams(-1, -1))
+            fullscreen = true
+            window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        } else {
+            rootContainer.removeView(playerStage)
+            pageContainer.addView(playerStage, 1, normalStageParams)
+            pageContainer.visibility = View.VISIBLE
+            fullscreen = false
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
