@@ -8,7 +8,7 @@ class PlaylistRepository {
     fun load(playlistUrl: String): List<TvChannel> = refresh(null, playlistUrl)
 
     fun loadCached(context: Context, playlistUrl: String): List<TvChannel> {
-        val cached = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
+        val cached = context.getSharedPreferences("playon_playlist_cache", Context.MODE_PRIVATE)
             .getString(cacheKey(playlistUrl), null) ?: return emptyList()
         return parse(cached.lineSequence().toList(), playlistUrl)
     }
@@ -30,7 +30,7 @@ class PlaylistRepository {
         val parsed = parse(text.lineSequence().toList(), playlistUrl)
         if (parsed.isEmpty()) error("Playlist contains no playable channels")
         if (context != null) {
-            val saved = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
+            val saved = context.getSharedPreferences("playon_playlist_cache", Context.MODE_PRIVATE)
                 .edit().putString(cacheKey(playlistUrl), text).commit()
             if (!saved) error("Could not save playlist cache")
         }
