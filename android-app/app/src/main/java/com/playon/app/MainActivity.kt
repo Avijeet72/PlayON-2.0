@@ -5,6 +5,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -34,6 +36,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var grid: RecyclerView
     private lateinit var channelAdapter: ChannelAdapter
     private lateinit var menuButton: TextView
+    private lateinit var overflowButton: TextView
+    private lateinit var controlsOverlay: LinearLayout
+    private val controlsHandler = Handler(Looper.getMainLooper())
+    private val hideControls = Runnable { if (::controlsOverlay.isInitialized && playbackReady()) controlsOverlay.visibility = View.GONE }
     private lateinit var playPauseButton: TextView
     private lateinit var status: TextView
     private lateinit var currentName: TextView
@@ -57,22 +63,22 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = bg
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        // Fixed shell: only the RecyclerView below is allowed to scroll.
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
-        val scroll = ScrollView(this).apply { clipToPadding = false }
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(18))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
         }
-        scroll.addView(page)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(page, LinearLayout.LayoutParams(-1, -1))
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        menuButton = button("☰", 24, teal) { showMenu() }
-        header.addView(menuButton, LinearLayout.LayoutParams(dp(48), dp(48)))
-        header.addView(label("Play◉N", 23, teal, true), LinearLayout.LayoutParams(0, dp(48), 1f))
-        header.addView(button("⌕", 25, white) { search.requestFocus() }, LinearLayout.LayoutParams(dp(44), dp(46)))
-        header.addView(button("▣ Remote", 12, teal) { Toast.makeText(this, "Android TV / D-pad remote supported", Toast.LENGTH_SHORT).show() },
-            LinearLayout.LayoutParams(dp(94), dp(44)))
+        menuButton = button("☰", 24, teal) { showServerMenu() }
+        header.addView(menuButton, LinearLayout.LayoutParams(dp(42), dp(48)))
+        header.addView(label("PlayON", 23, teal, true), LinearLayout.LayoutParams(0, dp(48), 1f))
+        header.addView(button("⌕", 24, white) { search.requestFocus() }, LinearLayout.LayoutParams(dp(42), dp(46)))
+        header.addView(button("▣", 21, teal) { showRemoteHelp() }, LinearLayout.LayoutParams(dp(42), dp(44)))
+        overflowButton = button("⋮", 25, white) { showMenu() }
+        header.addView(overflowButton, LinearLayout.LayoutParams(dp(38), dp(44)))
         page.addView(header)
 
         val stage = android.widget.FrameLayout(this).apply {
@@ -87,20 +93,24 @@ class MainActivity : ComponentActivity() {
             keepScreenOn = true
         }
         stage.addView(playerView, android.widget.FrameLayout.LayoutParams(-1, -1))
-        val controls = LinearLayout(this).apply {
+        controlsOverlay = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
                 intArrayOf(0xCC000000.toInt(), 0x00000000))
         }
-        controls.addView(button("‹", 30, teal) { playRelative(-1) }, LinearLayout.LayoutParams(dp(58), dp(62)))
-        playPauseButton = button("Ⅱ", 25, Color.BLACK) {
+        controlsOverlay.addView(button("‹", 30, teal) { playRelative(-1); revealControls() }, LinearLayout.LayoutParams(dp(58), dp(62)))
+        playPauseButton = button("▶", 25, Color.BLACK) {
             if (playback.isPlaying()) playback.pause() else playback.resume()
-            playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
+            playPauseButton.text = if (playback.isPlaying()) "▶" else "Ⅱ"
+            revealControls()
         }.apply { background = rounded(0xFFFFC400.toInt(), 40) }
-        controls.addView(playPauseButton,
+        controlsOverlay.addView(playPauseButton,
             LinearLayout.LayoutParams(dp(66), dp(66)).apply { leftMargin = dp(20); rightMargin = dp(20) })
-        controls.addView(button("›", 30, teal) { playRelative(1) }, LinearLayout.LayoutParams(dp(58), dp(62)))
-        stage.addView(controls, android.widget.FrameLayout.LayoutParams(-1, dp(82), Gravity.BOTTOM))
+        controlsOverlay.addView(button("›", 30, teal) { playRelative(1); revealControls() }, LinearLayout.LayoutParams(dp(58), dp(62)))
+        stage.addView(controlsOverlay, android.widget.FrameLayout.LayoutParams(-1, dp(82), Gravity.BOTTOM))
+        stage.setOnClickListener { toggleControls() }
+        playerView.setOnClickListener { toggleControls() }
+        controlsOverlay.visibility = View.VISIBLE
         stage.addView(button("⛶", 22, teal) { toggleFullscreen() }.apply {
             background = rounded(0xDD07131B.toInt(), 10)
         }, android.widget.FrameLayout.LayoutParams(dp(46), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply {
@@ -153,7 +163,8 @@ class MainActivity : ComponentActivity() {
             servers.addView(chip(it, it == "Server 1 - Main") { })
         }
         grid = RecyclerView(this).apply {
-            layoutManager = GridLayoutManager(this@MainActivity, if (resources.configuration.smallestScreenWidthDp >= 600) 4 else 3)
+            // Two columns on phones; four on larger screens.
+            layoutManager = GridLayoutManager(this@MainActivity, if (resources.configuration.smallestScreenWidthDp >= 600) 4 else 2)
             setHasFixedSize(true)
             itemAnimator = null
             isNestedScrollingEnabled = false
@@ -163,7 +174,7 @@ class MainActivity : ComponentActivity() {
             renderChannels()
         }
         grid.adapter = channelAdapter
-        page.addView(grid, LinearLayout.LayoutParams(-1, -2))
+        page.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
         setContentView(root)
         playback = NativePlaybackEngine(this, playerView) { message ->
@@ -293,7 +304,7 @@ class MainActivity : ComponentActivity() {
         }
 
     private fun showMenu() {
-        android.widget.PopupMenu(this, menuButton).apply {
+        android.widget.PopupMenu(this, overflowButton).apply {
             menu.add("Refresh playlist").setOnMenuItemClickListener { loadPlaylist(); true }
             menu.add("Favourites").setOnMenuItemClickListener {
                 Toast.makeText(this@MainActivity, favourites.size.toString() + " favourites saved", Toast.LENGTH_SHORT).show()
@@ -301,6 +312,39 @@ class MainActivity : ComponentActivity() {
             }
             show()
         }
+    }
+
+    private fun showServerMenu() {
+        android.widget.PopupMenu(this, menuButton).apply {
+            listOf("Server 1 - Main", "Server 2 - Bypass", "Server 3 - BDIX", "Server 4 - BD IPTV").forEach { item ->
+                menu.add(item).setOnMenuItemClickListener {
+                    Toast.makeText(this@MainActivity, "$item selected", Toast.LENGTH_SHORT).show()
+                    true
+                }
+            }
+            show()
+        }
+    }
+
+    private fun showRemoteHelp() {
+        Toast.makeText(this, "D-pad: move • Enter: select • Back: exit fullscreen", Toast.LENGTH_LONG).show()
+    }
+
+    private fun playbackReady(): Boolean = ::playback.isInitialized && playback.isPlaying()
+
+    private fun revealControls() {
+        if (!::controlsOverlay.isInitialized) return
+        controlsOverlay.visibility = View.VISIBLE
+        controlsHandler.removeCallbacks(hideControls)
+        if (playbackReady()) controlsHandler.postDelayed(hideControls, 3_000)
+    }
+
+    private fun toggleControls() {
+        if (!::controlsOverlay.isInitialized) return
+        if (controlsOverlay.visibility == View.VISIBLE) {
+            controlsHandler.removeCallbacks(hideControls)
+            if (playbackReady()) controlsOverlay.visibility = View.GONE
+        } else revealControls()
     }
 
     private fun toggleFullscreen() {
@@ -320,6 +364,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        controlsHandler.removeCallbacks(hideControls)
         if (::playback.isInitialized) playback.release()
         io.shutdownNow()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
