@@ -67,6 +67,8 @@ class MainActivity : ComponentActivity() {
             addView(subtitle)
         }
         header.addView(brandGroup, LinearLayout.LayoutParams(0, dp(48), 1f))
+        val full = actionButton("Full") { enterFullscreen() }
+        header.addView(full, LinearLayout.LayoutParams(dp(72), dp(40)).apply { rightMargin = dp(6) })
         val refresh = actionButton("Refresh") { loadPlaylist() }
         header.addView(refresh, LinearLayout.LayoutParams(dp(92), dp(40)))
         root.addView(header)
@@ -245,6 +247,14 @@ class MainActivity : ComponentActivity() {
             return true
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    private fun enterFullscreen() {
+        fullScreen = true
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
     }
 
     private fun exitFullscreen() {
