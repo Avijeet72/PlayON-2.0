@@ -112,67 +112,66 @@ class MainActivity : ComponentActivity() {
         controlsOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x00000000, 0x55000000, 0x00000000))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x00000000, 0x66000000, 0x00000000))
+            elevation = dp(10).toFloat()
             isClickable = false
         }
-        val previousButton = button("|◀", 23, teal) { playRelative(-1); revealControls() }.apply {
-            background = rounded(0xE6101B2B.toInt(), 40, 0xFF159CB4.toInt(), 2)
+        fun navControl(symbol: String, action: () -> Unit) = button(symbol, 25, teal) { action() }.apply {
+            background = rounded(0xF0111B2B.toInt(), 48, 0xFF20BFD0.toInt(), 2)
+            elevation = dp(5).toFloat()
+            includeFontPadding = false
         }
-        controlsOverlay.addView(previousButton, LinearLayout.LayoutParams(dp(58), dp(58)))
-        playPauseButton = button("▶", 34, Color.BLACK) {
+        controlsOverlay.addView(navControl("⏮") { playRelative(-1); revealControls() }, LinearLayout.LayoutParams(dp(64), dp(64)))
+        playPauseButton = button("▶", 36, Color.BLACK) {
             if (playback.isPlaying()) playback.pause() else playback.resume()
             playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
             revealControls()
         }.apply {
-            background = rounded(0xFFFFC400.toInt(), 48, 0xFFFFE08A.toInt(), 2)
+            background = rounded(0xFFFFC400.toInt(), 52, 0xFFFFE08A.toInt(), 2)
+            elevation = dp(7).toFloat()
+            includeFontPadding = false
         }
-        controlsOverlay.addView(playPauseButton,
-            LinearLayout.LayoutParams(dp(86), dp(86)).apply { leftMargin = dp(26); rightMargin = dp(26) })
-        val nextButton = button("▶|", 23, teal) { playRelative(1); revealControls() }.apply {
-            background = rounded(0xE6101B2B.toInt(), 40, 0xFF159CB4.toInt(), 2)
-        }
-        controlsOverlay.addView(nextButton, LinearLayout.LayoutParams(dp(58), dp(58)))
-        stage.addView(controlsOverlay, android.widget.FrameLayout.LayoutParams(
-            -1, -2, Gravity.CENTER
-        ))
+        controlsOverlay.addView(playPauseButton, LinearLayout.LayoutParams(dp(92), dp(92)).apply { leftMargin = dp(28); rightMargin = dp(28) })
+        controlsOverlay.addView(navControl("⏭") { playRelative(1); revealControls() }, LinearLayout.LayoutParams(dp(64), dp(64)))
+        stage.addView(controlsOverlay, android.widget.FrameLayout.LayoutParams(-1, dp(112), Gravity.CENTER))
         stage.setOnClickListener { toggleControls() }
         playerView.setOnClickListener { toggleControls() }
         controlsOverlay.visibility = View.VISIBLE
 
-        // Persistent display sizing controls, kept inside the player at its lower edge.
+        // Persistent Full / Fit / Stretch controls layered above the video surface.
         val sizingControls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = rounded(0xB907111B.toInt(), 18)
-            setPadding(dp(5), dp(2), dp(5), dp(2))
+            background = rounded(0xE6101B2B.toInt(), 20, 0xFF28717B.toInt(), 1)
+            setPadding(dp(5), dp(3), dp(5), dp(3))
+            elevation = dp(12).toFloat()
         }
-        fun sizingButton(text: String, mode: Int, selected: Boolean) =
-            button(text, 10, if (selected) Color.BLACK else white) {
+        val sizingButtons = mutableListOf<TextView>()
+        fun sizingButton(text: String, mode: Int, selected: Boolean): TextView {
+            val item = button(text, 11, if (selected) Color.BLACK else white) {
                 playerView.resizeMode = mode
-                sizingControls.tag = mode
-                for (i in 0 until sizingControls.childCount) {
-                    val item = sizingControls.getChildAt(i) as TextView
-                    val active = item.text == text
-                    item.setTextColor(if (active) Color.BLACK else white)
-                    item.background = rounded(if (active) 0xFFFFC400.toInt() else Color.TRANSPARENT, 12)
+                sizingButtons.forEach { entry ->
+                    val active = entry.text == text
+                    entry.setTextColor(if (active) Color.BLACK else white)
+                    entry.background = rounded(if (active) 0xFFFFC400.toInt() else Color.TRANSPARENT, 14)
                 }
             }.apply {
-                background = rounded(if (selected) 0xFFFFC400.toInt() else Color.TRANSPARENT, 12)
-                setPadding(dp(10), dp(5), dp(10), dp(5))
+                background = rounded(if (selected) 0xFFFFC400.toInt() else Color.TRANSPARENT, 14)
+                setPadding(dp(12), dp(7), dp(12), dp(7))
+                minWidth = dp(48)
             }
+            sizingButtons.add(item)
+            return item
+        }
         sizingControls.addView(sizingButton("Full", AspectRatioFrameLayout.RESIZE_MODE_ZOOM, false))
         sizingControls.addView(sizingButton("Fit", AspectRatioFrameLayout.RESIZE_MODE_FIT, true))
         sizingControls.addView(sizingButton("Stretch", AspectRatioFrameLayout.RESIZE_MODE_FILL, false))
-        stage.addView(sizingControls, android.widget.FrameLayout.LayoutParams(
-            -2, dp(30), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        ).apply { bottomMargin = dp(7) })
+        stage.addView(sizingControls, android.widget.FrameLayout.LayoutParams(-2, dp(42), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(8) })
 
         stage.addView(button("⛶", 22, teal) { toggleFullscreen() }.apply {
-            background = rounded(0xDD07131B.toInt(), 10)
-        }, android.widget.FrameLayout.LayoutParams(dp(46), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply {
-            rightMargin = dp(8); bottomMargin = dp(8)
-        })
+            background = rounded(0xEE07131B.toInt(), 12, 0xFF28717B.toInt(), 1)
+            elevation = dp(14).toFloat()
+        }, android.widget.FrameLayout.LayoutParams(dp(46), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(8); bottomMargin = dp(8) })
         page.addView(stage, LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(10) })
 
         val current = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
