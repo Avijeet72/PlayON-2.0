@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(7), 0, 0, 0)
         })
         header.addView(brand, LinearLayout.LayoutParams(0, dp(48), 1f))
-        header.addView(button("⌕", 24, white) { search.requestFocus() }, LinearLayout.LayoutParams(dp(42), dp(46)))
+        header.addView(button("⌕", 24, white) { toggleChannelSearch() }, LinearLayout.LayoutParams(dp(42), dp(46)))
         header.addView(button("▣", 21, teal) { showRemoteHelp() }, LinearLayout.LayoutParams(dp(42), dp(44)))
         overflowButton = button("⋮", 25, white) { showMenu() }
         header.addView(overflowButton, LinearLayout.LayoutParams(dp(38), dp(44)))
@@ -233,6 +233,7 @@ class MainActivity : ComponentActivity() {
             background = rounded(panel, 13, Color.rgb(42, 57, 75), 1)
         }
         pageContainer.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(9) })
+        search.visibility = View.GONE
 
         val servers = horizontalStrip(pageContainer)
         listOf("Server 1 - Main", "Server 2 - Bypass", "Server 3 - BDIX", "Server 4 - BD IPTV").forEach {
@@ -290,6 +291,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun toggleChannelSearch() {
+        if (!::search.isInitialized) return
+        if (search.visibility == View.VISIBLE) {
+            search.setText("")
+            search.clearFocus()
+            search.visibility = View.GONE
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            imm.hideSoftInputFromWindow(search.windowToken, 0)
+            renderChannels()
+        } else {
+            search.visibility = View.VISIBLE
+            search.requestFocus()
+            search.post {
+                val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                imm.showSoftInput(search, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+    }
+
     private fun renderChannels() {
         if (!::grid.isInitialized || !::channelAdapter.isInitialized) return
         val query = if (::search.isInitialized) search.text.toString().trim() else ""
@@ -340,6 +360,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun playChannel(channel: TvChannel) {
+        if (::search.isInitialized && search.visibility == View.VISIBLE) {
+            search.setText("")
+            search.clearFocus()
+            search.visibility = View.GONE
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            imm.hideSoftInputFromWindow(search.windowToken, 0)
+        }
         currentChannel = channel
         currentName.text = channel.name
         status.text = "Starting stream…"
