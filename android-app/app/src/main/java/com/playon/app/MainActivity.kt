@@ -42,8 +42,14 @@ class MainActivity : ComponentActivity() {
     private lateinit var menuButton: TextView
     private lateinit var overflowButton: TextView
     private lateinit var controlsOverlay: LinearLayout
+    private lateinit var fullscreenButton: TextView
     private val controlsHandler = Handler(Looper.getMainLooper())
-    private val hideControls = Runnable { if (::controlsOverlay.isInitialized && playbackReady()) controlsOverlay.visibility = View.GONE }
+    private val hideControls = Runnable {
+        if (playbackReady()) {
+            if (::controlsOverlay.isInitialized) controlsOverlay.visibility = View.GONE
+            if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.GONE
+        }
+    }
     private lateinit var playPauseButton: TextView
     private lateinit var status: TextView
     private lateinit var currentName: TextView
@@ -182,15 +188,16 @@ class MainActivity : ComponentActivity() {
         sizingControls.addView(sizingButton("Full", AspectRatioFrameLayout.RESIZE_MODE_ZOOM, false))
         sizingControls.addView(sizingButton("Fit", AspectRatioFrameLayout.RESIZE_MODE_FIT, false))
         sizingControls.addView(sizingButton("Stretch", AspectRatioFrameLayout.RESIZE_MODE_FILL, true))
-        playerStage.addView(button("⛶", 18, teal) { toggleFullscreen() }.apply {
+        fullscreenButton = button("⛶", 18, teal) { toggleFullscreen(); revealControls() }.apply {
             background = rounded(0xEE07131B.toInt(), 12, 0xFF28717B.toInt(), 1)
             elevation = dp(14).toFloat()
-        }, android.widget.FrameLayout.LayoutParams(dp(46), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(8); bottomMargin = dp(8) })
+        }
+        playerStage.addView(fullscreenButton, android.widget.FrameLayout.LayoutParams(dp(36), dp(34), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(6); bottomMargin = dp(6) })
         normalStageParams = LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(4) }
         pageContainer.addView(playerStage, normalStageParams)
         // Keep Full / Fit / Stretch below the video, not over the picture.
         pageContainer.addView(sizingControls, LinearLayout.LayoutParams(-2, dp(42)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.END
             topMargin = dp(6)
             bottomMargin = dp(2)
         })
@@ -605,15 +612,19 @@ class MainActivity : ComponentActivity() {
     private fun revealControls() {
         if (!::controlsOverlay.isInitialized) return
         controlsOverlay.visibility = View.VISIBLE
+        if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.VISIBLE
         controlsHandler.removeCallbacks(hideControls)
         if (playbackReady()) controlsHandler.postDelayed(hideControls, 3_000)
     }
 
     private fun toggleControls() {
         if (!::controlsOverlay.isInitialized) return
-        if (controlsOverlay.visibility == View.VISIBLE) {
+        if (controlsOverlay.visibility == View.VISIBLE || (::fullscreenButton.isInitialized && fullscreenButton.visibility == View.VISIBLE)) {
             controlsHandler.removeCallbacks(hideControls)
-            if (playbackReady()) controlsOverlay.visibility = View.GONE
+            if (playbackReady()) {
+                controlsOverlay.visibility = View.GONE
+                if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.GONE
+            }
         } else revealControls()
     }
 
