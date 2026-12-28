@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
             includeFontPadding = false
         }
         controlsOverlay.addView(playPauseButton, LinearLayout.LayoutParams(dp(64), dp(64)).apply { leftMargin = dp(16); rightMargin = dp(16) })
-        controlsOverlay.addView(navControl("⏭") { playRelative(1); revealControls() }, LinearLayout.LayoutParams(dp(64), dp(64)))
+        controlsOverlay.addView(navControl("⏭") { playRelative(1); revealControls() }, LinearLayout.LayoutParams(dp(48), dp(48)))
         // Keep playback controls mathematically centered in the video stage.
         // FrameLayout recalculates CENTER after portrait/landscape size changes.
         val navigationParams = android.widget.FrameLayout.LayoutParams(
@@ -246,13 +246,13 @@ class MainActivity : ComponentActivity() {
             isNestedScrollingEnabled = false
         }
         channelAdapter = ChannelAdapter(::playChannel) { channel ->
-            if (!favourites.add(channel.name)) favourites.remove(channel.name)
-            renderChannels()
+            toggleFavourite(channel)
         }
         grid.adapter = channelAdapter
         pageContainer.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
         setContentView(rootContainer)
+        favourites.addAll(getPreferences(MODE_PRIVATE).getStringSet("favourites", emptySet()) ?: emptySet())
         currentPlaylistUrl = getPreferences(MODE_PRIVATE).getString("playlist_url", PLAYLIST_URL) ?: PLAYLIST_URL
         playback = NativePlaybackEngine(this, playerView) { message ->
             runOnUiThread {
@@ -318,10 +318,7 @@ class MainActivity : ComponentActivity() {
         }
         card.addView(label(if (favourites.contains(channel.name)) "♥" else "♡", 21, teal).apply {
             gravity = Gravity.RIGHT
-            setOnClickListener {
-                if (!favourites.add(channel.name)) favourites.remove(channel.name)
-                renderChannels()
-            }
+            setOnClickListener { toggleFavourite(channel) }
         }, LinearLayout.LayoutParams(-1, dp(24)))
         card.addView(label("▶", 30, teal, true).apply {
             gravity = Gravity.CENTER
@@ -334,6 +331,12 @@ class MainActivity : ComponentActivity() {
         })
         if (active) card.addView(label("● NOW PLAYING", 8, teal, true))
         return card
+    }
+
+    private fun toggleFavourite(channel: TvChannel) {
+        if (!favourites.add(channel.name)) favourites.remove(channel.name)
+        getPreferences(MODE_PRIVATE).edit().putStringSet("favourites", favourites.toSet()).apply()
+        renderChannels()
     }
 
     private fun playChannel(channel: TvChannel) {
@@ -466,7 +469,12 @@ class MainActivity : ComponentActivity() {
                     Toast.makeText(this, if (enabled) "Keep screen awake off" else "Keep screen awake on", Toast.LENGTH_SHORT).show()
                 }
                 1 -> { playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; Toast.makeText(this, "Video fit set to Fit", Toast.LENGTH_SHORT).show() }
-                2 -> { favourites.clear(); renderChannels(); Toast.makeText(this, "Favourites cleared", Toast.LENGTH_SHORT).show() }
+                2 -> {
+                    favourites.clear()
+                    getPreferences(MODE_PRIVATE).edit().putStringSet("favourites", emptySet()).apply()
+                    renderChannels()
+                    Toast.makeText(this, "Favourites cleared", Toast.LENGTH_SHORT).show()
+                }
             }
         }.show()
     }
