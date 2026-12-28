@@ -168,15 +168,15 @@ class MainActivity : ComponentActivity() {
         }
         val sizingButtons = mutableListOf<TextView>()
         fun sizingButton(text: String, mode: Int, selected: Boolean): TextView {
-            val item = button(text, 11, if (selected) Color.BLACK else white) {
+            val item = button(text, 11, white) {
                 playerView.resizeMode = mode
                 sizingButtons.forEach { entry ->
                     val active = entry.text == text
-                    entry.setTextColor(if (active) Color.BLACK else white)
-                    entry.background = rounded(if (active) 0xFFFFC400.toInt() else Color.TRANSPARENT, 14)
+                    entry.setTextColor(white)
+                    entry.background = rounded(if (active) 0xCC149789.toInt() else Color.TRANSPARENT, 14)
                 }
             }.apply {
-                background = rounded(if (selected) 0xFFFFC400.toInt() else Color.TRANSPARENT, 14)
+                background = rounded(if (selected) 0xCC149789.toInt() else Color.TRANSPARENT, 14)
                 setPadding(dp(12), dp(7), dp(12), dp(7))
                 minWidth = dp(48)
             }
@@ -422,20 +422,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showNavigationMenu() {
-        val items = arrayOf("Home", "Live TV", "All Channels", "Favourites", "My Playlists", "Playlist Servers", "Refresh Playlist", "TV Mode", "PlayON Remote", "Stream Monitor", "Settings", "About PlayON")
+        val items = arrayOf("Home", "Favourites", "My Playlists", "Refresh Playlist", "TV Mode", "PlayON Remote", "Stream Monitor", "Settings", "About PlayON")
         android.app.AlertDialog.Builder(this).setTitle("PlayON Menu").setItems(items) { _, which ->
             when (which) {
-                0 -> { activeView = "ALL"; category = "ALL"; search.setText(""); renderChannels();  }
-                1, 2 -> { activeView = "ALL"; category = "ALL"; renderChannels(); playerStage.requestFocus() }
-                3 -> { activeView = "FAVOURITES"; category = "ALL"; renderChannels();  }
-                4 -> showMyPlaylists()
-                5 -> showPlaylistServers()
-                6 -> loadPlaylist()
-                7 -> toggleTvMode()
-                8 -> showRemoteHelp()
-                9 -> showStreamMonitor()
-                10 -> showSettings()
-                11 -> showAbout()
+                0 -> { activeView = "ALL"; category = "ALL"; search.setText(""); renderChannels() }
+                1 -> { activeView = "FAVOURITES"; category = "ALL"; renderChannels() }
+                2 -> showMyPlaylists()
+                3 -> loadPlaylist()
+                4 -> toggleTvMode()
+                5 -> showRemoteHelp()
+                6 -> showStreamMonitor()
+                7 -> showSettings()
+                8 -> showAbout()
             }
         }.show()
     }
