@@ -16,7 +16,7 @@ import androidx.recyclerview.widget.RecyclerView
 import java.net.URL
 import java.util.concurrent.Executors
 
-/** Small, recycled native channel cards. Never creates thousands of Views at once. */
+/** Compact three-column channel cards with reduced logo size and recycled views. */
 class ChannelAdapter(
     private val onChannelClick: (TvChannel) -> Unit,
     private val onFavouriteClick: (TvChannel) -> Unit
