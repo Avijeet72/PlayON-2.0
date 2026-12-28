@@ -43,45 +43,57 @@ class ChannelAdapter(
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(5), dp(5), dp(5), dp(7))
+            setPadding(dp(4), dp(4), dp(4), dp(5))
             isFocusable = true
             isClickable = true
             layoutParams = RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(146)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(142)
             ).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+        }
+        val topRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(-1, dp(23))
+        }
+        val liveStatus = TextView(context).apply {
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
         }
         val heart = TextView(context).apply {
             gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
-            textSize = 22f
-            setTextColor(Color.rgb(52, 222, 207))
-            layoutParams = LinearLayout.LayoutParams(-1, dp(25))
+            textSize = 21f
+            setTextColor(Color.rgb(245, 75, 111))
+            layoutParams = LinearLayout.LayoutParams(dp(28), -1)
         }
+        topRow.addView(liveStatus)
+        topRow.addView(heart)
         val logo = ImageView(context).apply {
             setImageResource(R.drawable.playon_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = rounded(Color.rgb(4, 20, 29), 12, Color.rgb(35, 119, 127))
-            layoutParams = LinearLayout.LayoutParams(dp(68), dp(68))
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+            layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
         }
         val name = TextView(context).apply {
             gravity = Gravity.CENTER
-            textSize = 12f
+            textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(239, 247, 250))
             maxLines = 2
             layoutParams = LinearLayout.LayoutParams(-1, dp(34))
         }
         val playing = TextView(context).apply {
-            text = "● NOW PLAYING"
             textSize = 8f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(52, 222, 207))
+            visibility = View.GONE
         }
-        card.addView(heart)
+        card.addView(topRow)
         card.addView(logo)
         card.addView(name)
         card.addView(playing)
-        return ChannelHolder(card, heart, logo, name, playing)
+        return ChannelHolder(card, heart, liveStatus, logo, name, playing)
     }
 
     override fun onBindViewHolder(holder: ChannelHolder, position: Int) {
@@ -94,10 +106,12 @@ class ChannelAdapter(
             if (active) Color.rgb(52, 222, 207) else Color.rgb(43, 51, 68)
         )
         holder.heart.text = if (favourite) "♥" else "♡"
-        holder.name.text = channel.name
+        holder.liveStatus.text = if (active) "● Live" else "○ Off"
+        holder.liveStatus.setTextColor(if (active) Color.rgb(38, 190, 143) else Color.rgb(115, 128, 147))
+        holder.name.text = "${position + 1}. ${channel.name}"
         bindLogo(holder.logo, channel.logoUrl)
         holder.name.setTextColor(if (active) Color.rgb(151, 239, 219) else Color.rgb(239, 247, 250))
-        holder.playing.visibility = if (active) View.VISIBLE else View.GONE
+        holder.playing.visibility = View.GONE
         holder.itemView.setOnClickListener { onChannelClick(channel) }
         holder.heart.setOnClickListener { onFavouriteClick(channel) }
     }
@@ -105,6 +119,7 @@ class ChannelAdapter(
     class ChannelHolder(
         item: View,
         val heart: TextView,
+        val liveStatus: TextView,
         val logo: ImageView,
         val name: TextView,
         val playing: TextView
