@@ -67,7 +67,7 @@ class PlaylistRepository {
         val completion: CompletionService<FeedResult> = ExecutorCompletionService(pool)
         var submitted = 0
         feeds.forEach { feed ->
-            completion.submit<FeedResult> {
+            completion.submit {
                 val url = FEED_BASE_URL + feed.file.replace(" ", "%20")
                 val text = fetchText(url, FEED_CONNECT_TIMEOUT_MS, FEED_READ_TIMEOUT_MS)
                 if (text.isNullOrBlank()) FeedResult(feed, emptyList())
@@ -139,8 +139,8 @@ class PlaylistRepository {
         var connection: HttpURLConnection? = null
         return try {
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = connectTimeout
-                readTimeout = readTimeout
+                this.connectTimeout = connectTimeout
+                this.readTimeout = readTimeout
                 requestMethod = "GET"
                 setRequestProperty("User-Agent", "PlayON-Android/2.0")
                 setRequestProperty("Accept", "*/*")
