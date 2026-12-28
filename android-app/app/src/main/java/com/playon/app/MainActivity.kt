@@ -282,6 +282,10 @@ class MainActivity : ComponentActivity() {
 
         // Compact channel-first layout: the grid gets priority over section headings.
         countBadge = label("0 CHANNELS", 10, muted, true)
+        pageContainer.addView(countBadge, LinearLayout.LayoutParams(-1, dp(24)).apply {
+            topMargin = dp(2)
+            bottomMargin = dp(4)
+        })
 
         search = EditText(this).apply {
             hint = "⌕  Search channels…"
@@ -377,7 +381,7 @@ class MainActivity : ComponentActivity() {
                 channel.name.contains(category, true)) &&
                 channel.name.contains(query, true)
         }.toList()
-        countBadge.text = filtered.size.toString() + " CHANNELS"
+        countBadge.text = "MAIN PLAYLIST  •  " + channels.size.toString() + " CHANNELS  •  SHOWING " + filtered.size
         channelAdapter.submit(filtered, currentChannel?.name, favourites)
     }
 
