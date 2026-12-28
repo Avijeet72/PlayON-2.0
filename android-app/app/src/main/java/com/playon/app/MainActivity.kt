@@ -587,7 +587,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showAbout() {
         android.app.AlertDialog.Builder(this).setTitle("About PlayON")
-            .setMessage("PlayON 2.0\nNative Android IPTV player powered by AndroidX Media3 ExoPlayer.\nPlayback is handled natively without a WebView.")
+            .setMessage("PlayON 2.0\nAn Open Source Live TV Player\n\nDeveloped by: Avijeet Kumar Roy\n\nPlayON does not collect or transmit personal user information. App preferences such as favourites and the selected playlist URL are stored locally on your device.\n\nPowered by AndroidX Media3 ExoPlayer. Native playback with no WebView.")
             .setPositiveButton("OK", null).show()
     }
 
