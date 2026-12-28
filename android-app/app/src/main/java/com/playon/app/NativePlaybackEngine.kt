@@ -62,6 +62,11 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
             moveToNextSource(if (hasReachedReady) "Playback stalled beyond recovery window" else "Startup took too long")
         }
     }
+    private val firstFrameWatchdog = Runnable {
+        if (!released && !firstFrameRecorded && sourceAttemptStartedAtMs > 0L) {
+            moveToNextSource("No video frame rendered within recovery window")
+        }
+    }
     private val qualityMonitor = object : Runnable {
         override fun run() {
             if (released) return
@@ -103,6 +108,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
             override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
                 if (released || firstFrameRecorded || sourceAttemptStartedAtMs == 0L) return
                 firstFrameRecorded = true
+                handler.removeCallbacks(firstFrameWatchdog)
                 lastFirstFrameMs = (SystemClock.elapsedRealtime() - sourceAttemptStartedAtMs).coerceAtLeast(0L)
                 firstFrameCount++
                 onStatus("Video frame • " + lastFirstFrameMs + " ms • " + sourceLabel())
@@ -118,6 +124,8 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
                     Player.STATE_READY -> {
                         hasReachedReady = true
                         handler.removeCallbacks(watchdog)
+                        handler.removeCallbacks(firstFrameWatchdog)
+                        handler.postDelayed(firstFrameWatchdog, FIRST_FRAME_TIMEOUT_MS)
                         onStatus("Ready • " + (activeChannel?.name ?: "Live TV") + " • " + sourceLabel())
                     }
                     Player.STATE_ENDED -> onStatus("Stream ended")
@@ -126,6 +134,10 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
                     handler.removeCallbacks(watchdog)
+                    if (!firstFrameRecorded) {
+                        handler.removeCallbacks(firstFrameWatchdog)
+                        handler.postDelayed(firstFrameWatchdog, FIRST_FRAME_TIMEOUT_MS)
+                    }
                     onStatus("Playing • " + (activeChannel?.name ?: "Live TV") + " • " + sourceLabel())
                 } else if (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
                     scheduleWatchdog(if (hasReachedReady) STALL_TIMEOUT_MS else STARTUP_TIMEOUT_MS)
@@ -167,6 +179,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         if (released || expectedSession != session) return
         val source = orderedSources.getOrNull(sourceIndex) ?: return
         handler.removeCallbacks(watchdog)
+        handler.removeCallbacks(firstFrameWatchdog)
         hasReachedReady = false
         stablePlaybackSinceMs = 0L
         sourceAttemptStartedAtMs = SystemClock.elapsedRealtime()
@@ -234,6 +247,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     fun release() {
         released = true
         handler.removeCallbacks(watchdog)
+        handler.removeCallbacks(firstFrameWatchdog)
         handler.removeCallbacks(qualityMonitor)
         playerView.player = null
         player.release()
@@ -252,5 +266,6 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     companion object {
         private const val STARTUP_TIMEOUT_MS = 4_000L
         private const val STALL_TIMEOUT_MS = 6_000L
+        private const val FIRST_FRAME_TIMEOUT_MS = 8_000L
     }
 }
