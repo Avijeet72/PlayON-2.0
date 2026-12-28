@@ -2,6 +2,8 @@ package com.playon.app
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -22,6 +24,7 @@ class NativePlaybackEngine(
     private val onStatus: (String) -> Unit
 ) {
     private val appContext = context.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
@@ -42,7 +45,13 @@ class NativePlaybackEngine(
 
     private var activeChannel: TvChannel? = null
     private var sourceIndex = 0
-    private var isTryingFallback = false
+    private var hasReachedReady = false
+    private var fallbackInProgress = false
+    private val bufferingFallback = Runnable {
+        if (player.playbackState == Player.STATE_BUFFERING) {
+            advanceSource("Buffering timeout")
+        }
+    }
 
     init {
         playerView.player = player
@@ -51,40 +60,61 @@ class NativePlaybackEngine(
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
-                    Player.STATE_BUFFERING -> onStatus("Buffering…")
+                    Player.STATE_BUFFERING -> {
+                        onStatus(if (hasReachedReady) "Stream stalled • Checking backup…" else "Connecting to stream…")
+                        mainHandler.removeCallbacks(bufferingFallback)
+                        // Allow a little longer for the first connection; recover stalls faster afterwards.
+                        mainHandler.postDelayed(bufferingFallback, if (hasReachedReady) 3_000L else 7_000L)
+                    }
                     Player.STATE_READY -> {
+                        mainHandler.removeCallbacks(bufferingFallback)
+                        hasReachedReady = true
+                        fallbackInProgress = false
                         val channel = activeChannel?.name ?: "Live TV"
                         onStatus("Playing • $channel • Source ${sourceIndex + 1}/${activeChannel?.streamUrls?.size ?: 1}")
-                        isTryingFallback = false
                     }
-                    Player.STATE_ENDED -> onStatus("Stream ended")
+                    Player.STATE_ENDED -> {
+                        mainHandler.removeCallbacks(bufferingFallback)
+                        onStatus("Stream ended")
+                    }
                 }
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                val sources = activeChannel?.streamUrls.orEmpty()
-                if (sourceIndex + 1 < sources.size) {
-                    sourceIndex++
-                    isTryingFallback = true
-                    onStatus("Source failed • Trying backup ${sourceIndex + 1}/${sources.size}")
-                    startCurrentSource()
-                } else {
-                    onStatus("Unable to play this channel: ${error.errorCodeName}")
-                }
+                mainHandler.removeCallbacks(bufferingFallback)
+                advanceSource("Source error: ${error.errorCodeName}")
             }
         })
     }
 
     fun play(channel: TvChannel) {
-        val sources = channel.streamUrls.filter { it.startsWith("http://") || it.startsWith("https://") }
+        val sources = channel.streamUrls.filter {
+            it.startsWith("http://") || it.startsWith("https://")
+        }
         if (sources.isEmpty()) {
             onStatus("No playable source found")
             return
         }
+        mainHandler.removeCallbacks(bufferingFallback)
         activeChannel = channel.copy(streamUrls = sources)
         sourceIndex = 0
-        isTryingFallback = false
+        hasReachedReady = false
+        fallbackInProgress = false
         startCurrentSource()
+    }
+
+    private fun advanceSource(reason: String) {
+        if (fallbackInProgress) return
+        val sources = activeChannel?.streamUrls.orEmpty()
+        if (sourceIndex + 1 < sources.size) {
+            fallbackInProgress = true
+            sourceIndex++
+            hasReachedReady = false
+            onStatus("$reason • Trying backup ${sourceIndex + 1}/${sources.size}")
+            startCurrentSource()
+        } else {
+            onStatus("Unable to play this channel • $reason • No backup left")
+        }
     }
 
     private fun startCurrentSource() {
@@ -99,6 +129,7 @@ class NativePlaybackEngine(
                 MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(2_000L).build()
             )
         }
+        mainHandler.removeCallbacks(bufferingFallback)
         player.stop()
         player.setMediaItem(item.build())
         player.prepare()
@@ -108,6 +139,7 @@ class NativePlaybackEngine(
     fun pause() = player.pause()
     fun resume() = player.play()
     fun release() {
+        mainHandler.removeCallbacks(bufferingFallback)
         playerView.player = null
         player.release()
         httpClient.dispatcher.executorService.shutdown()
