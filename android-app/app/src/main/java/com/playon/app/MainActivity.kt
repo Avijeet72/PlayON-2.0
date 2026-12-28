@@ -16,6 +16,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -73,7 +74,15 @@ class MainActivity : ComponentActivity() {
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         menuButton = button("☰", 24, teal) { showServerMenu() }
         header.addView(menuButton, LinearLayout.LayoutParams(dp(42), dp(48)))
-        header.addView(label("PlayON", 23, teal, true), LinearLayout.LayoutParams(0, dp(48), 1f))
+        val brand = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        brand.addView(ImageView(this).apply {
+            setImageResource(R.drawable.playon_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(34), dp(34)))
+        brand.addView(label("PlayON", 22, teal, true).apply {
+            setPadding(dp(7), 0, 0, 0)
+        })
+        header.addView(brand, LinearLayout.LayoutParams(0, dp(48), 1f))
         header.addView(button("⌕", 24, white) { search.requestFocus() }, LinearLayout.LayoutParams(dp(42), dp(46)))
         header.addView(button("▣", 21, teal) { showRemoteHelp() }, LinearLayout.LayoutParams(dp(42), dp(44)))
         overflowButton = button("⋮", 25, white) { showMenu() }
