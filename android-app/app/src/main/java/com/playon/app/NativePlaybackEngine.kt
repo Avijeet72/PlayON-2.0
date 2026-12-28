@@ -10,6 +10,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -50,6 +51,12 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     private var stablePlaybackSinceMs = 0L
     private var hasReachedReady = false
     private var qualityLevel = 480
+    private var sourceAttemptStartedAtMs = 0L
+    private var sourceAttemptFailed = false
+    private var firstFrameRecorded = false
+    private var lastFirstFrameMs = -1L
+    private var firstFrameCount = 0
+    private var failedSourceCount = 0
     private val watchdog = Runnable {
         if (!released && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
             moveToNextSource(if (hasReachedReady) "Playback stalled beyond recovery window" else "Startup took too long")
@@ -92,6 +99,15 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
         playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         handler.postDelayed(qualityMonitor, 5_000L)
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+                if (released || firstFrameRecorded || sourceAttemptStartedAtMs == 0L) return
+                firstFrameRecorded = true
+                lastFirstFrameMs = (SystemClock.elapsedRealtime() - sourceAttemptStartedAtMs).coerceAtLeast(0L)
+                firstFrameCount++
+                onStatus("Video frame • " + lastFirstFrameMs + " ms • " + sourceLabel())
+            }
+        })
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
@@ -133,6 +149,10 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         sourceIndex = 0
         fallbackCount = 0
         lastFailureReason = ""
+        lastFirstFrameMs = -1L
+        sourceAttemptStartedAtMs = 0L
+        sourceAttemptFailed = false
+        firstFrameRecorded = false
         stablePlaybackSinceMs = 0L
         hasReachedReady = false
         setQualityCap(480)
@@ -149,6 +169,9 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         handler.removeCallbacks(watchdog)
         hasReachedReady = false
         stablePlaybackSinceMs = 0L
+        sourceAttemptStartedAtMs = SystemClock.elapsedRealtime()
+        sourceAttemptFailed = false
+        firstFrameRecorded = false
         val path = Uri.parse(source.url).path.orEmpty().lowercase()
         val item = MediaItem.Builder().setUri(Uri.parse(source.url))
         if (path.endsWith(".m3u8")) item.setMimeType("application/x-mpegURL")
@@ -169,7 +192,9 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     }
 
     private fun moveToNextSource(reason: String) {
-        if (released) return
+        if (released || sourceAttemptFailed) return
+        sourceAttemptFailed = true
+        failedSourceCount++
         if (sourceIndex >= orderedSources.lastIndex) {
             lastFailureReason = reason
             handler.removeCallbacks(watchdog)
@@ -199,6 +224,10 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     fun totalSources() = orderedSources.size
     fun fallbackAttempts() = fallbackCount
     fun failureReason() = lastFailureReason
+    fun lastFirstFrameMs() = lastFirstFrameMs
+    fun firstFrameCount() = firstFrameCount
+    fun failedSourceCount() = failedSourceCount
+    fun bandwidthEstimateMbps() = String.format(java.util.Locale.US, "%.1f", bandwidthMeter.bitrateEstimate / 1_000_000.0)
     fun isPlaying() = player.isPlaying
     fun pause() { handler.removeCallbacks(watchdog); player.pause() }
     fun resume() = player.play()
