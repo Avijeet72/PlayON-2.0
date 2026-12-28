@@ -23,7 +23,6 @@ import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.activity.ComponentActivity
-import androidx.core.view.doOnLayout
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import java.util.concurrent.Executors
@@ -137,9 +136,10 @@ class MainActivity : ComponentActivity() {
         val navigationParams = android.widget.FrameLayout.LayoutParams(-1, dp(112), Gravity.TOP or Gravity.CENTER_HORIZONTAL)
         stage.addView(controlsOverlay, navigationParams)
         // Position from measured player bounds after layout.
-        stage.doOnLayout {
+        stage.post {
             controlsOverlay.y = (stage.height - controlsOverlay.height) / 2f
             controlsOverlay.bringToFront()
+            sizingControls.bringToFront()
         }
         stage.setOnClickListener { toggleControls() }
         playerView.setOnClickListener { toggleControls() }
