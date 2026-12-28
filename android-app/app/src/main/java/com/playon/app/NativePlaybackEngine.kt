@@ -269,6 +269,18 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     fun firstFrameCount() = firstFrameCount
     fun failedSourceCount() = failedSourceCount
     fun performanceProfile() = history.profileLabel()
+    fun currentSourceHistorySummary(): String {
+        val source = orderedSources.getOrNull(sourceIndex) ?: return "No source history"
+        val s = history.stats(source)
+        val success = if (s.attempts == 0) "Not enough samples" else
+            "${(s.successRate * 100.0).toInt()}% (${s.successes}/${s.attempts})"
+        val average = if (s.firstFrameSamples == 0) "Not measured" else "${s.averageFirstFrameMs} ms"
+        val cooldown = (s.cooldownUntilMs - System.currentTimeMillis()).coerceAtLeast(0L)
+        return "Profile: ${history.profileLabel()}\\nAttempts: ${s.attempts} • Failures: ${s.failures}" +
+            "\\nStartup success: $success\\nAverage first frame: $average" +
+            "\\nStalls: ${s.stallCount} • Total stall: ${s.totalStallMs} ms" +
+            (if (cooldown > 0L) "\\nCooldown remaining: ${cooldown / 1_000}s" else "")
+    }
     fun bandwidthEstimateMbps() = String.format(java.util.Locale.US, "%.1f", bandwidthMeter.bitrateEstimate / 1_000_000.0)
     fun isPlaying() = player.isPlaying
     fun pause() { handler.removeCallbacks(watchdog); player.pause() }
