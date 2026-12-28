@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
     private var channels: List<TvChannel> = emptyList()
     private var currentChannel: TvChannel? = null
     private var fullScreen = false
+    @Volatile private var playlistLoading = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -164,21 +165,36 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadPlaylist() {
-        status.text = "Updating channel list…"
+        if (playlistLoading) return
+        playlistLoading = true
+        status.text = "Loading saved channels…"
         io.execute {
             try {
-                val loaded = repository.load(PLAYLIST_URL)
-                runOnUiThread {
-                    channels = loaded
-                    renderChannels(search.text?.toString().orEmpty())
-                    status.text = "Ready • ${loaded.size} channels • Native ExoPlayer"
-                    if (currentChannel == null && loaded.isNotEmpty()) {
-                        playChannel(loaded.first())
+                // Render the last saved playlist first. Network refresh happens afterwards.
+                val cached = repository.loadCached(this, PLAYLIST_URL)
+                if (cached.isNotEmpty()) {
+                    runOnUiThread {
+                        channels = cached
+                        renderChannels(search.text?.toString().orEmpty())
+                        status.text = "Ready • ${cached.size} saved channels • Updating…"
                     }
+                }
+
+                val updated = repository.refresh(this, PLAYLIST_URL)
+                runOnUiThread {
+                    channels = updated
+                    renderChannels(search.text?.toString().orEmpty())
+                    status.text = "Ready • ${updated.size} channels • Native ExoPlayer"
+                    playlistLoading = false
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    status.text = "Playlist load failed: ${error.message ?: "Network error"}"
+                    playlistLoading = false
+                    status.text = if (channels.isNotEmpty()) {
+                        "Using saved playlist • ${channels.size} channels • Refresh failed"
+                    } else {
+                        "Playlist load failed: ${error.message ?: "Network error"}"
+                    }
                 }
             }
         }
