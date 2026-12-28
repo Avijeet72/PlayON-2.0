@@ -80,7 +80,6 @@ class MainActivity : ComponentActivity() {
         // TextureView is deliberately below the WebView. The web page's
         // controls remain on top while its HTML video surface becomes transparent.
         nativeTextureView = TextureView(this).apply {
-            setBackgroundColor(Color.BLACK)
             visibility = View.GONE
             isFocusable = false
             isFocusableInTouchMode = false
