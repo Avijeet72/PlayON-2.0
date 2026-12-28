@@ -535,6 +535,10 @@ class MainActivity : ComponentActivity() {
             "\nTier: " + (if (::playback.isInitialized) playback.currentSourceTier() else "UNKNOWN") +
             "\nSource: " + (if (::playback.isInitialized) (playback.currentSourceIndex() + 1).toString() + "/" + playback.totalSources() else "0/0") +
             "\nFallback attempts: " + (if (::playback.isInitialized) playback.fallbackAttempts() else 0) +
+            "\nFailed sources: " + (if (::playback.isInitialized) playback.failedSourceCount() else 0) +
+            "\nFirst rendered frame: " + (if (::playback.isInitialized && playback.lastFirstFrameMs() >= 0L) playback.lastFirstFrameMs().toString() + " ms" else "Not measured yet") +
+            "\nRendered frames recorded: " + (if (::playback.isInitialized) playback.firstFrameCount() else 0) +
+            "\nEstimated bandwidth: " + (if (::playback.isInitialized) playback.bandwidthEstimateMbps() + " Mbps" else "Unknown") +
             "\nLast failure: " + (if (::playback.isInitialized) playback.failureReason().ifBlank { "None" } else "None") +
             "\nPlaylist: " + currentPlaylistUrl
         android.app.AlertDialog.Builder(this).setTitle("Stream Monitor").setMessage(message)
