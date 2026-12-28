@@ -1,26 +1,156 @@
 package com.playon.app
 
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.CompletionService
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
+/**
+ * Loads the primary PlayON master playlist, then enriches its channels with
+ * matching backups from every enabled server playlist in playon-sources.json.
+ * The primary playlist remains the source of channel names/order/metadata.
+ */
 class PlaylistRepository {
+    @Volatile private var collectionSummary = "Backup collection not run"
+
+    fun lastCollectionSummary(): String = collectionSummary
+
     fun load(playlistUrl: String): List<TvChannel> {
-        val connection = (URL(playlistUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 12_000
-            readTimeout = 35_000
-            requestMethod = "GET"
-            setRequestProperty("User-Agent", "PlayON-Android/2.0")
-            setRequestProperty("Accept", "*/*")
-            instanceFollowRedirects = true
+        val primaryText = fetchText(playlistUrl, 6_000, 12_000)
+            ?: error("Could not download the selected playlist")
+        val primary = parse(primaryText, playlistUrl, "PlayON Master")
+        if (!isPlayOnDefault(playlistUrl) || primary.isEmpty()) {
+            collectionSummary = "Single playlist • ${primary.size} channels"
+            return primary
         }
-        try {
-            val status = connection.responseCode
-            if (status !in 200..299) error("Playlist server returned HTTP $status")
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { parse(it.readLines(), playlistUrl) }
-        } finally { connection.disconnect() }
+        return collectBackups(primary)
     }
 
-    private fun parse(lines: List<String>, playlistUrl: String): List<TvChannel> {
+    private fun collectBackups(primary: List<TvChannel>): List<TvChannel> {
+        val configText = fetchText(SOURCE_CONFIG_URL, 3_000, 4_000)
+        if (configText.isNullOrBlank()) {
+            collectionSummary = "Master only • source list unavailable"
+            return primary
+        }
+
+        val feeds = try {
+            val array = JSONObject(configText).optJSONArray("playlists") ?: return primary
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                if (!item.optBoolean("enabled", false)) return@mapNotNull null
+                val file = item.optString("output_file").trim()
+                if (file.isBlank()) return@mapNotNull null
+                Feed(item.optString("name").ifBlank { file }, file)
+            }
+        } catch (_: Exception) {
+            collectionSummary = "Master only • invalid source list"
+            return primary
+        }
+
+        if (feeds.isEmpty()) {
+            collectionSummary = "Master only • no enabled backup feeds"
+            return primary
+        }
+
+        val merged = primary.map { channel ->
+            channel.copy(streamUrls = channel.streamUrls.toList(), streamSources = channel.streamSources.toList())
+        }.toMutableList()
+        val indexByName = merged.indices.associateBy { canonicalName(merged[it].name) }.toMutableMap()
+        val seenUrls = merged.mapIndexed { index, channel ->
+            index to channel.streamSources.map { it.url }.toMutableSet()
+        }.toMap().toMutableMap()
+
+        val pool = Executors.newFixedThreadPool(MAX_PARALLEL_FEEDS)
+        val completion: CompletionService<FeedResult> = ExecutorCompletionService(pool)
+        var submitted = 0
+        feeds.forEach { feed ->
+            completion.submit<FeedResult> {
+                val url = FEED_BASE_URL + feed.file.replace(" ", "%20")
+                val text = fetchText(url, FEED_CONNECT_TIMEOUT_MS, FEED_READ_TIMEOUT_MS)
+                if (text.isNullOrBlank()) FeedResult(feed, emptyList())
+                else FeedResult(feed, parse(text, url, feed.name))
+            }
+            submitted++
+        }
+
+        var completed = 0
+        var successfulFeeds = 0
+        var addedSources = 0
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(COLLECTION_DEADLINE_MS)
+        try {
+            while (completed < submitted) {
+                val remaining = deadline - System.nanoTime()
+                if (remaining <= 0L) break
+                val future = completion.poll(remaining, TimeUnit.NANOSECONDS) ?: break
+                completed++
+                val result = try { future.get() } catch (_: Exception) { null } ?: continue
+                if (result.channels.isEmpty()) continue
+                successfulFeeds++
+                result.channels.forEach { candidate ->
+                    val targetIndex = indexByName[canonicalName(candidate.name)] ?: return@forEach
+                    val target = merged[targetIndex]
+                    val known = seenUrls.getValue(targetIndex)
+                    candidate.streamSources.forEach { source ->
+                        if (source.url !in known && !source.tier.equals("DEAD", true) &&
+                            !source.tier.equals("UNCERTAIN", true)) {
+                            known.add(source.url)
+                            val provider = source.provider.takeIf { it.isNotBlank() && it != "Unknown" }
+                                ?: result.feed.name
+                            target.streamSources.toMutableList().also { list ->
+                                list.add(source.copy(provider = provider))
+                                val ordered = list.withIndex().sortedWith(
+                                    compareBy<IndexedValue<StreamSource>> { tierRank(it.value.tier) }
+                                        .thenBy { providerRank(it.value.provider) }
+                                        .thenBy { it.index }
+                                ).map { it.value }
+                                merged[targetIndex] = target.copy(
+                                    streamUrls = ordered.map { it.url },
+                                    streamSources = ordered
+                                )
+                            }
+                            addedSources++
+                        }
+                    }
+                }
+            }
+        } finally {
+            pool.shutdownNow()
+        }
+
+        val timedOut = submitted - completed
+        collectionSummary = "Backup feeds $successfulFeeds/${feeds.size} • +$addedSources links" +
+            if (timedOut > 0) " • $timedOut timed out" else ""
+        return merged
+    }
+
+    private fun fetchText(url: String, connectTimeout: Int, readTimeout: Int): String? {
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = connectTimeout
+                readTimeout = readTimeout
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "PlayON-Android/2.0")
+                setRequestProperty("Accept", "*/*")
+                instanceFollowRedirects = true
+            }
+            val status = connection.responseCode
+            if (status !in 200..299) null
+            else connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun isPlayOnDefault(url: String) =
+        url.contains("Avijeet72/my-playlist/") && url.endsWith("/PlayON.m3u", true)
+
+    private fun parse(text: String, playlistUrl: String, providerOverride: String): List<TvChannel> {
         val channels = mutableListOf<TvChannel>()
         var name = ""
         var logo: String? = null
@@ -28,14 +158,17 @@ class PlaylistRepository {
         var tvgId: String? = null
         val sources = mutableListOf<StreamSource>()
         var pendingTier = "UNKNOWN"
-        var pendingProvider = "Unknown"
+        var pendingProvider = providerOverride
 
         fun addSource(raw: String, tier: String, provider: String) {
             val value = raw.trim()
             if (!value.startsWith("http://", true) && !value.startsWith("https://", true)) return
-            if (tier == "DEAD" || tier == "UNCERTAIN") return
+            if (tier.equals("DEAD", true) || tier.equals("UNCERTAIN", true)) return
             val resolved = try { URL(URL(playlistUrl), value).toString() } catch (_: Exception) { return }
-            if (sources.none { it.url == resolved }) sources += StreamSource(resolved, tier, provider.ifBlank { "Unknown" })
+            if (sources.none { it.url == resolved }) {
+                val actualProvider = provider.takeIf { it.isNotBlank() && it != "Unknown" } ?: providerOverride
+                sources += StreamSource(resolved, tier, actualProvider)
+            }
         }
 
         fun finishChannel() {
@@ -47,15 +180,16 @@ class PlaylistRepository {
                 channels += TvChannel(name, ordered.map { it.url }, logo, group, tvgId, ordered)
             }
             name = ""; logo = null; group = "All channels"; tvgId = null
-            sources.clear(); pendingTier = "UNKNOWN"; pendingProvider = "Unknown"
+            sources.clear(); pendingTier = "UNKNOWN"; pendingProvider = providerOverride
         }
 
-        for (raw in lines) {
+        text.lineSequence().forEach { raw ->
             val line = raw.trim().removePrefix("\uFEFF")
             when {
                 line.startsWith("#EXTINF", true) -> {
                     finishChannel()
-                    name = line.substringAfterLast(',', "").trim().ifBlank { attribute(line, "tvg-name") ?: "Unknown channel" }
+                    name = line.substringAfterLast(',', "").trim()
+                        .ifBlank { attribute(line, "tvg-name") ?: "Unknown channel" }
                     logo = attribute(line, "tvg-logo")
                     group = attribute(line, "group-title") ?: "All channels"
                     tvgId = attribute(line, "tvg-id")
@@ -66,7 +200,7 @@ class PlaylistRepository {
                         it in setOf("STRONG", "MEDIUM", "SLOW", "WEAK", "UNCERTAIN", "DEAD")
                     } ?: "UNKNOWN"
                     pendingProvider = parts.firstOrNull { it.startsWith("server=", true) }
-                        ?.substringAfter('=')?.trim().orEmpty().ifBlank { "Unknown" }
+                        ?.substringAfter('=')?.trim().orEmpty().ifBlank { providerOverride }
                 }
                 line.startsWith("#PLAYON-SOURCE:", true) && name.isNotBlank() -> {
                     val directive = line.substringAfter(':').trim()
@@ -77,12 +211,12 @@ class PlaylistRepository {
                         if (separator > 0) addSource(directive.substring(separator + 1), pendingTier,
                             directive.substring(0, separator).trim().ifBlank { pendingProvider })
                     }
-                    pendingTier = "UNKNOWN"; pendingProvider = "Unknown"
+                    pendingTier = "UNKNOWN"; pendingProvider = providerOverride
                 }
                 line.startsWith("#") -> Unit
                 (line.startsWith("http://", true) || line.startsWith("https://", true)) && name.isNotBlank() -> {
                     addSource(line, pendingTier, pendingProvider)
-                    pendingTier = "UNKNOWN"; pendingProvider = "Unknown"
+                    pendingTier = "UNKNOWN"; pendingProvider = providerOverride
                 }
             }
         }
@@ -90,16 +224,44 @@ class PlaylistRepository {
         return channels
     }
 
+    private fun canonicalName(value: String): String {
+        val compact = value.lowercase().replace(Regex("[^a-z0-9]"), "")
+            .replace(Regex("(fullhd|uhd|fhd|hd|sd|4k)$"), "")
+        return when (compact) {
+            "ekattor", "ekattorhd", "ekattortv" -> "ekattortv"
+            "channel52", "52channel" -> "channel52"
+            "satv", "satelevision" -> "satv"
+            "channeli" -> "channeli"
+            else -> compact
+        }
+    }
+
     private fun tierRank(tier: String) = when (tier.uppercase()) {
         "STRONG" -> 0; "MEDIUM" -> 1; "SLOW" -> 2; "WEAK" -> 3; else -> 4
     }
+
     private fun providerRank(provider: String) = when {
         provider.contains("ayna", true) -> 0
         provider.contains("akash", true) -> 2
         else -> 1
     }
+
     private fun attribute(line: String, key: String): String? {
-        val regex = Regex(Regex.escape(key) + """\s*=\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE)
+        val regex = Regex(Regex.escape(key) + """\\s*=\\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE)
         return regex.find(line)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
+    }
+
+    private data class Feed(val name: String, val file: String)
+    private data class FeedResult(val feed: Feed, val channels: List<TvChannel>)
+
+    companion object {
+        private const val SOURCE_CONFIG_URL =
+            "https://raw.githubusercontent.com/Avijeet72/my-playlist/main/playon-sources.json"
+        private const val FEED_BASE_URL =
+            "https://raw.githubusercontent.com/Avijeet72/my-playlist/main/"
+        private const val MAX_PARALLEL_FEEDS = 8
+        private const val COLLECTION_DEADLINE_MS = 8_000L
+        private const val FEED_CONNECT_TIMEOUT_MS = 2_500
+        private const val FEED_READ_TIMEOUT_MS = 3_500
     }
 }
