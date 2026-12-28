@@ -171,8 +171,8 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
             compareBy<IndexedValue<StreamSource>> { history.stats(it.value).cooldownUntilMs
                 .takeIf { until -> until > System.currentTimeMillis() } ?: 0L }
                 .thenBy { tierRank(it.value.tier) }
-                .thenByDescending { history.score(it.value) }
                 .thenBy { providerRank(it.value.provider) }
+                .thenByDescending { history.score(it.value) }
                 .thenBy { it.index }
         ).map { it.value }
         activeChannel = channel.copy(streamUrls = orderedSources.map { it.url }, streamSources = orderedSources)
