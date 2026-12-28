@@ -284,7 +284,27 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     fun bandwidthEstimateMbps() = String.format(java.util.Locale.US, "%.1f", bandwidthMeter.bitrateEstimate / 1_000_000.0)
     fun isPlaying() = player.isPlaying
     fun pause() { handler.removeCallbacks(watchdog); player.pause() }
-    fun resume() = player.play()
+
+    /** Stop all media/network activity when the Activity is no longer visible. */
+    fun stopPlayback() {
+        handler.removeCallbacks(watchdog)
+        handler.removeCallbacks(firstFrameWatchdog)
+        handler.removeCallbacks(qualityMonitor)
+        player.playWhenReady = false
+        player.stop()
+        player.clearMediaItems()
+        hasReachedReady = false
+        stablePlaybackSinceMs = 0L
+        stallStartedAtMs = 0L
+        sourceAttemptStartedAtMs = 0L
+        firstFrameRecorded = false
+        onStatus("Playback stopped • App in background")
+    }
+
+    fun resume() {
+        val channel = activeChannel
+        if (channel != null) play(channel) else player.play()
+    }
     fun release() {
         released = true
         handler.removeCallbacks(watchdog)
