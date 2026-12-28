@@ -422,20 +422,52 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showNavigationMenu() {
-        val items = arrayOf("Home", "Favourites", "My Playlists", "Refresh Playlist", "TV Mode", "PlayON Remote", "Stream Monitor", "Settings", "About PlayON")
-        android.app.AlertDialog.Builder(this).setTitle("PlayON Menu").setItems(items) { _, which ->
-            when (which) {
-                0 -> { activeView = "ALL"; category = "ALL"; search.setText(""); renderChannels() }
-                1 -> { activeView = "FAVOURITES"; category = "ALL"; renderChannels() }
-                2 -> showMyPlaylists()
-                3 -> loadPlaylist()
-                4 -> toggleTvMode()
-                5 -> showRemoteHelp()
-                6 -> showStreamMonitor()
-                7 -> showSettings()
-                8 -> showAbout()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(12))
+            background = rounded(0xFF080F19.toInt(), 24, 0xFF1B7775.toInt(), 1)
+        }
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = rounded(0xFF102B35.toInt(), 18, 0x5535DECF, 1)
+        }
+        heading.addView(label("PLAYON MENU", 11, teal, true))
+        heading.addView(label("PlayON 2.0", 22, white, true))
+        heading.addView(label("Your Live TV experience", 12, pale))
+        content.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        lateinit var dialog: android.app.AlertDialog
+        fun item(title: String, subtitle: String, glyph: String, action: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                background = rounded(0xFF111D2A.toInt(), 14, 0x4420BFAF, 1)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { dialog.dismiss(); action() }
             }
-        }.show()
+            row.addView(label(glyph, 21, teal, true), LinearLayout.LayoutParams(dp(40), dp(42)))
+            val textBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            textBox.addView(label(title, 14, white, true))
+            textBox.addView(label(subtitle, 10, muted))
+            row.addView(textBox, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(label("›", 22, teal))
+            content.addView(row, LinearLayout.LayoutParams(-1, dp(58)).apply { bottomMargin = dp(7) })
+        }
+        item("Home", "Back to all channels", "⌂") { activeView="ALL"; category="ALL"; search.setText(""); renderChannels() }
+        item("Favourites", "Your saved channels", "♡") { activeView="FAVOURITES"; category="ALL"; renderChannels() }
+        item("My Playlists", "Manage playlist collections", "▤") { showMyPlaylists() }
+        item("Refresh Playlist", "Reload channel list", "↻") { loadPlaylist() }
+        item("TV Mode", "Immersive viewing mode", "▣") { toggleTvMode() }
+        item("PlayON Remote", "Remote and keyboard help", "⌘") { showRemoteHelp() }
+        item("Stream Monitor", "Playback and source diagnostics", "◉") { showStreamMonitor() }
+        item("Settings", "Player and app preferences", "⚙") { showSettings() }
+        item("About PlayON", "Project, developer and privacy", "ⓘ") { showAbout() }
+        dialog = android.app.AlertDialog.Builder(this).setView(content).create()
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88f).toInt(), -2)
     }
 
     private fun showMyPlaylists() {
@@ -566,29 +598,77 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showSettings() {
-        val options = arrayOf("Toggle keep screen awake", "Set video fit to Fit", "Clear favourites")
-        android.app.AlertDialog.Builder(this).setTitle("Settings").setItems(options) { _, which ->
-            when (which) {
-                0 -> {
-                    val enabled = window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
-                    if (enabled) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    Toast.makeText(this, if (enabled) "Keep screen awake off" else "Keep screen awake on", Toast.LENGTH_SHORT).show()
-                }
-                1 -> { playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; Toast.makeText(this, "Video fit set to Fit", Toast.LENGTH_SHORT).show() }
-                2 -> {
-                    favourites.clear()
-                    getPreferences(MODE_PRIVATE).edit().putStringSet("favourites", emptySet()).apply()
-                    renderChannels()
-                    Toast.makeText(this, "Favourites cleared", Toast.LENGTH_SHORT).show()
-                }
+        val prefs = getPreferences(MODE_PRIVATE)
+        val panelView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(8))
+            background = rounded(0xFF080F19.toInt(), 22, 0xFF1B7775.toInt(), 1)
+        }
+        panelView.addView(label("PLAYON SETTINGS", 11, teal, true))
+        panelView.addView(label("Player & app preferences", 21, white, true).apply { setPadding(0, dp(4), 0, dp(14)) })
+        fun row(title: String, detail: String, actionLabel: String, action: () -> Unit) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = rounded(0xFF111D2A.toInt(), 14, 0x4420BFAF, 1)
+                isClickable = true
+                setOnClickListener { action() }
             }
-        }.show()
+            val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            top.addView(label(title, 14, white, true), LinearLayout.LayoutParams(0, -2, 1f))
+            top.addView(label(actionLabel, 11, teal, true))
+            card.addView(top)
+            card.addView(label(detail, 10, muted).apply { setPadding(0, dp(4), 0, 0) })
+            panelView.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+        val awake = window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+        row("Keep Screen Awake", if (awake) "Currently enabled" else "Currently disabled", if (awake) "ON" else "OFF") {
+            val enabled = window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+            if (enabled) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            showSettings()
+        }
+        row("Video Fit: Fit", "Preserve the full picture; may show black bars", "APPLY") {
+            playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            prefs.edit().putString("video_resize_mode", "fit").apply()
+            Toast.makeText(this, "Fit mode applied", Toast.LENGTH_SHORT).show()
+        }
+        row("Video Fit: Stretch", "Fill the player area; picture proportions may change", "APPLY") {
+            playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
+            prefs.edit().putString("video_resize_mode", "stretch").apply()
+            Toast.makeText(this, "Stretch mode applied", Toast.LENGTH_SHORT).show()
+        }
+        row("Clear Favourites", "Remove all locally saved favourite channels", "CLEAR") {
+            favourites.clear()
+            prefs.edit().putStringSet("favourites", emptySet()).apply()
+            renderChannels()
+            Toast.makeText(this, "Favourites cleared", Toast.LENGTH_SHORT).show()
+        }
+        row("Clear App Cache", "Remove temporary cache files only", "CLEAR") {
+            val cleared = cacheDir.listFiles()?.count { it.deleteRecursively() } ?: 0
+            Toast.makeText(this, "Temporary cache cleared", Toast.LENGTH_SHORT).show()
+        }
+        android.app.AlertDialog.Builder(this).setView(panelView).setNegativeButton("Close", null).show()
+            .apply { window?.setBackgroundDrawableResource(android.R.color.transparent) }
     }
 
     private fun showAbout() {
-        android.app.AlertDialog.Builder(this).setTitle("About PlayON")
-            .setMessage("PlayON 2.0\nAn Open Source Live TV Player\n\nDeveloped by: Avijeet Kumar Roy\n\nPlayON does not collect or transmit personal user information. App preferences such as favourites and the selected playlist URL are stored locally on your device.\n\nPowered by AndroidX Media3 ExoPlayer. Native playback with no WebView.")
-            .setPositiveButton("OK", null).show()
+        val about = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(20), dp(22), dp(12))
+            background = rounded(0xFF080F19.toInt(), 22, 0xFF1B7775.toInt(), 1)
+        }
+        about.addView(label("PlayON 2.0", 25, teal, true))
+        about.addView(label("OPEN SOURCE LIVE TV PLAYER", 11, pale, true).apply { setPadding(0, dp(3), 0, dp(14)) })
+        about.addView(label("CREATED & DEVELOPED BY", 10, muted, true))
+        about.addView(label("Avijeet Kumar Roy", 18, white, true).apply { setPadding(0, dp(2), 0, dp(14)) })
+        about.addView(label("ABOUT THE PROJECT", 10, teal, true))
+        about.addView(label("A native Android IPTV player built with AndroidX Media3 ExoPlayer. Browse channels, manage playlists and favourites, and monitor playback.", 12, white).apply { setPadding(0, dp(5), 0, dp(14)) })
+        about.addView(label("PRIVACY", 10, teal, true))
+        about.addView(label("PlayON does not collect or transmit personal user information. Favourites and app preferences, including the selected playlist URL, are stored locally on this device. Playlist and stream requests connect to the servers hosting that content.", 12, white).apply { setPadding(0, dp(5), 0, dp(14)) })
+        about.addView(label("OPEN SOURCE & CONTENT", 10, teal, true))
+        about.addView(label("PlayON is a player, not a broadcaster or content provider. Use playlists and streams you own or are authorized to access. Project source code is hosted on GitHub.", 12, white).apply { setPadding(0, dp(5), 0, dp(10)) })
+        android.app.AlertDialog.Builder(this).setView(about).setPositiveButton("OK", null).show()
+            .apply { window?.setBackgroundDrawableResource(android.R.color.transparent) }
     }
 
     private fun toggleTvMode() {
