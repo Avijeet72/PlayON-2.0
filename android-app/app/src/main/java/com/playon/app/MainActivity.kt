@@ -836,6 +836,23 @@ class MainActivity : ComponentActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    override fun onStop() {
+        // Home, app switch, or leaving PlayON must stop both audio and video.
+        if (::playback.isInitialized) {
+            playback.stopPlayback()
+            if (::playPauseButton.isInitialized) playPauseButton.text = "▶"
+        }
+        if (::playerView.isInitialized) playerView.keepScreenOn = false
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        super.onStop()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (::playerView.isInitialized) playerView.keepScreenOn = true
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
     override fun onDestroy() {
         controlsHandler.removeCallbacks(hideControls)
         if (::playback.isInitialized) playback.release()
