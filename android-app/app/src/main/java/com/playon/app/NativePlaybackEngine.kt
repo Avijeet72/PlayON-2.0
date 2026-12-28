@@ -266,6 +266,6 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     companion object {
         private const val STARTUP_TIMEOUT_MS = 4_000L
         private const val STALL_TIMEOUT_MS = 6_000L
-        private const val FIRST_FRAME_TIMEOUT_MS = 8_000L
+        private const val FIRST_FRAME_TIMEOUT_MS = 5_000L
     }
 }
