@@ -1,28 +1,47 @@
 package com.playon.app
 
+import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
 
 class PlaylistRepository {
-    fun load(playlistUrl: String): List<TvChannel> {
+    fun loadCached(context: Context, playlistUrl: String): List<TvChannel> {
+        val cachedText = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
+            .getString(cacheKey(playlistUrl), null)
+            ?: return emptyList()
+        return parse(cachedText.lineSequence().toList())
+    }
+
+    fun refresh(context: Context, playlistUrl: String): List<TvChannel> {
         val connection = (URL(playlistUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 12_000
-            readTimeout = 35_000
+            connectTimeout = 8_000
+            readTimeout = 20_000
             requestMethod = "GET"
             setRequestProperty("User-Agent", "PlayON-Android/2.0")
             setRequestProperty("Accept", "*/*")
             instanceFollowRedirects = true
         }
-        try {
+        val playlistText = try {
             val status = connection.responseCode
             if (status !in 200..299) error("Playlist server returned HTTP $status")
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                parse(reader.readLines())
-            }
+            connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } finally {
             connection.disconnect()
         }
+
+        val parsed = parse(playlistText.lineSequence().toList())
+        if (parsed.isEmpty()) error("Playlist contains no playable channels")
+
+        // Persist only a valid playlist so a failed/empty refresh never destroys the last good cache.
+        val saved = context.getSharedPreferences(CACHE_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(cacheKey(playlistUrl), playlistText)
+            .commit()
+        if (!saved) error("Could not save playlist cache")
+        return parsed
     }
+
+    private fun cacheKey(url: String) = "playlist_${url.hashCode()}"
 
     private fun parse(lines: List<String>): List<TvChannel> {
         val channels = mutableListOf<TvChannel>()
@@ -85,5 +104,9 @@ class PlaylistRepository {
     private fun attribute(line: String, key: String): String? {
         val regex = Regex(Regex.escape(key) + """\s*=\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE)
         return regex.find(line)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
+    }
+
+    companion object {
+        private const val CACHE_NAME = "playon_playlist_cache"
     }
 }
