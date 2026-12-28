@@ -69,6 +69,14 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
+        // Android 15+ may draw edge-to-edge; keep the header below the status bar.
+        page.setOnApplyWindowInsetsListener { view, insets ->
+            val topInset = if (android.os.Build.VERSION.SDK_INT >= 30)
+                insets.getInsets(android.view.WindowInsets.Type.statusBars()).top
+            else @Suppress("DEPRECATION") insets.systemWindowInsetTop
+            view.setPadding(dp(12), dp(8) + topInset, dp(12), dp(8))
+            insets
+        }
         root.addView(page, LinearLayout.LayoutParams(-1, -1))
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -133,9 +141,7 @@ class MainActivity : ComponentActivity() {
         currentText.addView(currentName)
         status = label("Connecting to PlayON playlist…", 10, muted)
         currentText.addView(status)
-        current.addView(currentText, LinearLayout.LayoutParams(0, -2, 1f))
-        current.addView(button("‹ Previous", 10, white) { playRelative(-1) })
-        current.addView(button("Next ›", 10, white) { playRelative(1) })
+        current.addView(currentText, LinearLayout.LayoutParams(-1, -2))
         page.addView(current)
 
         val categories = horizontalStrip(page)
