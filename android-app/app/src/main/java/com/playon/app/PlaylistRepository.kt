@@ -100,15 +100,15 @@ class PlaylistRepository {
                         indexByName[key] = targetIndex
                         seenUrls[targetIndex] = added.streamSources.map { it.url }.toMutableSet()
                     }
-                    targetIndex ?: return@forEach
-                    val known = seenUrls.getValue(targetIndex)
+                    val resolvedIndex = targetIndex ?: return@forEach
+                    val known = seenUrls.getValue(resolvedIndex)
                     candidate.streamSources.forEach { source ->
                         if (source.url !in known && !source.tier.equals("DEAD", true) &&
                             !source.tier.equals("UNCERTAIN", true)) {
                             known.add(source.url)
                             val provider = source.provider.takeIf { it.isNotBlank() && it != "Unknown" }
                                 ?: result.feed.name
-                            val current = merged[targetIndex]
+                            val current = merged[resolvedIndex]
                             val list = current.streamSources.toMutableList()
                             list.add(source.copy(provider = provider))
                             val ordered = list.withIndex().sortedWith(
@@ -116,7 +116,7 @@ class PlaylistRepository {
                                     .thenBy { providerRank(it.value.provider) }
                                     .thenBy { it.index }
                             ).map { it.value }
-                            merged[targetIndex] = current.copy(
+                            merged[resolvedIndex] = current.copy(
                                 streamUrls = ordered.map { it.url },
                                 streamSources = ordered
                             )
