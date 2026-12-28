@@ -3,6 +3,7 @@ package com.playon.app
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -11,260 +12,303 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import java.util.concurrent.Executors
 
+/** Native PlayON UI. No WebView; Media3 playback remains in NativePlaybackEngine. */
 class MainActivity : ComponentActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private val repository = PlaylistRepository()
     private lateinit var playback: NativePlaybackEngine
     private lateinit var playerView: PlayerView
-    private lateinit var channelList: LinearLayout
+    private lateinit var grid: LinearLayout
     private lateinit var status: TextView
-    private lateinit var nowPlaying: TextView
+    private lateinit var currentName: TextView
     private lateinit var search: EditText
+    private lateinit var countBadge: TextView
     private var channels: List<TvChannel> = emptyList()
     private var currentChannel: TvChannel? = null
-    private var fullScreen = false
+    private var category = "ALL"
+    private var fullscreen = false
+    private val favourites = mutableSetOf<String>()
+    private val bg = Color.rgb(3, 5, 10)
+    private val panel = Color.rgb(13, 18, 30)
+    private val teal = Color.rgb(52, 222, 207)
+    private val pale = Color.rgb(151, 239, 219)
+    private val white = Color.rgb(239, 247, 250)
+    private val muted = Color.rgb(151, 164, 181)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(7, 13, 19)
-        window.navigationBarColor = Color.rgb(7, 13, 19)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val root = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
+        val scroll = ScrollView(this).apply { clipToPadding = false }
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(7, 13, 19))
-            setPadding(dp(14), dp(10), dp(14), dp(8))
+            setPadding(dp(12), dp(8), dp(12), dp(18))
         }
+        scroll.addView(page)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val brand = TextView(this).apply {
-            text = "PlayON"
-            textSize = 25f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.rgb(72, 211, 151))
-        }
-        val subtitle = TextView(this).apply {
-            text = "  LIVE TV"
-            textSize = 10f
-            setTextColor(Color.LTGRAY)
-        }
-        val brandGroup = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(brand)
-            addView(subtitle)
-        }
-        header.addView(brandGroup, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val full = actionButton("Full") { enterFullscreen() }
-        header.addView(full, LinearLayout.LayoutParams(dp(72), dp(40)).apply { rightMargin = dp(6) })
-        val refresh = actionButton("Refresh") { loadPlaylist() }
-        header.addView(refresh, LinearLayout.LayoutParams(dp(92), dp(40)))
-        root.addView(header)
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(button("☰", 24, teal) { showMenu() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        header.addView(label("Play◉N", 23, teal, true), LinearLayout.LayoutParams(0, dp(48), 1f))
+        header.addView(button("⌕", 25, white) { search.requestFocus() }, LinearLayout.LayoutParams(dp(44), dp(46)))
+        header.addView(button("▣ Remote", 12, teal) { Toast.makeText(this, "Android TV / D-pad remote supported", Toast.LENGTH_SHORT).show() },
+            LinearLayout.LayoutParams(dp(94), dp(44)))
+        page.addView(header)
 
+        val stage = android.widget.FrameLayout(this).apply {
+            background = rounded(Color.BLACK, 15, Color.rgb(30, 115, 125), 1)
+            clipToOutline = true
+        }
         playerView = PlayerView(this).apply {
-            useController = true
-            controllerAutoShow = true
+            useController = false
+            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-            setBackgroundColor(Color.BLACK)
+            setShutterBackgroundColor(Color.BLACK)
             keepScreenOn = true
-            isFocusable = true
-            isFocusableInTouchMode = true
         }
-        val playerFrame = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
+        stage.addView(playerView, android.widget.FrameLayout.LayoutParams(-1, -1))
+        val controls = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(0xCC000000.toInt(), 0x00000000))
         }
-        playerFrame.addView(
-            playerView,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(218))
-        )
-        root.addView(
-            playerFrame,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(218)).apply {
-                topMargin = dp(8)
-            }
-        )
+        controls.addView(button("‹", 30, teal) { playRelative(-1) }, LinearLayout.LayoutParams(dp(58), dp(62)))
+        controls.addView(button("Ⅱ", 25, Color.BLACK) {
+            if (playback.isPlaying()) playback.pause() else playback.resume()
+        }.apply { background = rounded(0xFFFFC400.toInt(), 40) },
+            LinearLayout.LayoutParams(dp(66), dp(66)).apply { leftMargin = dp(20); rightMargin = dp(20) })
+        controls.addView(button("›", 30, teal) { playRelative(1) }, LinearLayout.LayoutParams(dp(58), dp(62)))
+        stage.addView(controls, android.widget.FrameLayout.LayoutParams(-1, dp(82), Gravity.BOTTOM))
+        stage.addView(button("⛶", 22, teal) { toggleFullscreen() }.apply {
+            background = rounded(0xDD07131B.toInt(), 10)
+        }, android.widget.FrameLayout.LayoutParams(dp(46), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply {
+            rightMargin = dp(8); bottomMargin = dp(8)
+        })
+        page.addView(stage, LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(10) })
 
-        nowPlaying = TextView(this).apply {
-            text = "Choose a channel to start"
-            textSize = 15f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            setPadding(dp(2), dp(10), dp(2), dp(2))
-            maxLines = 1
-        }
-        root.addView(nowPlaying)
+        val current = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val currentText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        currentText.addView(label("CURRENT CHANNEL", 10, teal, true))
+        currentName = label("Choose a channel", 18, pale, true)
+        currentText.addView(currentName)
+        status = label("Connecting to PlayON playlist…", 10, muted)
+        currentText.addView(status)
+        current.addView(currentText, LinearLayout.LayoutParams(0, -2, 1f))
+        current.addView(button("‹ Previous", 10, white) { playRelative(-1) })
+        current.addView(button("Next ›", 10, white) { playRelative(1) })
+        page.addView(current)
 
-        status = TextView(this).apply {
-            text = "Connecting to PlayON playlist…"
-            textSize = 11f
-            setTextColor(Color.rgb(130, 169, 157))
-            setPadding(dp(2), 0, dp(2), dp(8))
+        val categories = horizontalStrip(page)
+        listOf("ALL", "BANGLA", "INDIAN", "NEWS", "SPORTS", "ENTERTAINMENT").forEach { name ->
+            categories.addView(chip(name, name == category) {
+                category = name
+                renderChannels()
+            })
         }
-        root.addView(status)
+
+        val heading = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(14), dp(4), dp(7))
+        }
+        heading.addView(label("All Channels", 22, pale, true), LinearLayout.LayoutParams(0, -2, 1f))
+        countBadge = label("0 CHANNELS", 10, muted, true)
+        heading.addView(countBadge)
+        page.addView(heading)
 
         search = EditText(this).apply {
-            hint = "Search channels"
-            textSize = 14f
+            hint = "⌕  Search channels…"
             setSingleLine(true)
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            setPadding(dp(12), 0, dp(12), 0)
-            setBackgroundColor(Color.rgb(20, 31, 40))
+            textSize = 14f
+            setTextColor(white)
+            setHintTextColor(muted)
+            setPadding(dp(14), 0, dp(14), 0)
+            background = rounded(panel, 13, Color.rgb(42, 57, 75), 1)
         }
-        root.addView(search, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
-        ).apply { bottomMargin = dp(8) })
+        page.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(9) })
 
-        val listHeading = TextView(this).apply {
-            text = "CHANNELS"
-            textSize = 11f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.rgb(72, 211, 151))
-            setPadding(dp(2), dp(4), 0, dp(7))
+        val servers = horizontalStrip(page)
+        listOf("Server 1 - Main", "Server 2 - Bypass", "Server 3 - BDIX", "Server 4 - BD IPTV").forEach {
+            servers.addView(chip(it, it == "Server 1 - Main") { })
         }
-        root.addView(listHeading)
-
-        channelList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = false
-            clipToPadding = false
-            addView(channelList)
-        }
-        root.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
+        grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(grid)
 
         setContentView(root)
         playback = NativePlaybackEngine(this, playerView) { message ->
-            runOnUiThread { status.text = message }
+            runOnUiThread { if (::status.isInitialized) status.text = message }
         }
-
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                renderChannels(s?.toString().orEmpty())
-            }
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = renderChannels()
             override fun afterTextChanged(s: Editable?) = Unit
         })
-
         loadPlaylist()
     }
 
     private fun loadPlaylist() {
-        status.text = "Updating channel list…"
+        status.text = "Loading channels…"
         io.execute {
             try {
                 val loaded = repository.load(PLAYLIST_URL)
                 runOnUiThread {
                     channels = loaded
-                    renderChannels(search.text?.toString().orEmpty())
-                    status.text = "Ready • ${loaded.size} channels • Native ExoPlayer"
-                    if (currentChannel == null && loaded.isNotEmpty()) {
-                        playChannel(loaded.first())
-                    }
+                    renderChannels()
+                    status.text = "Ready • Native ExoPlayer"
+                    if (currentChannel == null && loaded.isNotEmpty()) playChannel(loaded.first())
                 }
-            } catch (error: Exception) {
-                runOnUiThread {
-                    status.text = "Playlist load failed: ${error.message ?: "Network error"}"
-                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "Playlist load failed: " + (e.message ?: "Network error") }
             }
         }
     }
 
-    private fun renderChannels(query: String) {
-        channelList.removeAllViews()
-        val filtered = channels.filter { it.name.contains(query, ignoreCase = true) }
-        filtered.forEachIndexed { index, channel ->
-            val row = TextView(this).apply {
-                text = String.format("%02d", index + 1) + "   " + channel.name
-                textSize = 14f
-                setTextColor(if (currentChannel == channel) Color.rgb(72, 211, 151) else Color.WHITE)
-                setPadding(dp(14), dp(14), dp(10), dp(14))
-                setBackgroundColor(if (currentChannel == channel) Color.rgb(20, 48, 42) else Color.rgb(14, 24, 32))
-                isFocusable = true
-                isFocusableInTouchMode = true
-                isClickable = true
-                setOnClickListener { playChannel(channel) }
-                setOnKeyListener { _, keyCode, event ->
-                    if (event.action == KeyEvent.ACTION_UP &&
-                        (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
-                    ) {
-                        playChannel(channel)
-                        true
-                    } else false
-                }
-            }
-            channelList.addView(row, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(4) })
+    private fun renderChannels() {
+        if (!::grid.isInitialized) return
+        grid.removeAllViews()
+        val query = if (::search.isInitialized) search.text.toString() else ""
+        val filtered = channels.filter {
+            (category == "ALL" || it.group.contains(category, true) || it.name.contains(category, true)) &&
+                it.name.contains(query, true)
         }
-        if (filtered.isEmpty()) {
-            val empty = TextView(this).apply {
-                text = "No channels found"
-                setTextColor(Color.LTGRAY)
-                setPadding(dp(12), dp(18), dp(12), dp(18))
+        countBadge.text = filtered.size.toString() + " CHANNELS"
+        val columns = if (resources.configuration.smallestScreenWidthDp >= 600) 4 else 3
+        filtered.chunked(columns).forEach { chunk ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            chunk.forEach { channel ->
+                row.addView(channelCard(channel), LinearLayout.LayoutParams(0, dp(142), 1f).apply {
+                    setMargins(dp(3), dp(4), dp(3), dp(4))
+                })
             }
-            channelList.addView(empty)
+            repeat(columns - chunk.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(142), 1f)) }
+            grid.addView(row)
         }
+    }
+
+    private fun channelCard(channel: TvChannel): View {
+        val active = currentChannel?.name == channel.name
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = rounded(if (active) Color.rgb(8, 57, 61) else panel, 17,
+                if (active) teal else Color.rgb(43, 51, 68), if (active) 2 else 1)
+            isFocusable = true
+            isClickable = true
+            setOnClickListener { playChannel(channel) }
+        }
+        card.addView(label(if (favourites.contains(channel.name)) "♥" else "♡", 21, teal).apply {
+            gravity = Gravity.RIGHT
+            setOnClickListener {
+                if (!favourites.add(channel.name)) favourites.remove(channel.name)
+                renderChannels()
+            }
+        }, LinearLayout.LayoutParams(-1, dp(24)))
+        card.addView(label("▶", 30, teal, true).apply {
+            gravity = Gravity.CENTER
+            background = rounded(Color.rgb(5, 20, 29), 10, Color.rgb(35, 119, 127), 1)
+        }, LinearLayout.LayoutParams(dp(66), dp(62)))
+        card.addView(label(channel.name, 12, if (active) pale else white, true).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
+            setPadding(0, dp(5), 0, 0)
+        })
+        if (active) card.addView(label("● NOW PLAYING", 8, teal, true))
+        return card
     }
 
     private fun playChannel(channel: TvChannel) {
         currentChannel = channel
-        nowPlaying.text = channel.name
+        currentName.text = channel.name
         status.text = "Starting stream…"
         playback.play(channel)
-        renderChannels(search.text?.toString().orEmpty())
+        renderChannels()
     }
 
-    private fun actionButton(label: String, action: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            textSize = 12f
-            isAllCaps = false
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.rgb(22, 104, 78))
+    private fun playRelative(delta: Int) {
+        if (channels.isEmpty()) return
+        val index = channels.indexOfFirst { it.name == currentChannel?.name }
+        playChannel(channels[(if (index < 0) 0 else index + delta).coerceIn(0, channels.lastIndex)])
+    }
+
+    private fun horizontalStrip(parent: LinearLayout): LinearLayout {
+        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val strip = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        scroll.addView(strip)
+        parent.addView(scroll, LinearLayout.LayoutParams(-1, dp(48)))
+        return strip
+    }
+
+    private fun chip(value: String, selected: Boolean, action: () -> Unit): TextView =
+        button(value, 10, if (selected) Color.BLACK else white) { action() }.apply {
+            background = rounded(if (selected) Color.rgb(20, 151, 135) else Color.rgb(24, 29, 43),
+                11, if (selected) teal else Color.rgb(53, 60, 78), 1)
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+        }
+
+    private fun button(value: String, size: Int, color: Int, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = value; textSize = size.toFloat(); gravity = Gravity.CENTER
+            setTextColor(color); isFocusable = true; isClickable = true
+            setPadding(dp(6), dp(5), dp(6), dp(5))
             setOnClickListener { action() }
         }
+
+    private fun label(value: String, size: Int, color: Int, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            text = value; textSize = size.toFloat(); setTextColor(color)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+    private fun rounded(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT, width: Int = 0) =
+        GradientDrawable().apply {
+            setColor(color); cornerRadius = dp(radius).toFloat()
+            if (width > 0) setStroke(dp(width), stroke)
+        }
+
+    private fun showMenu() {
+        android.widget.PopupMenu(this, window.decorView.findViewById(android.R.id.content)).apply {
+            menu.add("Refresh playlist").setOnMenuItemClickListener { loadPlaylist(); true }
+            menu.add("Favourites").setOnMenuItemClickListener {
+                Toast.makeText(this@MainActivity, favourites.size.toString() + " favourites saved", Toast.LENGTH_SHORT).show()
+                true
+            }
+            show()
+        }
+    }
+
+    private fun toggleFullscreen() {
+        fullscreen = !fullscreen
+        requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        window.decorView.systemUiVisibility = if (fullscreen)
+            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        else View.SYSTEM_UI_FLAG_VISIBLE
+    }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK && fullScreen) {
-            exitFullscreen()
-            return true
-        }
+        if (keyCode == KeyEvent.KEYCODE_BACK && fullscreen) { toggleFullscreen(); return true }
         return super.onKeyDown(keyCode, event)
     }
 
-    private fun enterFullscreen() {
-        fullScreen = true
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-    }
-
-    private fun exitFullscreen() {
-        fullScreen = false
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
-    }
-
     override fun onDestroy() {
-        playback.release()
+        if (::playback.isInitialized) playback.release()
         io.shutdownNow()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onDestroy()
