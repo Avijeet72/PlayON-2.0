@@ -337,8 +337,9 @@ class MainActivity : ComponentActivity() {
                     channels = loaded
                     activeView = "ALL"
                     renderChannels()
-                    status.text = "Ready • Native ExoPlayer"
-                    currentStatusText = "Ready • Native ExoPlayer"
+                    val readyMessage = "Ready • Native ExoPlayer • " + repository.lastCollectionSummary()
+                    status.text = readyMessage
+                    currentStatusText = readyMessage
                     if (currentChannel == null && loaded.isNotEmpty()) playChannel(loaded.first())
                 }
             } catch (e: Exception) {
@@ -655,7 +656,8 @@ class MainActivity : ComponentActivity() {
             "\nPerformance profile: " + (if (::playback.isInitialized) playback.performanceProfile() else "Unknown") +
             "\nCurrent source history:\n" + (if (::playback.isInitialized) playback.currentSourceHistorySummary() else "Not available") +
             "\nLast failure: " + (if (::playback.isInitialized) playback.failureReason().ifBlank { "None" } else "None") +
-            "\nPlaylist: " + currentPlaylistUrl
+            "\nPlaylist: " + currentPlaylistUrl +
+            "\nMulti-server collection: " + repository.lastCollectionSummary()
         android.app.AlertDialog.Builder(this).setTitle("Stream Monitor").setMessage(message)
             .setPositiveButton("Refresh playlist") { _, _ -> loadPlaylist() }.setNegativeButton("Close", null).show()
     }
