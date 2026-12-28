@@ -46,7 +46,6 @@ class NativePlaybackEngine(
     private var activeChannel: TvChannel? = null
     private var sourceIndex = 0
     private var hasReachedReady = false
-    private var fallbackInProgress = false
     private val bufferingFallback = Runnable {
         if (player.playbackState == Player.STATE_BUFFERING) {
             advanceSource("Buffering timeout")
@@ -69,7 +68,6 @@ class NativePlaybackEngine(
                     Player.STATE_READY -> {
                         mainHandler.removeCallbacks(bufferingFallback)
                         hasReachedReady = true
-                        fallbackInProgress = false
                         val channel = activeChannel?.name ?: "Live TV"
                         onStatus("Playing • $channel • Source ${sourceIndex + 1}/${activeChannel?.streamUrls?.size ?: 1}")
                     }
@@ -99,15 +97,12 @@ class NativePlaybackEngine(
         activeChannel = channel.copy(streamUrls = sources)
         sourceIndex = 0
         hasReachedReady = false
-        fallbackInProgress = false
         startCurrentSource()
     }
 
     private fun advanceSource(reason: String) {
-        if (fallbackInProgress) return
         val sources = activeChannel?.streamUrls.orEmpty()
         if (sourceIndex + 1 < sources.size) {
-            fallbackInProgress = true
             sourceIndex++
             hasReachedReady = false
             onStatus("$reason • Trying backup ${sourceIndex + 1}/${sources.size}")
