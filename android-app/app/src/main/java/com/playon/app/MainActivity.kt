@@ -1,274 +1,267 @@
 package com.playon.app
 
-import android.annotation.SuppressLint
-import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
-import android.net.Uri
+import android.graphics.Typeface
 import android.os.Bundle
-import android.view.TextureView
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
-import android.webkit.CookieManager
-import android.webkit.ConsoleMessage
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.FrameLayout
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import androidx.core.view.ViewCompat
-import org.json.JSONObject
+import androidx.media3.ui.PlayerView
+import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
-    private lateinit var root: FrameLayout
-    private lateinit var webView: WebView
-    private lateinit var nativeTextureView: TextureView
-    private lateinit var nativePlayback: NativePlaybackEngine
-    private var fullscreenView: View? = null
-    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private val io = Executors.newSingleThreadExecutor()
+    private val repository = PlaylistRepository()
+    private lateinit var playback: NativePlaybackEngine
+    private lateinit var playerView: PlayerView
+    private lateinit var channelList: LinearLayout
+    private lateinit var status: TextView
+    private lateinit var nowPlaying: TextView
+    private lateinit var search: EditText
+    private var channels: List<TvChannel> = emptyList()
+    private var currentChannel: TvChannel? = null
+    private var fullScreen = false
 
-    private val nativeBridge = object {
-        @JavascriptInterface
-        fun play(url: String): Boolean {
-            if (!url.startsWith("https://", true) && !url.startsWith("http://", true)) return false
-            runOnUiThread { nativePlayback.play(url) }
-            return true
-        }
-
-        @JavascriptInterface
-        fun updateBounds(left: Double, top: Double, width: Double, height: Double) {
-            runOnUiThread {
-                val scale = resources.displayMetrics.density * webView.scale
-                nativePlayback.updateBounds(left, top, width, height, scale)
-            }
-        }
-
-        @JavascriptInterface fun stop() { runOnUiThread { nativePlayback.stop() } }
-        @JavascriptInterface fun pause() { runOnUiThread { nativePlayback.pause() } }
-        @JavascriptInterface fun resume() { runOnUiThread { nativePlayback.resume() } }
-        @JavascriptInterface fun seekTo(seconds: Double) { runOnUiThread { nativePlayback.seekTo(seconds) } }
-        @JavascriptInterface fun setVolume(value: Float) { runOnUiThread { nativePlayback.setVolume(value) } }
-        @JavascriptInterface fun setMuted(value: Boolean) { runOnUiThread { nativePlayback.setMuted(value) } }
-        @JavascriptInterface fun setQuality(mode: String) { runOnUiThread { nativePlayback.setQuality(mode) } }
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(7, 13, 19)
+        window.navigationBarColor = Color.rgb(7, 13, 19)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        window.statusBarColor = Color.rgb(8, 10, 14)
-        window.navigationBarColor = Color.BLACK
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-
-        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(7, 13, 19))
+            setPadding(dp(14), dp(10), dp(14), dp(8))
         }
 
-        // TextureView is deliberately below the WebView. The web page's
-        // controls remain on top while its HTML video surface becomes transparent.
-        nativeTextureView = TextureView(this).apply {
-            visibility = View.GONE
-            isFocusable = false
-            isFocusableInTouchMode = false
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        root.addView(nativeTextureView, 0, FrameLayout.LayoutParams(1, 1))
-        nativePlayback = NativePlaybackEngine(this, nativeTextureView) { event, payload ->
-            runOnUiThread {
-                if (::webView.isInitialized) {
-                    val js = "window.__PlayONNativeEvent && window.__PlayONNativeEvent(" +
-                        "${JSONObject.quote(event)}, $payload);"
-                    webView.evaluateJavascript(js, null)
-                }
-            }
+        val brand = TextView(this).apply {
+            text = "PlayON"
+            textSize = 25f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.rgb(72, 211, 151))
         }
-
-        webView = WebView(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isVerticalScrollBarEnabled = false
-            isHorizontalScrollBarEnabled = false
-            settings.apply {
-                javaScriptEnabled = true
-                domStorageEnabled = true
-                databaseEnabled = true
-                mediaPlaybackRequiresUserGesture = false
-                javaScriptCanOpenWindowsAutomatically = true
-                loadsImagesAutomatically = true
-                useWideViewPort = true
-                loadWithOverviewMode = true
-                setSupportZoom(false)
-                builtInZoomControls = false
-                displayZoomControls = false
-                setSupportMultipleWindows(false)
-                allowFileAccess = false
-                allowContentAccess = false
-                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                cacheMode = WebSettings.LOAD_DEFAULT
-                setOffscreenPreRaster(true)
-            }
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
-            }
-            addJavascriptInterface(nativeBridge, "PlayONNative")
+        val subtitle = TextView(this).apply {
+            text = "  LIVE TV"
+            textSize = 10f
+            setTextColor(Color.LTGRAY)
         }
-
-        CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
-
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-                view: WebView,
-                request: WebResourceRequest
-            ): Boolean {
-                val uri: Uri = request.url
-                val host = uri.host.orEmpty().lowercase()
-                if (host == "playon-2-0.pages.dev" || host.endsWith(".playon-2-0.pages.dev")) {
-                    return false
-                }
-                if (uri.scheme == "https" || uri.scheme == "http") {
-                    return try {
-                        startActivity(Intent(Intent.ACTION_VIEW, uri))
-                        true
-                    } catch (_: Exception) {
-                        false
-                    }
-                }
-                return uri.scheme != "about"
-            }
-
-            override fun onPageFinished(view: WebView, url: String) {
-                super.onPageFinished(view, url)
-                if (Uri.parse(url).host == "playon-2-0.pages.dev") {
-                    installNativePlaybackHook()
-                } else {
-                    nativePlayback.stop()
-                }
-            }
+        val brandGroup = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(brand)
+            addView(subtitle)
         }
+        header.addView(brandGroup, LinearLayout.LayoutParams(0, dp(48), 1f))
+        val refresh = actionButton("Refresh") { loadPlaylist() }
+        header.addView(refresh, LinearLayout.LayoutParams(dp(92), dp(40)))
+        root.addView(header)
 
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-                if (fullscreenView != null) {
-                    callback.onCustomViewHidden()
-                    return
-                }
-                fullscreenView = view
-                fullscreenCallback = callback
-                webView.visibility = View.GONE
-                root.addView(
-                    view,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT
-                    )
-                )
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                WindowInsetsControllerCompat(window, window.decorView)
-                    .hide(WindowInsetsCompat.Type.systemBars())
-            }
-
-            override fun onHideCustomView() {
-                exitFullscreen()
-            }
-
-            override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
-                android.util.Log.d("PlayON-WebView", consoleMessage.message())
-                return true
-            }
+        playerView = PlayerView(this).apply {
+            useController = true
+            controllerAutoShow = true
+            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+            setBackgroundColor(Color.BLACK)
+            keepScreenOn = true
+            isFocusable = true
+            isFocusableInTouchMode = true
         }
-
-        root.addView(
-            webView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
+        val playerFrame = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+        }
+        playerFrame.addView(
+            playerView,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(218))
         )
-        setContentView(root)
-        ViewCompat.requestApplyInsets(root)
-
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                when {
-                    fullscreenView != null -> exitFullscreen()
-                    webView.canGoBack() -> webView.goBack()
-                    else -> {
-                        isEnabled = false
-                        onBackPressedDispatcher.onBackPressed()
-                    }
-                }
+        root.addView(
+            playerFrame,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(218)).apply {
+                topMargin = dp(8)
             }
+        )
+
+        nowPlaying = TextView(this).apply {
+            text = "Choose a channel to start"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setPadding(dp(2), dp(10), dp(2), dp(2))
+            maxLines = 1
+        }
+        root.addView(nowPlaying)
+
+        status = TextView(this).apply {
+            text = "Connecting to PlayON playlist…"
+            textSize = 11f
+            setTextColor(Color.rgb(130, 169, 157))
+            setPadding(dp(2), 0, dp(2), dp(8))
+        }
+        root.addView(status)
+
+        search = EditText(this).apply {
+            hint = "Search channels"
+            textSize = 14f
+            singleLine = true
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+            setPadding(dp(12), 0, dp(12), 0)
+            setBackgroundColor(Color.rgb(20, 31, 40))
+        }
+        root.addView(search, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
+        ).apply { bottomMargin = dp(8) })
+
+        val listHeading = TextView(this).apply {
+            text = "CHANNELS"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.rgb(72, 211, 151))
+            setPadding(dp(2), dp(4), 0, dp(7))
+        }
+        root.addView(listHeading)
+
+        channelList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            clipToPadding = false
+            addView(channelList)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
+        setContentView(root)
+        playback = NativePlaybackEngine(this, playerView) { message ->
+            runOnUiThread { status.text = message }
+        }
+
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                renderChannels(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
         })
 
-        if (savedInstanceState == null) {
-            webView.loadUrl("https://playon-2-0.pages.dev/")
-        } else {
-            webView.restoreState(savedInstanceState)
+        loadPlaylist()
+    }
+
+    private fun loadPlaylist() {
+        status.text = "Updating channel list…"
+        io.execute {
+            try {
+                val loaded = repository.load(PLAYLIST_URL)
+                runOnUiThread {
+                    channels = loaded
+                    renderChannels(search.text?.toString().orEmpty())
+                    status.text = "Ready • ${loaded.size} channels • Native ExoPlayer"
+                    if (currentChannel == null && loaded.isNotEmpty()) {
+                        playChannel(loaded.first())
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    status.text = "Playlist load failed: ${error.message ?: "Network error"}"
+                }
+            }
         }
     }
 
-    private fun installNativePlaybackHook() {
-        val bridgeScript = assets.open("native-playback-bridge.js")
-            .bufferedReader(Charsets.UTF_8).use { it.readText() }
-        webView.evaluateJavascript(bridgeScript, null)
+    private fun renderChannels(query: String) {
+        channelList.removeAllViews()
+        val filtered = channels.filter { it.name.contains(query, ignoreCase = true) }
+        filtered.forEachIndexed { index, channel ->
+            val row = TextView(this).apply {
+                text = String.format("%02d", index + 1) + "   " + channel.name
+                textSize = 14f
+                setTextColor(if (currentChannel == channel) Color.rgb(72, 211, 151) else Color.WHITE)
+                setPadding(dp(14), dp(14), dp(10), dp(14))
+                setBackgroundColor(if (currentChannel == channel) Color.rgb(20, 48, 42) else Color.rgb(14, 24, 32))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                setOnClickListener { playChannel(channel) }
+                setOnKeyListener { _, keyCode, event ->
+                    if (event.action == KeyEvent.ACTION_UP &&
+                        (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
+                    ) {
+                        playChannel(channel)
+                        true
+                    } else false
+                }
+            }
+            channelList.addView(row, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(4) })
+        }
+        if (filtered.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "No channels found"
+                setTextColor(Color.LTGRAY)
+                setPadding(dp(12), dp(18), dp(12), dp(18))
+            }
+            channelList.addView(empty)
+        }
+    }
+
+    private fun playChannel(channel: TvChannel) {
+        currentChannel = channel
+        nowPlaying.text = channel.name
+        status.text = "Starting stream…"
+        playback.play(channel)
+        renderChannels(search.text?.toString().orEmpty())
+    }
+
+    private fun actionButton(label: String, action: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(22, 104, 78))
+            setOnClickListener { action() }
+        }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && fullScreen) {
+            exitFullscreen()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun exitFullscreen() {
-        val view = fullscreenView ?: return
-        root.removeView(view)
-        fullscreenView = null
-        webView.visibility = View.VISIBLE
-        fullscreenCallback?.onCustomViewHidden()
-        fullscreenCallback = null
+        fullScreen = false
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        WindowInsetsControllerCompat(window, window.decorView)
-            .show(WindowInsetsCompat.Type.systemBars())
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        if (::webView.isInitialized) webView.saveState(outState)
-        super.onSaveInstanceState(outState)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (::webView.isInitialized) {
-            webView.onResume()
-            webView.resumeTimers()
-        }
-    }
-
-    override fun onPause() {
-        if (::webView.isInitialized) webView.onPause()
-        if (::nativePlayback.isInitialized) nativePlayback.pause()
-        super.onPause()
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
     }
 
     override fun onDestroy() {
-        if (fullscreenView != null) exitFullscreen()
-        if (::webView.isInitialized) {
-            webView.stopLoading()
-            webView.webChromeClient = null
-            webView.loadUrl("about:blank")
-            webView.removeJavascriptInterface("PlayONNative")
-            webView.removeAllViews()
-            webView.destroy()
-        }
-        if (::nativePlayback.isInitialized) nativePlayback.release()
+        playback.release()
+        io.shutdownNow()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onDestroy()
+    }
+
+    companion object {
+        private const val PLAYLIST_URL =
+            "https://raw.githubusercontent.com/Avijeet72/my-playlist/main/Active-PlayON.m3u"
     }
 }
