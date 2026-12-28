@@ -144,13 +144,12 @@ class MainActivity : ComponentActivity() {
         }
         controlsOverlay.addView(playPauseButton, LinearLayout.LayoutParams(dp(92), dp(92)).apply { leftMargin = dp(28); rightMargin = dp(28) })
         controlsOverlay.addView(navControl("⏭") { playRelative(1); revealControls() }, LinearLayout.LayoutParams(dp(64), dp(64)))
-        val navigationParams = android.widget.FrameLayout.LayoutParams(-1, dp(112), Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+        // Keep playback controls mathematically centered in the video stage.
+        // FrameLayout recalculates CENTER after portrait/landscape size changes.
+        val navigationParams = android.widget.FrameLayout.LayoutParams(
+            -1, -2, Gravity.CENTER
+        )
         playerStage.addView(controlsOverlay, navigationParams)
-        // Position from measured player bounds after layout.
-        playerStage.post {
-            controlsOverlay.y = (playerStage.height - controlsOverlay.height) / 2f
-            controlsOverlay.bringToFront()
-        }
         playerStage.setOnClickListener { toggleControls() }
         playerView.setOnClickListener { toggleControls() }
         controlsOverlay.visibility = View.VISIBLE
