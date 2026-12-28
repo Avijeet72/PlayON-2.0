@@ -18,7 +18,8 @@ import java.util.concurrent.TimeUnit
 class PlaylistRepository(context: Context) {
     private val cachePrefs = context.applicationContext.getSharedPreferences("playon_playlist_cache", Context.MODE_PRIVATE)
 
-    fun loadCached(): List<TvChannel> = try {
+    fun loadCached(): List<TvChannel> {
+        return try {
         val raw = cachePrefs.getString("channels_json", null) ?: return emptyList()
         val array = JSONArray(raw)
         (0 until array.length()).mapNotNull { index ->
@@ -36,7 +37,8 @@ class PlaylistRepository(context: Context) {
                 item.optString("group", "All channels"), item.optString("tvgId").takeIf { it.isNotBlank() }, streamSources
             )
         }
-    } catch (_: Exception) { emptyList() }
+        } catch (_: Exception) { emptyList() }
+    }
 
     fun saveCache(channels: List<TvChannel>) {
         if (channels.isEmpty()) return
