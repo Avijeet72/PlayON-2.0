@@ -17,7 +17,6 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
@@ -101,7 +100,7 @@ class MainActivity : ComponentActivity() {
         controlsOverlay.addView(button("‹", 30, teal) { playRelative(-1); revealControls() }, LinearLayout.LayoutParams(dp(58), dp(62)))
         playPauseButton = button("▶", 25, Color.BLACK) {
             if (playback.isPlaying()) playback.pause() else playback.resume()
-            playPauseButton.text = if (playback.isPlaying()) "▶" else "Ⅱ"
+            playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
             revealControls()
         }.apply { background = rounded(0xFFFFC400.toInt(), 40) }
         controlsOverlay.addView(playPauseButton,
@@ -181,6 +180,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 if (::status.isInitialized) status.text = message
                 if (::playPauseButton.isInitialized) playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
+                if (playback.isPlaying()) revealControls()
             }
         }
         search.addTextChangedListener(object : TextWatcher {
