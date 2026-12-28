@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
         search = EditText(this).apply {
             hint = "Search channels"
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             setPadding(dp(12), 0, dp(12), 0)
