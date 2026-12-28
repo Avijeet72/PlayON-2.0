@@ -4,6 +4,8 @@ import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
+import android.view.MotionEvent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -30,12 +32,21 @@ import java.util.concurrent.Executors
 /** Native PlayON UI. No WebView; Media3 playback remains in NativePlaybackEngine. */
 class MainActivity : ComponentActivity() {
     private val io = Executors.newSingleThreadExecutor()
-    private val repository = PlaylistRepository()
+    private val repository by lazy { PlaylistRepository(applicationContext) }
     private lateinit var playback: NativePlaybackEngine
     private lateinit var playerView: PlayerView
     private lateinit var rootContainer: LinearLayout
     private lateinit var pageContainer: LinearLayout
     private lateinit var playerStage: android.widget.FrameLayout
+    private lateinit var gestureIndicator: TextView
+    private var gestureStartX = 0f
+    private var gestureStartY = 0f
+    private var gestureStartVolume = 0
+    private var gestureStartBrightness = 0.5f
+    private var activeGesture = 0 // 0=tap, 1=volume, 2=brightness
+    private val gestureHide = Runnable {
+        if (::gestureIndicator.isInitialized) gestureIndicator.visibility = View.GONE
+    }
     private lateinit var normalStageParams: LinearLayout.LayoutParams
     private lateinit var grid: RecyclerView
     private lateinit var channelAdapter: ChannelAdapter
@@ -124,6 +135,14 @@ class MainActivity : ComponentActivity() {
             keepScreenOn = true
         }
         playerStage.addView(playerView, android.widget.FrameLayout.LayoutParams(-1, -1))
+        gestureIndicator = label("", 16, white, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = rounded(0xDD07131B.toInt(), 16, 0xFF28717B.toInt(), 1)
+            elevation = dp(20).toFloat()
+            visibility = View.GONE
+        }
+        playerStage.addView(gestureIndicator, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         controlsOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -154,8 +173,50 @@ class MainActivity : ComponentActivity() {
             -1, -2, Gravity.CENTER
         )
         playerStage.addView(controlsOverlay, navigationParams)
-        playerStage.setOnClickListener { toggleControls() }
-        playerView.setOnClickListener { toggleControls() }
+        // Landscape touch gestures: right half = volume, left half = screen brightness.
+        // A short tap still toggles the player controls; vertical swipes never trigger a tap.
+        playerView.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    gestureStartX = event.x
+                    gestureStartY = event.y
+                    activeGesture = 0
+                    val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+                    gestureStartVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                    val currentBrightness = window.attributes.screenBrightness
+                    gestureStartBrightness = if (currentBrightness in 0.01f..1.0f) currentBrightness else 0.5f
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val deltaY = gestureStartY - event.y
+                    if (activeGesture == 0 && kotlin.math.abs(deltaY) > dp(8)) {
+                        activeGesture = if (gestureStartX >= view.width / 2f) 1 else 2
+                        controlsHandler.removeCallbacks(hideControls)
+                    }
+                    if (activeGesture == 1) {
+                        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+                        val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        val change = (deltaY / view.height.coerceAtLeast(1) * maxVolume * 1.5f).toInt()
+                        val volume = (gestureStartVolume + change).coerceIn(0, maxVolume)
+                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0)
+                        showGestureIndicator("♪  Volume  ${(volume * 100 / maxVolume.coerceAtLeast(1))}%")
+                    } else if (activeGesture == 2) {
+                        val brightness = (gestureStartBrightness + deltaY / view.height.coerceAtLeast(1) * 1.5f).coerceIn(0.05f, 1.0f)
+                        window.attributes = window.attributes.apply { screenBrightness = brightness }
+                        showGestureIndicator("☀  Brightness  ${(brightness * 100).toInt()}%")
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (activeGesture == 0 && event.actionMasked == MotionEvent.ACTION_UP) toggleControls()
+                    if (activeGesture != 0) {
+                        controlsHandler.removeCallbacks(gestureHide)
+                        controlsHandler.postDelayed(gestureHide, 900L)
+                        revealControls()
+                    }
+                    activeGesture = 0
+                }
+            }
+            true
+        }
         controlsOverlay.visibility = View.VISIBLE
 
         // Persistent Full / Fit / Stretch controls layered above the video surface.
@@ -221,6 +282,10 @@ class MainActivity : ComponentActivity() {
 
         // Compact channel-first layout: the grid gets priority over section headings.
         countBadge = label("0 CHANNELS", 10, muted, true)
+        pageContainer.addView(countBadge, LinearLayout.LayoutParams(-1, dp(24)).apply {
+            topMargin = dp(2)
+            bottomMargin = dp(4)
+        })
 
         search = EditText(this).apply {
             hint = "⌕  Search channels…"
@@ -267,21 +332,51 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadPlaylist() {
-        status.text = "Loading channels…"
-        currentStatusText = "Loading channels…"
+        val cached = repository.loadCached()
+        if (cached.isNotEmpty()) {
+            channels = cached
+            activeView = "ALL"
+            renderChannels()
+            status.text = "Showing saved channels • Updating in background…"
+            currentStatusText = "Showing saved channels • Updating in background…"
+            if (currentChannel == null) playChannel(cached.first())
+        } else {
+            status.text = "Loading first channels…"
+            currentStatusText = "Loading first channels…"
+        }
+
         io.execute {
             try {
-                val loaded = repository.load(currentPlaylistUrl)
+                val primary = repository.loadPrimary(currentPlaylistUrl)
+                if (cached.isEmpty()) {
+                    runOnUiThread {
+                        channels = primary.take(INITIAL_VISIBLE_CHANNELS)
+                        activeView = "ALL"
+                        renderChannels()
+                        status.text = "Channels ready • Loading backup servers…"
+                        currentStatusText = "Channels ready • Loading backup servers…"
+                        if (currentChannel == null && channels.isNotEmpty()) playChannel(channels.first())
+                    }
+                }
+                val loaded = repository.enrichBackups(primary, currentPlaylistUrl)
+                repository.saveCache(loaded)
                 runOnUiThread {
                     channels = loaded
                     activeView = "ALL"
                     renderChannels()
-                    status.text = "Ready • Native ExoPlayer"
-                    currentStatusText = "Ready • Native ExoPlayer"
+                    val readyMessage = "Ready • Native ExoPlayer • " + repository.lastCollectionSummary()
+                    status.text = readyMessage
+                    currentStatusText = readyMessage
                     if (currentChannel == null && loaded.isNotEmpty()) playChannel(loaded.first())
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "Playlist load failed: " + (e.message ?: "Network error") }
+                runOnUiThread {
+                    if (channels.isEmpty()) status.text = "Playlist load failed: " + (e.message ?: "Network error")
+                    else {
+                        status.text = "Saved channels available • Background update failed"
+                        currentStatusText = status.text.toString()
+                    }
+                }
             }
         }
     }
@@ -315,7 +410,7 @@ class MainActivity : ComponentActivity() {
                 channel.name.contains(category, true)) &&
                 channel.name.contains(query, true)
         }.toList()
-        countBadge.text = filtered.size.toString() + " CHANNELS"
+        countBadge.text = "MAIN PLAYLIST  •  " + channels.size.toString() + " CHANNELS  •  SHOWING " + filtered.size
         channelAdapter.submit(filtered, currentChannel?.name, favourites)
     }
 
@@ -591,8 +686,11 @@ class MainActivity : ComponentActivity() {
             "\nFirst rendered frame: " + (if (::playback.isInitialized && playback.lastFirstFrameMs() >= 0L) playback.lastFirstFrameMs().toString() + " ms" else "Not measured yet") +
             "\nRendered frames recorded: " + (if (::playback.isInitialized) playback.firstFrameCount() else 0) +
             "\nEstimated bandwidth: " + (if (::playback.isInitialized) playback.bandwidthEstimateMbps() + " Mbps" else "Unknown") +
+            "\nPerformance profile: " + (if (::playback.isInitialized) playback.performanceProfile() else "Unknown") +
+            "\nCurrent source history:\n" + (if (::playback.isInitialized) playback.currentSourceHistorySummary() else "Not available") +
             "\nLast failure: " + (if (::playback.isInitialized) playback.failureReason().ifBlank { "None" } else "None") +
-            "\nPlaylist: " + currentPlaylistUrl
+            "\nPlaylist: " + currentPlaylistUrl +
+            "\nMulti-server collection: " + repository.lastCollectionSummary()
         android.app.AlertDialog.Builder(this).setTitle("Stream Monitor").setMessage(message)
             .setPositiveButton("Refresh playlist") { _, _ -> loadPlaylist() }.setNegativeButton("Close", null).show()
     }
@@ -723,11 +821,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun showGestureIndicator(message: String) {
+        if (!::gestureIndicator.isInitialized) return
+        gestureIndicator.text = message
+        gestureIndicator.visibility = View.VISIBLE
+        controlsHandler.removeCallbacks(gestureHide)
+        controlsHandler.postDelayed(gestureHide, 900L)
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK && fullscreen) { toggleFullscreen(); return true }
         return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onStop() {
+        // Home, app switch, or leaving PlayON must stop both audio and video.
+        if (::playback.isInitialized) {
+            playback.stopPlayback()
+            if (::playPauseButton.isInitialized) playPauseButton.text = "▶"
+        }
+        if (::playerView.isInitialized) playerView.keepScreenOn = false
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        super.onStop()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (::playerView.isInitialized) playerView.keepScreenOn = true
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     override fun onDestroy() {
@@ -739,6 +862,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val INITIAL_VISIBLE_CHANNELS = 36
         private const val PLAYLIST_URL =
             "https://raw.githubusercontent.com/Avijeet72/my-playlist/main/PlayON.m3u"
     }

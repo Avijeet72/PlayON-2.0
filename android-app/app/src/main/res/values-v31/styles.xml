@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.PlayON" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#00DCCF</item>
+        <item name="android:statusBarColor">#031722</item>
+        <item name="android:navigationBarColor">#031722</item>
+        <item name="android:windowBackground">#031722</item>
+        <item name="android:windowSplashScreenBackground">@color/playon_splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_playon_foreground</item>
+        <item name="android:windowSplashScreenAnimationDuration">450</item>
+    </style>
+</resources>
