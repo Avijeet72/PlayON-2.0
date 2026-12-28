@@ -229,10 +229,9 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         trackSelector.setParameters(trackSelector.buildUponParameters().setMaxVideoSize(width, height).build())
     }
 
-    private fun sourceLabel(): String {
-        val source = orderedSources.getOrNull(sourceIndex) ?: return "No source"
-        return source.provider + " " + source.tier
-    }
+    private fun sourceLabel(): String =
+        if (orderedSources.isEmpty()) "No server" else "Server ${sourceIndex + 1}"
+    fun currentSourceLabel() = sourceLabel()
     fun currentSourceProvider() = orderedSources.getOrNull(sourceIndex)?.provider ?: "Unknown"
     fun currentSourceTier() = orderedSources.getOrNull(sourceIndex)?.tier ?: "UNKNOWN"
     fun currentSourceIndex() = sourceIndex
