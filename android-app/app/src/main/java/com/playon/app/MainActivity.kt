@@ -52,6 +52,10 @@ class MainActivity : ComponentActivity() {
     private var channels: List<TvChannel> = emptyList()
     private var currentChannel: TvChannel? = null
     private var category = "ALL"
+    private var activeView = "ALL"
+    private var currentPlaylistUrl = PLAYLIST_URL
+    private var tvMode = false
+    private var currentStatusText = "Connecting to PlayON playlist…"
     private var fullscreen = false
     private val favourites = mutableSetOf<String>()
     private val bg = Color.rgb(3, 5, 10)
@@ -87,7 +91,7 @@ class MainActivity : ComponentActivity() {
         rootContainer.addView(pageContainer, LinearLayout.LayoutParams(-1, -1))
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        menuButton = button("☰", 24, teal) { showServerMenu() }
+        menuButton = button("☰", 24, teal) { showNavigationMenu() }
         header.addView(menuButton, LinearLayout.LayoutParams(dp(42), dp(48)))
         val brand = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         brand.addView(ImageView(this).apply {
@@ -250,9 +254,11 @@ class MainActivity : ComponentActivity() {
         pageContainer.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
         setContentView(rootContainer)
+        currentPlaylistUrl = getPreferences(MODE_PRIVATE).getString("playlist_url", PLAYLIST_URL) ?: PLAYLIST_URL
         playback = NativePlaybackEngine(this, playerView) { message ->
             runOnUiThread {
                 if (::status.isInitialized) status.text = message
+                currentStatusText = message
                 if (::playPauseButton.isInitialized) playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
                 if (playback.isPlaying()) revealControls()
             }
@@ -269,9 +275,10 @@ class MainActivity : ComponentActivity() {
         status.text = "Loading channels…"
         io.execute {
             try {
-                val loaded = repository.load(PLAYLIST_URL)
+                val loaded = repository.load(currentPlaylistUrl)
                 runOnUiThread {
                     channels = loaded
+                    activeView = "ALL"
                     renderChannels()
                     status.text = "Ready • Native ExoPlayer"
                     if (currentChannel == null && loaded.isNotEmpty()) playChannel(loaded.first())
@@ -286,7 +293,8 @@ class MainActivity : ComponentActivity() {
         if (!::grid.isInitialized || !::channelAdapter.isInitialized) return
         val query = if (::search.isInitialized) search.text.toString().trim() else ""
         val filtered = channels.asSequence().filter { channel ->
-            (category == "ALL" ||
+            (activeView != "FAVOURITES" || favourites.contains(channel.name)) &&
+                (category == "ALL" ||
                 channel.group.contains(category, true) ||
                 channel.name.contains(category, true)) &&
                 channel.name.contains(query, true)
@@ -379,31 +387,100 @@ class MainActivity : ComponentActivity() {
 
     private fun showMenu() {
         android.widget.PopupMenu(this, overflowButton).apply {
-            menu.add("Refresh playlist").setOnMenuItemClickListener { loadPlaylist(); true }
-            menu.add("Favourites").setOnMenuItemClickListener {
-                Toast.makeText(this@MainActivity, favourites.size.toString() + " favourites saved", Toast.LENGTH_SHORT).show()
-                true
-            }
+            menu.add("Refresh Playlist").setOnMenuItemClickListener { loadPlaylist(); true }
+            menu.add("Stream Monitor").setOnMenuItemClickListener { showStreamMonitor(); true }
+            menu.add("Settings").setOnMenuItemClickListener { showSettings(); true }
+            menu.add("About PlayON").setOnMenuItemClickListener { showAbout(); true }
             show()
         }
     }
 
-    private fun showServerMenu() {
-        android.widget.PopupMenu(this, menuButton).apply {
-            listOf("Server 1 - Main", "Server 2 - Bypass", "Server 3 - BDIX", "Server 4 - BD IPTV").forEach { item ->
-                menu.add(item).setOnMenuItemClickListener {
-                    Toast.makeText(this@MainActivity, "$item selected", Toast.LENGTH_SHORT).show()
-                    true
-                }
+    private fun showNavigationMenu() {
+        val items = arrayOf("Home", "Live TV", "All Channels", "Favourites", "My Playlists", "Playlist Servers", "Refresh Playlist", "TV Mode", "PlayON Remote", "Stream Monitor", "Settings", "About PlayON")
+        android.app.AlertDialog.Builder(this).setTitle("PlayON Menu").setItems(items) { _, which ->
+            when (which) {
+                0 -> { activeView = "ALL"; category = "ALL"; search.setText(""); renderChannels(); pageContainer.smoothScrollTo(0, 0) }
+                1, 2 -> { activeView = "ALL"; category = "ALL"; renderChannels(); pageContainer.smoothScrollTo(0, 0); playerStage.requestFocus() }
+                3 -> { activeView = "FAVOURITES"; category = "ALL"; renderChannels(); pageContainer.smoothScrollTo(0, 0) }
+                4 -> showMyPlaylists()
+                5 -> showPlaylistServers()
+                6 -> loadPlaylist()
+                7 -> toggleTvMode()
+                8 -> showRemoteHelp()
+                9 -> showStreamMonitor()
+                10 -> showSettings()
+                11 -> showAbout()
             }
-            show()
-        }
+        }.show()
+    }
+
+    private fun showMyPlaylists() {
+        val input = EditText(this).apply { setSingleLine(true); hint = "Paste M3U playlist URL"; setText(currentPlaylistUrl) }
+        android.app.AlertDialog.Builder(this).setTitle("My Playlists")
+            .setMessage("Load a personal M3U playlist into PlayON.").setView(input)
+            .setNegativeButton("Cancel", null).setPositiveButton("Load playlist") { _, _ ->
+                val url = input.text.toString().trim()
+                if (url.startsWith("https://") || url.startsWith("http://")) {
+                    currentPlaylistUrl = url
+                    getPreferences(MODE_PRIVATE).edit().putString("playlist_url", url).apply()
+                    loadPlaylist()
+                } else Toast.makeText(this, "Enter a valid HTTP(S) M3U URL", Toast.LENGTH_LONG).show()
+            }.show()
+    }
+
+    private fun showPlaylistServers() {
+        val input = EditText(this).apply { setSingleLine(true); hint = "Playlist server URL"; setText(currentPlaylistUrl) }
+        android.app.AlertDialog.Builder(this).setTitle("Playlist Servers")
+            .setMessage("Choose the playlist endpoint used by this app.").setView(input)
+            .setNegativeButton("Cancel", null).setPositiveButton("Use server") { _, _ ->
+                val url = input.text.toString().trim()
+                if (url.startsWith("https://") || url.startsWith("http://")) {
+                    currentPlaylistUrl = url
+                    getPreferences(MODE_PRIVATE).edit().putString("playlist_url", url).apply()
+                    loadPlaylist()
+                } else Toast.makeText(this, "Enter a valid HTTP(S) URL", Toast.LENGTH_LONG).show()
+            }.show()
+    }
+
+    private fun showStreamMonitor() {
+        val message = "Channel: " + (currentChannel?.name ?: "None") + "\nStatus: " + currentStatusText + "\nPlaylist: " + currentPlaylistUrl + "\nSources: " + (currentChannel?.streamUrls?.size ?: 0)
+        android.app.AlertDialog.Builder(this).setTitle("Stream Monitor").setMessage(message)
+            .setPositiveButton("Refresh playlist") { _, _ -> loadPlaylist() }.setNegativeButton("Close", null).show()
+    }
+
+    private fun showSettings() {
+        val options = arrayOf("Toggle keep screen awake", "Set video fit to Fit", "Clear favourites")
+        android.app.AlertDialog.Builder(this).setTitle("Settings").setItems(options) { _, which ->
+            when (which) {
+                0 -> {
+                    val enabled = window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+                    if (enabled) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    Toast.makeText(this, if (enabled) "Keep screen awake off" else "Keep screen awake on", Toast.LENGTH_SHORT).show()
+                }
+                1 -> { playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; Toast.makeText(this, "Video fit set to Fit", Toast.LENGTH_SHORT).show() }
+                2 -> { favourites.clear(); renderChannels(); Toast.makeText(this, "Favourites cleared", Toast.LENGTH_SHORT).show() }
+            }
+        }.show()
+    }
+
+    private fun showAbout() {
+        android.app.AlertDialog.Builder(this).setTitle("About PlayON")
+            .setMessage("PlayON 2.0\nNative Android IPTV player powered by AndroidX Media3 ExoPlayer.\nPlayback is handled natively without a WebView.")
+            .setPositiveButton("OK", null).show()
+    }
+
+    private fun toggleTvMode() {
+        tvMode = !tvMode
+        window.decorView.systemUiVisibility = if (tvMode) View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY else View.SYSTEM_UI_FLAG_VISIBLE
+        Toast.makeText(this, if (tvMode) "TV Mode on" else "TV Mode off", Toast.LENGTH_SHORT).show()
     }
 
     private fun showRemoteHelp() {
-        Toast.makeText(this, "D-pad: move • Enter: select • Back: exit fullscreen", Toast.LENGTH_LONG).show()
+        android.app.AlertDialog.Builder(this).setTitle("PlayON Remote")
+            .setMessage("Use D-pad to move between channel cards and OK/Enter to play the focused channel. Back exits fullscreen.")
+            .setPositiveButton("Enable TV Mode") { _, _ -> if (!tvMode) toggleTvMode() }
+            .setNegativeButton("Close", null).show()
     }
-
     private fun playbackReady(): Boolean = ::playback.isInitialized && playback.isPlaying()
 
     private fun revealControls() {
