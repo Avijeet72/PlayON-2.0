@@ -32,8 +32,10 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     private val trackSelector = DefaultTrackSelector(appContext).apply {
         setParameters(buildUponParameters().setMaxVideoSize(854, 480).build())
     }
+    // minBufferMs must be >= bufferForPlaybackAfterRebufferMs in Media3.
+    // Keep the minimum at 1.5s so the fast-start target remains low without crashing.
     private val loadControl = DefaultLoadControl.Builder()
-        .setBufferDurationsMs(1_000, 20_000, 500, 1_500)
+        .setBufferDurationsMs(1_500, 20_000, 500, 1_500)
         .setPrioritizeTimeOverSizeThresholds(true).build()
     private val player = ExoPlayer.Builder(appContext)
         .setBandwidthMeter(bandwidthMeter)
