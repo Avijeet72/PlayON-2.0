@@ -8,7 +8,9 @@
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:label="PlayON"
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/Theme.PlayON"
         android:usesCleartextTraffic="true"
         android:supportsRtl="true">
         <activity
