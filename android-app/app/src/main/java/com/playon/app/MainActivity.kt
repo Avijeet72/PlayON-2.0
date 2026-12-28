@@ -419,17 +419,99 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showMyPlaylists() {
-        val input = EditText(this).apply { setSingleLine(true); hint = "Paste M3U playlist URL"; setText(currentPlaylistUrl) }
+        val saved = readSavedPlaylists()
+        val entries = saved.map { it.first }.toTypedArray()
         android.app.AlertDialog.Builder(this).setTitle("My Playlists")
-            .setMessage("Load a personal M3U playlist into PlayON.").setView(input)
-            .setNegativeButton("Cancel", null).setPositiveButton("Load playlist") { _, _ ->
-                val url = input.text.toString().trim()
-                if (url.startsWith("https://") || url.startsWith("http://")) {
-                    currentPlaylistUrl = url
-                    getPreferences(MODE_PRIVATE).edit().putString("playlist_url", url).apply()
-                    loadPlaylist()
-                } else Toast.makeText(this, "Enter a valid HTTP(S) M3U URL", Toast.LENGTH_LONG).show()
+            .setItems(entries) { _, which -> showPlaylistActions(saved[which]) }
+            .setPositiveButton("＋ Add playlist") { _, _ -> showAddPlaylistDialog() }
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun readSavedPlaylists(): MutableList<Pair<String, String>> {
+        val prefs = getPreferences(MODE_PRIVATE)
+        val stored = prefs.getStringSet("saved_playlists", emptySet()) ?: emptySet()
+        val result = stored.mapNotNull { row ->
+            val split = row.indexOf("|||")
+            if (split <= 0 || split >= row.length - 3) null
+            else Pair(row.substring(0, split), row.substring(split + 3))
+        }.toMutableList()
+        if (result.none { it.second == currentPlaylistUrl }) {
+            result.add(0, Pair("PlayON Default", PLAYLIST_URL))
+            prefs.edit().putStringSet("saved_playlists", result.map { it.first + "|||" + it.second }.toSet()).apply()
+        }
+        return result
+    }
+
+    private fun persistSavedPlaylists(items: List<Pair<String, String>>) {
+        getPreferences(MODE_PRIVATE).edit()
+            .putStringSet("saved_playlists", items.map { it.first + "|||" + it.second }.toSet()).apply()
+    }
+
+    private fun showAddPlaylistDialog() {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val name = EditText(this).apply { hint = "Playlist name"; setSingleLine(true) }
+        val url = EditText(this).apply { hint = "https://…/playlist.m3u"; setSingleLine(true) }
+        form.addView(name, LinearLayout.LayoutParams(-1, dp(52)))
+        form.addView(url, LinearLayout.LayoutParams(-1, dp(52)))
+        android.app.AlertDialog.Builder(this).setTitle("Add playlist").setView(form)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val title = name.text.toString().trim()
+                val address = url.text.toString().trim()
+                if (title.isBlank() || !(address.startsWith("https://") || address.startsWith("http://"))) {
+                    Toast.makeText(this, "Enter a name and valid HTTP(S) URL", Toast.LENGTH_LONG).show()
+                } else {
+                    val items = readSavedPlaylists()
+                    items.removeAll { it.first.equals(title, true) || it.second == address }
+                    items.add(Pair(title, address))
+                    persistSavedPlaylists(items)
+                    Toast.makeText(this, "Playlist saved", Toast.LENGTH_SHORT).show()
+                    showMyPlaylists()
+                }
             }.show()
+    }
+
+    private fun showPlaylistActions(item: Pair<String, String>) {
+        android.app.AlertDialog.Builder(this).setTitle(item.first)
+            .setItems(arrayOf("Use this playlist", "Rename playlist", "Delete playlist")) { _, action ->
+                when (action) {
+                    0 -> {
+                        currentPlaylistUrl = item.second
+                        getPreferences(MODE_PRIVATE).edit().putString("playlist_url", item.second).apply()
+                        loadPlaylist()
+                    }
+                    1 -> {
+                        val input = EditText(this).apply { setSingleLine(true); setText(item.first) }
+                        android.app.AlertDialog.Builder(this).setTitle("Rename playlist").setView(input)
+                            .setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+                                val newName = input.text.toString().trim()
+                                if (newName.isNotBlank()) {
+                                    val items = readSavedPlaylists()
+                                    val index = items.indexOfFirst { it.second == item.second }
+                                    if (index >= 0) {
+                                        items[index] = Pair(newName, item.second)
+                                        persistSavedPlaylists(items)
+                                        showMyPlaylists()
+                                    }
+                                }
+                            }.show()
+                    }
+                    2 -> {
+                        val items = readSavedPlaylists()
+                        items.removeAll { it.second == item.second }
+                        persistSavedPlaylists(items)
+                        if (currentPlaylistUrl == item.second) {
+                            currentPlaylistUrl = PLAYLIST_URL
+                            getPreferences(MODE_PRIVATE).edit().putString("playlist_url", PLAYLIST_URL).apply()
+                            loadPlaylist()
+                        }
+                        Toast.makeText(this, "Playlist deleted", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }.setNegativeButton("Back") { _, _ -> showMyPlaylists() }.show()
     }
 
     private fun showPlaylistServers() {
