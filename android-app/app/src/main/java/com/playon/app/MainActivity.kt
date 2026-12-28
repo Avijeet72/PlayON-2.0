@@ -32,7 +32,7 @@ import java.util.concurrent.Executors
 /** Native PlayON UI. No WebView; Media3 playback remains in NativePlaybackEngine. */
 class MainActivity : ComponentActivity() {
     private val io = Executors.newSingleThreadExecutor()
-    private val repository = PlaylistRepository()
+    private val repository by lazy { PlaylistRepository(applicationContext) }
     private lateinit var playback: NativePlaybackEngine
     private lateinit var playerView: PlayerView
     private lateinit var rootContainer: LinearLayout
@@ -332,11 +332,34 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadPlaylist() {
-        status.text = "Loading channels…"
-        currentStatusText = "Loading channels…"
+        val cached = repository.loadCached()
+        if (cached.isNotEmpty()) {
+            channels = cached
+            activeView = "ALL"
+            renderChannels()
+            status.text = "Showing saved channels • Updating in background…"
+            currentStatusText = "Showing saved channels • Updating in background…"
+            if (currentChannel == null) playChannel(cached.first())
+        } else {
+            status.text = "Loading first channels…"
+            currentStatusText = "Loading first channels…"
+        }
+
         io.execute {
             try {
-                val loaded = repository.load(currentPlaylistUrl)
+                val primary = repository.loadPrimary(currentPlaylistUrl)
+                if (cached.isEmpty()) {
+                    runOnUiThread {
+                        channels = primary.take(INITIAL_VISIBLE_CHANNELS)
+                        activeView = "ALL"
+                        renderChannels()
+                        status.text = "Channels ready • Loading backup servers…"
+                        currentStatusText = "Channels ready • Loading backup servers…"
+                        if (currentChannel == null && channels.isNotEmpty()) playChannel(channels.first())
+                    }
+                }
+                val loaded = repository.enrichBackups(primary, currentPlaylistUrl)
+                repository.saveCache(loaded)
                 runOnUiThread {
                     channels = loaded
                     activeView = "ALL"
@@ -347,7 +370,13 @@ class MainActivity : ComponentActivity() {
                     if (currentChannel == null && loaded.isNotEmpty()) playChannel(loaded.first())
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "Playlist load failed: " + (e.message ?: "Network error") }
+                runOnUiThread {
+                    if (channels.isEmpty()) status.text = "Playlist load failed: " + (e.message ?: "Network error")
+                    else {
+                        status.text = "Saved channels available • Background update failed"
+                        currentStatusText = status.text.toString()
+                    }
+                }
             }
         }
     }
@@ -816,6 +845,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val INITIAL_VISIBLE_CHANNELS = 36
         private const val PLAYLIST_URL =
             "https://raw.githubusercontent.com/Avijeet72/my-playlist/main/PlayON.m3u"
     }
