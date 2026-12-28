@@ -272,6 +272,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val PLAYLIST_URL =
-            "https://raw.githubusercontent.com/Avijeet72/my-playlist/main/Active-PlayON.m3u"
+            "https://raw.githubusercontent.com/Avijeet72/my-playlist/main/PlayON.m3u"
     }
 }
