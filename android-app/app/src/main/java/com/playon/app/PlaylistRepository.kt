@@ -1,6 +1,7 @@
 package com.playon.app
 
 import android.content.Context
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -16,11 +17,12 @@ import java.util.concurrent.TimeUnit
  * The primary playlist remains the source of channel names/order/metadata.
  */
 class PlaylistRepository(context: Context) {
-    private val cachePrefs = context.applicationContext.getSharedPreferences("playon_playlist_cache", Context.MODE_PRIVATE)
+    private val cacheFile = File(context.applicationContext.filesDir, "playon-playlist-cache.json")
 
     fun loadCached(): List<TvChannel> {
         return try {
-        val raw = cachePrefs.getString("channels_json", null) ?: return emptyList()
+        if (!cacheFile.isFile) return emptyList()
+        val raw = cacheFile.readText(Charsets.UTF_8)
         val array = JSONArray(raw)
         (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
@@ -58,7 +60,12 @@ class PlaylistRepository(context: Context) {
                 item.put("sources", sources)
                 array.put(item)
             }
-            cachePrefs.edit().putString("channels_json", array.toString()).apply()
+            val temporary = File(cacheFile.parentFile, cacheFile.name + ".tmp")
+            temporary.writeText(array.toString(), Charsets.UTF_8)
+            if (!temporary.renameTo(cacheFile)) {
+                cacheFile.writeText(temporary.readText(Charsets.UTF_8), Charsets.UTF_8)
+                temporary.delete()
+            }
         } catch (_: Exception) { }
     }
     @Volatile private var collectionSummary = "Backup collection not run"
