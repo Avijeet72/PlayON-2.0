@@ -2,7 +2,10 @@ package com.playon.app
 
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
+import android.util.LruCache
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -10,6 +13,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import java.net.URL
+import java.util.concurrent.Executors
 
 /** Small, recycled native channel cards. Never creates thousands of Views at once. */
 class ChannelAdapter(
@@ -19,6 +24,10 @@ class ChannelAdapter(
     private var items: List<TvChannel> = emptyList()
     private var activeName: String? = null
     private var favouriteNames: Set<String> = emptySet()
+    private val imageExecutor = Executors.newFixedThreadPool(2)
+    private val imageCache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 1024 / 8).toInt()) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
+    }
 
     fun submit(channels: List<TvChannel>, active: String?, favourites: Set<String>) {
         items = channels
@@ -72,7 +81,7 @@ class ChannelAdapter(
         card.addView(logo)
         card.addView(name)
         card.addView(playing)
-        return ChannelHolder(card, heart, name, playing)
+        return ChannelHolder(card, heart, logo, name, playing)
     }
 
     override fun onBindViewHolder(holder: ChannelHolder, position: Int) {
@@ -86,6 +95,7 @@ class ChannelAdapter(
         )
         holder.heart.text = if (favourite) "♥" else "♡"
         holder.name.text = channel.name
+        bindLogo(holder.logo, channel.logoUrl)
         holder.name.setTextColor(if (active) Color.rgb(151, 239, 219) else Color.rgb(239, 247, 250))
         holder.playing.visibility = if (active) View.VISIBLE else View.GONE
         holder.itemView.setOnClickListener { onChannelClick(channel) }
@@ -95,9 +105,33 @@ class ChannelAdapter(
     class ChannelHolder(
         item: View,
         val heart: TextView,
+        val logo: ImageView,
         val name: TextView,
         val playing: TextView
     ) : RecyclerView.ViewHolder(item)
+
+    private fun bindLogo(view: ImageView, logoUrl: String?) {
+        val url = logoUrl?.trim().orEmpty()
+        view.tag = url
+        view.setImageResource(R.drawable.playon_logo)
+        if (url.isBlank() || !(url.startsWith("https://", true) || url.startsWith("http://", true))) return
+        imageCache.get(url)?.let {
+            view.setImageBitmap(it)
+            return
+        }
+        imageExecutor.execute {
+            val bitmap = try {
+                URL(url).openConnection().apply {
+                    connectTimeout = 5_000
+                    readTimeout = 7_000
+                }.getInputStream().use { BitmapFactory.decodeStream(it) }
+            } catch (_: Exception) { null }
+            if (bitmap != null) {
+                imageCache.put(url, bitmap)
+                view.post { if (view.tag == url) view.setImageBitmap(bitmap) }
+            }
+        }
+    }
 
     private fun dp(value: Int): Int =
         (value * android.content.res.Resources.getSystem().displayMetrics.density).toInt()
