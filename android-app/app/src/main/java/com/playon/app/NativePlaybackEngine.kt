@@ -99,7 +99,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
 
     private fun scheduleWatchdog() {
         handler.removeCallbacks(watchdog)
-        if (player.playWhenReady && sourceIndex < orderedSources.lastIndex) handler.postDelayed(watchdog, FALLBACK_TIMEOUT_MS)
+        if (player.playWhenReady) handler.postDelayed(watchdog, FALLBACK_TIMEOUT_MS)
     }
 
     private fun moveToNextSource(reason: String) {
