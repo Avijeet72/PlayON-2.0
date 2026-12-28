@@ -74,10 +74,13 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         // Android 15+ may draw edge-to-edge; keep the header below the status bar.
-        page.setOnApplyWindowInsetsListener { view, insets ->
-            val topInset = if (android.os.Build.VERSION.SDK_INT >= 30)
+        pageContainer.setOnApplyWindowInsetsListener { view, insets ->
+            val topInset = if (android.os.Build.VERSION.SDK_INT >= 30) {
                 insets.getInsets(android.view.WindowInsets.Type.statusBars()).top
-            else @Suppress("DEPRECATION") insets.systemWindowInsetTop
+            } else {
+                @Suppress("DEPRECATION")
+                insets.systemWindowInsetTop
+            }
             view.setPadding(dp(12), dp(8) + topInset, dp(12), dp(8))
             insets
         }
