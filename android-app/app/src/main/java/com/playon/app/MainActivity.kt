@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
         }
         playerView = PlayerView(this).apply {
             useController = false
-            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
             setShutterBackgroundColor(Color.BLACK)
             keepScreenOn = true
@@ -180,9 +180,9 @@ class MainActivity : ComponentActivity() {
             return item
         }
         sizingControls.addView(sizingButton("Full", AspectRatioFrameLayout.RESIZE_MODE_ZOOM, false))
-        sizingControls.addView(sizingButton("Fit", AspectRatioFrameLayout.RESIZE_MODE_FIT, true))
-        sizingControls.addView(sizingButton("Stretch", AspectRatioFrameLayout.RESIZE_MODE_FILL, false))
-        playerStage.addView(button("⛶", 22, teal) { toggleFullscreen() }.apply {
+        sizingControls.addView(sizingButton("Fit", AspectRatioFrameLayout.RESIZE_MODE_FIT, false))
+        sizingControls.addView(sizingButton("Stretch", AspectRatioFrameLayout.RESIZE_MODE_FILL, true))
+        playerStage.addView(button("⛶", 18, teal) { toggleFullscreen() }.apply {
             background = rounded(0xEE07131B.toInt(), 12, 0xFF28717B.toInt(), 1)
             elevation = dp(14).toFloat()
         }, android.widget.FrameLayout.LayoutParams(dp(46), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(8); bottomMargin = dp(8) })
