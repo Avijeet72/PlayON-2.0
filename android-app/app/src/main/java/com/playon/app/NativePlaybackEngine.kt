@@ -24,18 +24,20 @@ import java.util.concurrent.TimeUnit
 class NativePlaybackEngine(context: Context, private val playerView: PlayerView, private val onStatus: (String) -> Unit) {
     private val appContext = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
-    private val httpClient = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
+    private val history = PlaybackHistoryStore(appContext)
+    // Keep a reusable connection pool, but fail a dead connection quickly so fallback can begin.
+    private val httpClient = OkHttpClient.Builder().connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
     private val dataSource = DefaultDataSource.Factory(appContext,
         OkHttpDataSource.Factory(httpClient).setUserAgent("PlayON-Android/2.0"))
     private val bandwidthMeter = DefaultBandwidthMeter.Builder(appContext).build()
     private val trackSelector = DefaultTrackSelector(appContext).apply {
         setParameters(buildUponParameters().setMaxVideoSize(854, 480).build())
     }
+    // Conservative low startup buffer: quick first frame without making rebuffer recovery fragile.
     // minBufferMs must be >= bufferForPlaybackAfterRebufferMs in Media3.
-    // Keep the minimum at 1.5s so the fast-start target remains low without crashing.
     private val loadControl = DefaultLoadControl.Builder()
-        .setBufferDurationsMs(1_500, 20_000, 500, 1_500)
+        .setBufferDurationsMs(1_200, 12_000, 250, 1_000)
         .setPrioritizeTimeOverSizeThresholds(true).build()
     private val player = ExoPlayer.Builder(appContext)
         .setBandwidthMeter(bandwidthMeter)
@@ -59,6 +61,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     private var lastFirstFrameMs = -1L
     private var firstFrameCount = 0
     private var failedSourceCount = 0
+    private var stallStartedAtMs = 0L
     private val watchdog = Runnable {
         if (!released && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
             moveToNextSource(if (hasReachedReady) "Playback stalled beyond recovery window" else "Startup took too long")
@@ -113,6 +116,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
                 handler.removeCallbacks(firstFrameWatchdog)
                 lastFirstFrameMs = (SystemClock.elapsedRealtime() - sourceAttemptStartedAtMs).coerceAtLeast(0L)
                 firstFrameCount++
+                orderedSources.getOrNull(sourceIndex)?.let { history.recordFirstFrame(it, lastFirstFrameMs) }
                 onStatus("Video frame • " + lastFirstFrameMs + " ms • " + sourceLabel())
             }
         })
@@ -120,10 +124,14 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
                     Player.STATE_BUFFERING -> {
+                        if (hasReachedReady && stallStartedAtMs == 0L) {
+                            stallStartedAtMs = SystemClock.elapsedRealtime()
+                        }
                         onStatus("Buffering • " + sourceLabel())
                         scheduleWatchdog(if (hasReachedReady) STALL_TIMEOUT_MS else STARTUP_TIMEOUT_MS)
                     }
                     Player.STATE_READY -> {
+                        finishStall()
                         hasReachedReady = true
                         handler.removeCallbacks(watchdog)
                         handler.removeCallbacks(firstFrameWatchdog)
@@ -155,10 +163,18 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         session++
         handler.removeCallbacks(watchdog)
         val raw = if (channel.streamSources.isNotEmpty()) channel.streamSources else channel.streamUrls.map { StreamSource(it) }
-        orderedSources = raw.filter { it.url.startsWith("http://") || it.url.startsWith("https://") }
+        val eligible = raw.filter { it.url.startsWith("http://") || it.url.startsWith("https://") }
             .filterNot { it.tier.equals("DEAD", true) || it.tier.equals("UNCERTAIN", true) }
-            .withIndex().sortedWith(compareBy<IndexedValue<StreamSource>> { tierRank(it.value.tier) }
-                .thenBy { providerRank(it.value.provider) }.thenBy { it.index }).map { it.value }
+        // A temporarily cooling source moves behind healthy sources. If every source is cooling,
+        // the earliest-to-recover source is still attempted rather than leaving the channel blank.
+        orderedSources = eligible.withIndex().sortedWith(
+            compareBy<IndexedValue<StreamSource>> { history.stats(it.value).cooldownUntilMs
+                .takeIf { until -> until > System.currentTimeMillis() } ?: 0L }
+                .thenBy { tierRank(it.value.tier) }
+                .thenByDescending { history.score(it.value) }
+                .thenBy { providerRank(it.value.provider) }
+                .thenBy { it.index }
+        ).map { it.value }
         activeChannel = channel.copy(streamUrls = orderedSources.map { it.url }, streamSources = orderedSources)
         sourceIndex = 0
         fallbackCount = 0
@@ -184,15 +200,17 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         handler.removeCallbacks(firstFrameWatchdog)
         hasReachedReady = false
         stablePlaybackSinceMs = 0L
+        stallStartedAtMs = 0L
         sourceAttemptStartedAtMs = SystemClock.elapsedRealtime()
         sourceAttemptFailed = false
         firstFrameRecorded = false
+        history.recordAttempt(source)
         val path = Uri.parse(source.url).path.orEmpty().lowercase()
         val item = MediaItem.Builder().setUri(Uri.parse(source.url))
         if (path.endsWith(".m3u8")) item.setMimeType("application/x-mpegURL")
         if (path.endsWith(".mpd")) item.setMimeType("application/dash+xml")
         if (!path.endsWith(".mpd")) item.setLiveConfiguration(
-            MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(2_000L).build())
+            MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(1_500L).build())
         onStatus("Trying " + sourceLabel() + " • " + (sourceIndex + 1) + "/" + orderedSources.size)
         player.stop()
         player.setMediaItem(item.build())
@@ -209,6 +227,8 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     private fun moveToNextSource(reason: String) {
         if (released || sourceAttemptFailed) return
         sourceAttemptFailed = true
+        finishStall()
+        orderedSources.getOrNull(sourceIndex)?.let { history.recordFailure(it) }
         failedSourceCount++
         if (sourceIndex >= orderedSources.lastIndex) {
             lastFailureReason = reason
@@ -221,6 +241,13 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         sourceIndex++
         onStatus("Source failed • Trying " + sourceLabel() + " • Fallback " + fallbackCount)
         startCurrentSource(session)
+    }
+
+    private fun finishStall() {
+        if (stallStartedAtMs == 0L) return
+        val duration = (SystemClock.elapsedRealtime() - stallStartedAtMs).coerceAtLeast(0L)
+        orderedSources.getOrNull(sourceIndex)?.let { history.recordStall(it, duration) }
+        stallStartedAtMs = 0L
     }
 
     private fun setQualityCap(height: Int) {
@@ -241,6 +268,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     fun lastFirstFrameMs() = lastFirstFrameMs
     fun firstFrameCount() = firstFrameCount
     fun failedSourceCount() = failedSourceCount
+    fun performanceProfile() = history.profileLabel()
     fun bandwidthEstimateMbps() = String.format(java.util.Locale.US, "%.1f", bandwidthMeter.bitrateEstimate / 1_000_000.0)
     fun isPlaying() = player.isPlaying
     fun pause() { handler.removeCallbacks(watchdog); player.pause() }
@@ -265,8 +293,8 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         else -> 1
     }
     companion object {
-        private const val STARTUP_TIMEOUT_MS = 4_000L
-        private const val STALL_TIMEOUT_MS = 6_000L
-        private const val FIRST_FRAME_TIMEOUT_MS = 5_000L
+        private const val STARTUP_TIMEOUT_MS = 3_500L
+        private const val STALL_TIMEOUT_MS = 3_500L
+        private const val FIRST_FRAME_TIMEOUT_MS = 3_500L
     }
 }
