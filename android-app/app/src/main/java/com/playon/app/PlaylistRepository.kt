@@ -1,5 +1,7 @@
 package com.playon.app
 
+import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -13,19 +15,68 @@ import java.util.concurrent.TimeUnit
  * matching backups from every enabled server playlist in playon-sources.json.
  * The primary playlist remains the source of channel names/order/metadata.
  */
-class PlaylistRepository {
+class PlaylistRepository(context: Context) {
+    private val cachePrefs = context.applicationContext.getSharedPreferences("playon_playlist_cache", Context.MODE_PRIVATE)
+
+    fun loadCached(): List<TvChannel> = try {
+        val raw = cachePrefs.getString("channels_json", null) ?: return emptyList()
+        val array = JSONArray(raw)
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val urls = item.optJSONArray("urls") ?: JSONArray()
+            val sources = item.optJSONArray("sources") ?: JSONArray()
+            val streamUrls = (0 until urls.length()).map { urls.optString(it) }.filter { it.isNotBlank() }
+            val streamSources = (0 until sources.length()).mapNotNull { i ->
+                val source = sources.optJSONObject(i) ?: return@mapNotNull null
+                val url = source.optString("url")
+                if (url.isBlank()) null else StreamSource(url, source.optString("tier", "UNKNOWN"), source.optString("provider", "Unknown"))
+            }
+            if (item.optString("name").isBlank() || streamUrls.isEmpty()) null else TvChannel(
+                item.optString("name"), streamUrls, item.optString("logo").takeIf { it.isNotBlank() },
+                item.optString("group", "All channels"), item.optString("tvgId").takeIf { it.isNotBlank() }, streamSources
+            )
+        }
+    } catch (_: Exception) { emptyList() }
+
+    fun saveCache(channels: List<TvChannel>) {
+        if (channels.isEmpty()) return
+        try {
+            val array = JSONArray()
+            channels.forEach { channel ->
+                val item = JSONObject()
+                    .put("name", channel.name)
+                    .put("logo", channel.logoUrl ?: "")
+                    .put("group", channel.group)
+                    .put("tvgId", channel.tvgId ?: "")
+                    .put("urls", JSONArray(channel.streamUrls))
+                val sources = JSONArray()
+                channel.streamSources.forEach { source ->
+                    sources.put(JSONObject().put("url", source.url).put("tier", source.tier).put("provider", source.provider))
+                }
+                item.put("sources", sources)
+                array.put(item)
+            }
+            cachePrefs.edit().putString("channels_json", array.toString()).apply()
+        } catch (_: Exception) { }
+    }
     @Volatile private var collectionSummary = "Backup collection not run"
 
     fun lastCollectionSummary(): String = collectionSummary
 
-    fun load(playlistUrl: String): List<TvChannel> {
+    fun load(playlistUrl: String): List<TvChannel> = enrichBackups(loadPrimary(playlistUrl), playlistUrl)
+
+    fun loadPrimary(playlistUrl: String): List<TvChannel> {
         val primaryText = fetchText(playlistUrl, 6_000, 12_000)
             ?: error("Could not download the selected playlist")
         val primary = parse(primaryText, playlistUrl, "PlayON Master")
         if (!isPlayOnDefault(playlistUrl) || primary.isEmpty()) {
             collectionSummary = "Single playlist • ${primary.size} channels"
-            return primary
         }
+        return primary
+    }
+
+    fun enrichBackups(primary: List<TvChannel>, playlistUrl: String): List<TvChannel> {
+        if (!isPlayOnDefault(playlistUrl) || primary.isEmpty()) return primary
         return collectBackups(primary)
     }
 
