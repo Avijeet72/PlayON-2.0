@@ -214,7 +214,7 @@ class MainActivity : ComponentActivity() {
             })
         }
 
-        // Compact channel-first layout: no large section heading above the grid.
+        // Compact channel-first layout: the grid gets priority over section headings.
         countBadge = label("0 CHANNELS", 10, muted, true)
 
         search = EditText(this).apply {
