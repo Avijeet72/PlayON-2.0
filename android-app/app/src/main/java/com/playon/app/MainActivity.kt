@@ -214,14 +214,8 @@ class MainActivity : ComponentActivity() {
             })
         }
 
-        val heading = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(14), dp(4), dp(7))
-        }
-        heading.addView(label("All Channels", 22, pale, true), LinearLayout.LayoutParams(0, -2, 1f))
+        // Compact channel-first layout: no large section heading above the grid.
         countBadge = label("0 CHANNELS", 10, muted, true)
-        heading.addView(countBadge)
-        pageContainer.addView(heading)
 
         search = EditText(this).apply {
             hint = "⌕  Search channels…"
@@ -235,13 +229,9 @@ class MainActivity : ComponentActivity() {
         pageContainer.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(9) })
         search.visibility = View.GONE
 
-        val servers = horizontalStrip(pageContainer)
-        listOf("Server 1 - Main", "Server 2 - Bypass", "Server 3 - BDIX", "Server 4 - BD IPTV").forEach {
-            servers.addView(chip(it, it == "Server 1 - Main") { })
-        }
         grid = RecyclerView(this).apply {
-            // Two columns on phones; four on larger screens.
-            layoutManager = GridLayoutManager(this@MainActivity, if (resources.configuration.smallestScreenWidthDp >= 600) 4 else 2)
+            // Three compact columns on phones; four on larger screens.
+            layoutManager = GridLayoutManager(this@MainActivity, if (resources.configuration.smallestScreenWidthDp >= 600) 4 else 3)
             setHasFixedSize(true)
             itemAnimator = null
             isNestedScrollingEnabled = false
