@@ -9,7 +9,7 @@
         android:hardwareAccelerated="true"
         android:label="PlayON"
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:usesCleartextTraffic="false"
+        android:usesCleartextTraffic="true"
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
