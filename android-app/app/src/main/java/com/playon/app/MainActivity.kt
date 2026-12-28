@@ -4,6 +4,8 @@ import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
+import android.view.MotionEvent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -36,6 +38,15 @@ class MainActivity : ComponentActivity() {
     private lateinit var rootContainer: LinearLayout
     private lateinit var pageContainer: LinearLayout
     private lateinit var playerStage: android.widget.FrameLayout
+    private lateinit var gestureIndicator: TextView
+    private var gestureStartX = 0f
+    private var gestureStartY = 0f
+    private var gestureStartVolume = 0
+    private var gestureStartBrightness = 0.5f
+    private var activeGesture = 0 // 0=tap, 1=volume, 2=brightness
+    private val gestureHide = Runnable {
+        if (::gestureIndicator.isInitialized) gestureIndicator.visibility = View.GONE
+    }
     private lateinit var normalStageParams: LinearLayout.LayoutParams
     private lateinit var grid: RecyclerView
     private lateinit var channelAdapter: ChannelAdapter
@@ -124,6 +135,14 @@ class MainActivity : ComponentActivity() {
             keepScreenOn = true
         }
         playerStage.addView(playerView, android.widget.FrameLayout.LayoutParams(-1, -1))
+        gestureIndicator = label("", 16, white, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = rounded(0xDD07131B.toInt(), 16, 0xFF28717B.toInt(), 1)
+            elevation = dp(20).toFloat()
+            visibility = View.GONE
+        }
+        playerStage.addView(gestureIndicator, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         controlsOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -154,8 +173,50 @@ class MainActivity : ComponentActivity() {
             -1, -2, Gravity.CENTER
         )
         playerStage.addView(controlsOverlay, navigationParams)
-        playerStage.setOnClickListener { toggleControls() }
-        playerView.setOnClickListener { toggleControls() }
+        // Landscape touch gestures: right half = volume, left half = screen brightness.
+        // A short tap still toggles the player controls; vertical swipes never trigger a tap.
+        playerView.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    gestureStartX = event.x
+                    gestureStartY = event.y
+                    activeGesture = 0
+                    val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+                    gestureStartVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                    val currentBrightness = window.attributes.screenBrightness
+                    gestureStartBrightness = if (currentBrightness in 0.01f..1.0f) currentBrightness else 0.5f
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val deltaY = gestureStartY - event.y
+                    if (activeGesture == 0 && kotlin.math.abs(deltaY) > dp(8)) {
+                        activeGesture = if (gestureStartX >= view.width / 2f) 1 else 2
+                        controlsHandler.removeCallbacks(hideControls)
+                    }
+                    if (activeGesture == 1) {
+                        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+                        val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        val change = (deltaY / view.height.coerceAtLeast(1) * maxVolume * 1.5f).toInt()
+                        val volume = (gestureStartVolume + change).coerceIn(0, maxVolume)
+                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0)
+                        showGestureIndicator("♪  Volume  ${(volume * 100 / maxVolume.coerceAtLeast(1))}%")
+                    } else if (activeGesture == 2) {
+                        val brightness = (gestureStartBrightness + deltaY / view.height.coerceAtLeast(1) * 1.5f).coerceIn(0.05f, 1.0f)
+                        window.attributes = window.attributes.apply { screenBrightness = brightness }
+                        showGestureIndicator("☀  Brightness  ${(brightness * 100).toInt()}%")
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (activeGesture == 0 && event.actionMasked == MotionEvent.ACTION_UP) toggleControls()
+                    if (activeGesture != 0) {
+                        controlsHandler.removeCallbacks(gestureHide)
+                        controlsHandler.postDelayed(gestureHide, 900L)
+                        revealControls()
+                    }
+                    activeGesture = 0
+                }
+            }
+            true
+        }
         controlsOverlay.visibility = View.VISIBLE
 
         // Persistent Full / Fit / Stretch controls layered above the video surface.
@@ -723,6 +784,14 @@ class MainActivity : ComponentActivity() {
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
+    }
+
+    private fun showGestureIndicator(message: String) {
+        if (!::gestureIndicator.isInitialized) return
+        gestureIndicator.text = message
+        gestureIndicator.visibility = View.VISIBLE
+        controlsHandler.removeCallbacks(gestureHide)
+        controlsHandler.postDelayed(gestureHide, 900L)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
