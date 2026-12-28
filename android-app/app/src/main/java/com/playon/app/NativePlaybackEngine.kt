@@ -105,6 +105,7 @@ class NativePlaybackEngine(
         player.playWhenReady = true
     }
 
+    fun isPlaying(): Boolean = player.isPlaying
     fun pause() = player.pause()
     fun resume() = player.play()
     fun release() {
