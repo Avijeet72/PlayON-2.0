@@ -18,6 +18,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import androidx.activity.ComponentActivity
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -29,7 +31,10 @@ class MainActivity : ComponentActivity() {
     private val repository = PlaylistRepository()
     private lateinit var playback: NativePlaybackEngine
     private lateinit var playerView: PlayerView
-    private lateinit var grid: LinearLayout
+    private lateinit var grid: RecyclerView
+    private lateinit var channelAdapter: ChannelAdapter
+    private lateinit var menuButton: TextView
+    private lateinit var playPauseButton: TextView
     private lateinit var status: TextView
     private lateinit var currentName: TextView
     private lateinit var search: EditText
@@ -62,7 +67,8 @@ class MainActivity : ComponentActivity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(button("☰", 24, teal) { showMenu() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        menuButton = button("☰", 24, teal) { showMenu() }
+        header.addView(menuButton, LinearLayout.LayoutParams(dp(48), dp(48)))
         header.addView(label("Play◉N", 23, teal, true), LinearLayout.LayoutParams(0, dp(48), 1f))
         header.addView(button("⌕", 25, white) { search.requestFocus() }, LinearLayout.LayoutParams(dp(44), dp(46)))
         header.addView(button("▣ Remote", 12, teal) { Toast.makeText(this, "Android TV / D-pad remote supported", Toast.LENGTH_SHORT).show() },
@@ -87,9 +93,11 @@ class MainActivity : ComponentActivity() {
                 intArrayOf(0xCC000000.toInt(), 0x00000000))
         }
         controls.addView(button("‹", 30, teal) { playRelative(-1) }, LinearLayout.LayoutParams(dp(58), dp(62)))
-        controls.addView(button("Ⅱ", 25, Color.BLACK) {
+        playPauseButton = button("Ⅱ", 25, Color.BLACK) {
             if (playback.isPlaying()) playback.pause() else playback.resume()
-        }.apply { background = rounded(0xFFFFC400.toInt(), 40) },
+            playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
+        }.apply { background = rounded(0xFFFFC400.toInt(), 40) }
+        controls.addView(playPauseButton,
             LinearLayout.LayoutParams(dp(66), dp(66)).apply { leftMargin = dp(20); rightMargin = dp(20) })
         controls.addView(button("›", 30, teal) { playRelative(1) }, LinearLayout.LayoutParams(dp(58), dp(62)))
         stage.addView(controls, android.widget.FrameLayout.LayoutParams(-1, dp(82), Gravity.BOTTOM))
@@ -144,12 +152,25 @@ class MainActivity : ComponentActivity() {
         listOf("Server 1 - Main", "Server 2 - Bypass", "Server 3 - BDIX", "Server 4 - BD IPTV").forEach {
             servers.addView(chip(it, it == "Server 1 - Main") { })
         }
-        grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        page.addView(grid)
+        grid = RecyclerView(this).apply {
+            layoutManager = GridLayoutManager(this@MainActivity, if (resources.configuration.smallestScreenWidthDp >= 600) 4 else 3)
+            setHasFixedSize(true)
+            itemAnimator = null
+            isNestedScrollingEnabled = false
+        }
+        channelAdapter = ChannelAdapter(::playChannel) { channel ->
+            if (!favourites.add(channel.name)) favourites.remove(channel.name)
+            renderChannels()
+        }
+        grid.adapter = channelAdapter
+        page.addView(grid, LinearLayout.LayoutParams(-1, -2))
 
         setContentView(root)
         playback = NativePlaybackEngine(this, playerView) { message ->
-            runOnUiThread { if (::status.isInitialized) status.text = message }
+            runOnUiThread {
+                if (::status.isInitialized) status.text = message
+                if (::playPauseButton.isInitialized) playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
+            }
         }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -177,25 +198,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun renderChannels() {
-        if (!::grid.isInitialized) return
-        grid.removeAllViews()
-        val query = if (::search.isInitialized) search.text.toString() else ""
-        val filtered = channels.filter {
-            (category == "ALL" || it.group.contains(category, true) || it.name.contains(category, true)) &&
-                it.name.contains(query, true)
-        }
+        if (!::grid.isInitialized || !::channelAdapter.isInitialized) return
+        val query = if (::search.isInitialized) search.text.toString().trim() else ""
+        val filtered = channels.asSequence().filter { channel ->
+            (category == "ALL" ||
+                channel.group.contains(category, true) ||
+                channel.name.contains(category, true)) &&
+                channel.name.contains(query, true)
+        }.toList()
         countBadge.text = filtered.size.toString() + " CHANNELS"
-        val columns = if (resources.configuration.smallestScreenWidthDp >= 600) 4 else 3
-        filtered.chunked(columns).forEach { chunk ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            chunk.forEach { channel ->
-                row.addView(channelCard(channel), LinearLayout.LayoutParams(0, dp(142), 1f).apply {
-                    setMargins(dp(3), dp(4), dp(3), dp(4))
-                })
-            }
-            repeat(columns - chunk.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(142), 1f)) }
-            grid.addView(row)
-        }
+        channelAdapter.submit(filtered, currentChannel?.name, favourites)
     }
 
     private fun channelCard(channel: TvChannel): View {
@@ -281,7 +293,7 @@ class MainActivity : ComponentActivity() {
         }
 
     private fun showMenu() {
-        android.widget.PopupMenu(this, window.decorView.findViewById(android.R.id.content)).apply {
+        android.widget.PopupMenu(this, menuButton).apply {
             menu.add("Refresh playlist").setOnMenuItemClickListener { loadPlaylist(); true }
             menu.add("Favourites").setOnMenuItemClickListener {
                 Toast.makeText(this@MainActivity, favourites.size.toString() + " favourites saved", Toast.LENGTH_SHORT).show()
