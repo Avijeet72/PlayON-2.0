@@ -8,7 +8,7 @@ on:
       - "android-app/**"
       - ".github/workflows/playon-android.yml"
   pull_request:
-    branches: [redesign-dev]
+    branches: [redesign-dev, android-ui-redesign-dev]
     paths:
       - "android-app/**"
       - ".github/workflows/playon-android.yml"
