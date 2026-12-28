@@ -444,7 +444,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showStreamMonitor() {
-        val message = "Channel: " + (currentChannel?.name ?: "None") + "\nStatus: " + currentStatusText + "\nPlaylist: " + currentPlaylistUrl + "\nSources: " + (currentChannel?.streamUrls?.size ?: 0)
+        val message = "Channel: " + (currentChannel?.name ?: "None") +
+            "\nStatus: " + currentStatusText +
+            "\nProvider: " + (if (::playback.isInitialized) playback.currentSourceProvider() else "Unknown") +
+            "\nTier: " + (if (::playback.isInitialized) playback.currentSourceTier() else "UNKNOWN") +
+            "\nSource: " + (if (::playback.isInitialized) (playback.currentSourceIndex() + 1).toString() + "/" + playback.totalSources() else "0/0") +
+            "\nFallback attempts: " + (if (::playback.isInitialized) playback.fallbackAttempts() else 0) +
+            "\nLast failure: " + (if (::playback.isInitialized) playback.failureReason().ifBlank { "None" } else "None") +
+            "\nPlaylist: " + currentPlaylistUrl
         android.app.AlertDialog.Builder(this).setTitle("Stream Monitor").setMessage(message)
             .setPositiveButton("Refresh playlist") { _, _ -> loadPlaylist() }.setNegativeButton("Close", null).show()
     }
