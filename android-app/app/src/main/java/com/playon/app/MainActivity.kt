@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private var currentStatusText = "Connecting to PlayON playlist…"
     private var fullscreen = false
     @Volatile private var playlistLoading = false
+    private var initialAutoplayStarted = false
     private val favourites = mutableSetOf<String>()
     private val bg = Color.rgb(3, 5, 10)
     private val panel = Color.rgb(13, 18, 30)
@@ -281,6 +282,11 @@ class MainActivity : ComponentActivity() {
                     renderChannels()
                     status.text = "Ready • ${cached.size} saved channels • Updating…"
                     currentStatusText = status.text.toString()
+                    // Start from the locally cached list immediately; remote refresh continues in background.
+                    if (!initialAutoplayStarted && currentChannel == null) {
+                        initialAutoplayStarted = true
+                        cached.firstOrNull()?.let { playChannel(it) }
+                    }
                 }
                 val updated = repository.refresh(this, currentPlaylistUrl)
                 runOnUiThread {
@@ -290,6 +296,11 @@ class MainActivity : ComponentActivity() {
                     status.text = "Ready • ${updated.size} channels • Native ExoPlayer"
                     currentStatusText = status.text.toString()
                     playlistLoading = false
+                    // Cold installs without a cache start the first channel as soon as the playlist arrives.
+                    if (!initialAutoplayStarted && currentChannel == null) {
+                        initialAutoplayStarted = true
+                        updated.firstOrNull()?.let { playChannel(it) }
+                    }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
