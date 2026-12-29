@@ -30,6 +30,7 @@ import java.util.concurrent.Executors
 /** Native PlayON UI. No WebView; Media3 playback remains in NativePlaybackEngine. */
 class MainActivity : ComponentActivity() {
     private val io = Executors.newSingleThreadExecutor()
+    private lateinit var updater: PlayOnUpdater
     private val repository = PlaylistRepository()
     private lateinit var playback: NativePlaybackEngine
     private lateinit var playerView: PlayerView
@@ -250,6 +251,8 @@ class MainActivity : ComponentActivity() {
         pageContainer.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
         setContentView(rootContainer)
+        updater = PlayOnUpdater(this, io)
+        updater.register()
         favourites.addAll(getPreferences(MODE_PRIVATE).getStringSet("favourites", emptySet()) ?: emptySet())
         currentPlaylistUrl = getPreferences(MODE_PRIVATE).getString("playlist_url", PLAYLIST_URL) ?: PLAYLIST_URL
         playback = NativePlaybackEngine(this, playerView) { message ->
@@ -266,6 +269,7 @@ class MainActivity : ComponentActivity() {
             override fun afterTextChanged(s: Editable?) = Unit
         })
         loadPlaylist()
+        checkForPlayOnUpdate(silentIfCurrent = true)
     }
 
     private fun loadPlaylist() {
@@ -650,6 +654,9 @@ class MainActivity : ComponentActivity() {
             panelView.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
         val awake = window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+        row("Check for Updates", "Find and install the latest PlayON version", "CHECK") {
+            checkForPlayOnUpdate()
+        }
         row("Keep Screen Awake", if (awake) "Currently enabled" else "Currently disabled", if (awake) "ON" else "OFF") {
             val enabled = window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
             if (enabled) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -677,6 +684,32 @@ class MainActivity : ComponentActivity() {
         }
         android.app.AlertDialog.Builder(this).setView(panelView).setNegativeButton("Close", null).show()
             .apply { window?.setBackgroundDrawableResource(android.R.color.transparent) }
+    }
+
+    private fun checkForPlayOnUpdate(silentIfCurrent: Boolean = false) {
+        if (!silentIfCurrent) Toast.makeText(this, "Checking for PlayON updates…", Toast.LENGTH_SHORT).show()
+        updater.check { result ->
+            result.onSuccess { update ->
+                if (update == null) {
+                    if (!silentIfCurrent) android.app.AlertDialog.Builder(this)
+                        .setTitle("No new PlayON release")
+                        .setMessage("No newer public PlayON release was found yet.")
+                        .setPositiveButton("OK", null).show()
+                } else {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("PlayON update available")
+                        .setMessage("Version ${update.version} is ready. Download and install it now?")
+                        .setNegativeButton("Later", null)
+                        .setPositiveButton("Update") { _, _ -> updater.download(update) }
+                        .show()
+                }
+            }.onFailure { error ->
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Update check failed")
+                    .setMessage(error.message ?: "Could not contact GitHub Releases.")
+                    .setPositiveButton("OK", null).show()
+            }
+        }
     }
 
     private fun showAbout() {
@@ -758,7 +791,13 @@ class MainActivity : ComponentActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::updater.isInitialized) updater.resumePendingInstall()
+    }
+
     override fun onDestroy() {
+        if (::updater.isInitialized) updater.unregister()
         controlsHandler.removeCallbacks(hideControls)
         if (::playback.isInitialized) playback.release()
         io.shutdownNow()
