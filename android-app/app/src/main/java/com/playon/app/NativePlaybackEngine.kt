@@ -1,7 +1,12 @@
 package com.playon.app
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -59,6 +64,38 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     private var lastFirstFrameMs = -1L
     private var firstFrameCount = 0
     private var failedSourceCount = 0
+    private var retryAttempt = 0
+    private var allSourcesFailed = false
+    private var userPaused = false
+    private val connectivityManager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private var networkCallbackRegistered = false
+    private val recoveryRunnable = Runnable {
+        if (released || userPaused || activeChannel == null || !allSourcesFailed) return@Runnable
+        allSourcesFailed = false
+        sourceIndex = 0
+        onStatus("Network retry • reconnecting to the best available source")
+        startCurrentSource(session)
+    }
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            handler.post {
+                if (released || userPaused || activeChannel == null || !allSourcesFailed) return@post
+                handler.removeCallbacks(recoveryRunnable)
+                retryAttempt = 0
+                allSourcesFailed = false
+                sourceIndex = 0
+                onStatus("Network restored • reconnecting automatically")
+                startCurrentSource(session)
+            }
+        }
+        override fun onLost(network: Network) {
+            handler.post {
+                if (!released && activeChannel != null && !userPaused) {
+                    onStatus("Network interrupted • waiting for stream recovery")
+                }
+            }
+        }
+    }
     private val watchdog = Runnable {
         if (!released && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
             moveToNextSource(if (hasReachedReady) "Playback stalled beyond recovery window" else "Startup took too long")
@@ -113,6 +150,8 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
                 handler.removeCallbacks(firstFrameWatchdog)
                 lastFirstFrameMs = (SystemClock.elapsedRealtime() - sourceAttemptStartedAtMs).coerceAtLeast(0L)
                 firstFrameCount++
+                retryAttempt = 0
+                allSourcesFailed = false
                 onStatus("Video frame • " + lastFirstFrameMs + " ms • " + sourceLabel())
             }
         })
@@ -149,11 +188,28 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
                 moveToNextSource(error.errorCodeName)
             }
         })
+        try {
+            if (Build.VERSION.SDK_INT >= 24) {
+                connectivityManager.registerDefaultNetworkCallback(networkCallback)
+            } else {
+                val request = NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+                connectivityManager.registerNetworkCallback(request, networkCallback)
+            }
+            networkCallbackRegistered = true
+        } catch (_: Exception) {
+            networkCallbackRegistered = false
+        }
     }
 
     fun play(channel: TvChannel) {
         session++
         handler.removeCallbacks(watchdog)
+        handler.removeCallbacks(firstFrameWatchdog)
+        handler.removeCallbacks(recoveryRunnable)
+        retryAttempt = 0
+        allSourcesFailed = false
+        userPaused = false
         val raw = if (channel.streamSources.isNotEmpty()) channel.streamSources else channel.streamUrls.map { StreamSource(it) }
         orderedSources = raw.filter { it.url.startsWith("http://") || it.url.startsWith("https://") }
             .filterNot { it.tier.equals("DEAD", true) || it.tier.equals("UNCERTAIN", true) }
@@ -194,7 +250,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         if (!path.endsWith(".mpd")) item.setLiveConfiguration(
             MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(2_000L).build())
         onStatus("Trying " + sourceLabel() + " • " + (sourceIndex + 1) + "/" + orderedSources.size)
-        player.stop()
+        // Replacing the media item already clears the previous item; avoid an extra stop/reset.
         player.setMediaItem(item.build())
         player.prepare()
         player.playWhenReady = true
@@ -214,6 +270,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
             lastFailureReason = reason
             handler.removeCallbacks(watchdog)
             onStatus("All " + orderedSources.size + " sources failed • " + reason)
+            scheduleRecoveryRetry()
             return
         }
         fallbackCount++
@@ -221,6 +278,17 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         sourceIndex++
         onStatus("Source failed • Trying " + sourceLabel() + " • Fallback " + fallbackCount)
         startCurrentSource(session)
+    }
+
+    private fun scheduleRecoveryRetry() {
+        if (released || userPaused || activeChannel == null) return
+        allSourcesFailed = true
+        val multiplier = 1L shl retryAttempt.coerceAtMost(3)
+        val delayMs = (5_000L * multiplier).coerceAtMost(30_000L)
+        retryAttempt = (retryAttempt + 1).coerceAtMost(4)
+        handler.removeCallbacks(recoveryRunnable)
+        handler.postDelayed(recoveryRunnable, delayMs)
+        onStatus("All sources unavailable • automatic retry in ${delayMs / 1_000L}s")
     }
 
     private fun setQualityCap(height: Int) {
@@ -243,13 +311,35 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     fun failedSourceCount() = failedSourceCount
     fun bandwidthEstimateMbps() = String.format(java.util.Locale.US, "%.1f", bandwidthMeter.bitrateEstimate / 1_000_000.0)
     fun isPlaying() = player.isPlaying
-    fun pause() { handler.removeCallbacks(watchdog); player.pause() }
-    fun resume() = player.play()
+    fun pause() {
+        userPaused = true
+        handler.removeCallbacks(watchdog)
+        handler.removeCallbacks(firstFrameWatchdog)
+        handler.removeCallbacks(recoveryRunnable)
+        player.pause()
+    }
+    fun resume() {
+        userPaused = false
+        if (allSourcesFailed) {
+            handler.removeCallbacks(recoveryRunnable)
+            retryAttempt = 0
+            allSourcesFailed = false
+            sourceIndex = 0
+            startCurrentSource(session)
+        } else {
+            player.play()
+        }
+    }
     fun release() {
         released = true
         handler.removeCallbacks(watchdog)
         handler.removeCallbacks(firstFrameWatchdog)
         handler.removeCallbacks(qualityMonitor)
+        handler.removeCallbacks(recoveryRunnable)
+        if (networkCallbackRegistered) {
+            try { connectivityManager.unregisterNetworkCallback(networkCallback) } catch (_: Exception) { }
+            networkCallbackRegistered = false
+        }
         playerView.player = null
         player.release()
         httpClient.dispatcher.executorService.shutdown()
@@ -265,8 +355,8 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         else -> 1
     }
     companion object {
-        private const val STARTUP_TIMEOUT_MS = 4_000L
-        private const val STALL_TIMEOUT_MS = 6_000L
-        private const val FIRST_FRAME_TIMEOUT_MS = 5_000L
+        private const val STARTUP_TIMEOUT_MS = 8_000L
+        private const val STALL_TIMEOUT_MS = 12_000L
+        private const val FIRST_FRAME_TIMEOUT_MS = 6_000L
     }
 }
