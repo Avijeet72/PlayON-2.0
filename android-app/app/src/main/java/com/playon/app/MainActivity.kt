@@ -482,7 +482,7 @@ class MainActivity : ComponentActivity() {
                 background = rounded(0xFF111D2A.toInt(), 14, 0x4420BFAF, 1)
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { dialog.dismiss(); action() }
+                setOnClickListener { dialog?.dismiss(); action() }
             }
             row.addView(label(glyph, 21, teal, true), LinearLayout.LayoutParams(dp(40), dp(42)))
             val textBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
