@@ -459,16 +459,21 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(18), dp(16), dp(18), dp(12))
             background = rounded(0xFF080F19.toInt(), 24, 0xFF1B7775.toInt(), 1)
         }
+        lateinit var dialog: android.app.AlertDialog
         val heading = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(10), dp(12))
             background = rounded(0xFF102B35.toInt(), 18, 0x5535DECF, 1)
         }
-        heading.addView(label("PLAYON MENU", 11, teal, true))
-        heading.addView(label("PlayON 2.0", 22, white, true))
-        heading.addView(label("Your Live TV experience", 12, pale))
+        val headingText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        headingText.addView(label("PLAYON MENU", 11, teal, true))
+        headingText.addView(label("PlayON 2.0", 22, white, true))
+        headingText.addView(label("Your Live TV experience", 12, pale))
+        heading.addView(headingText, LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(button("✕", 22, white) { if (::dialog.isInitialized) dialog.dismiss() },
+            LinearLayout.LayoutParams(dp(42), dp(42)))
         content.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-        lateinit var dialog: android.app.AlertDialog
         fun item(title: String, subtitle: String, glyph: String, action: () -> Unit) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -495,6 +500,7 @@ class MainActivity : ComponentActivity() {
         item("PlayON Remote", "Remote and keyboard help", "⌘") { showRemoteHelp() }
         item("Stream Monitor", "Playback and source diagnostics", "◉") { showStreamMonitor() }
         item("Settings", "Player and app preferences", "⚙") { showSettings() }
+        item("Check for Updates", "Download the latest PlayON app version", "⬇") { checkForPlayOnUpdate() }
         item("About PlayON", "Project, developer and privacy", "ⓘ") { showAbout() }
         dialog = android.app.AlertDialog.Builder(this).setView(content).create()
         dialog.show()
