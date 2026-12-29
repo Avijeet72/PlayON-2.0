@@ -32,7 +32,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          APP_VERSION="$(grep -oP 'versionName = "\\K[^"]+' app/build.gradle.kts)"
+          APP_VERSION="$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
           TAG_VERSION="${RELEASE_TAG#v}"
           test "$APP_VERSION" = "$TAG_VERSION" || {
             echo "Release tag $RELEASE_TAG does not match app versionName $APP_VERSION"
