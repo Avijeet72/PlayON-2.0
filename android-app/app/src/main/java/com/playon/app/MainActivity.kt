@@ -269,6 +269,7 @@ class MainActivity : ComponentActivity() {
             override fun afterTextChanged(s: Editable?) = Unit
         })
         loadPlaylist()
+        checkForPlayOnUpdate(silentIfCurrent = true)
     }
 
     private fun loadPlaylist() {
@@ -685,14 +686,14 @@ class MainActivity : ComponentActivity() {
             .apply { window?.setBackgroundDrawableResource(android.R.color.transparent) }
     }
 
-    private fun checkForPlayOnUpdate() {
-        Toast.makeText(this, "Checking for PlayON updates…", Toast.LENGTH_SHORT).show()
+    private fun checkForPlayOnUpdate(silentIfCurrent: Boolean = false) {
+        if (!silentIfCurrent) Toast.makeText(this, "Checking for PlayON updates…", Toast.LENGTH_SHORT).show()
         updater.check { result ->
             result.onSuccess { update ->
                 if (update == null) {
-                    android.app.AlertDialog.Builder(this)
-                        .setTitle("PlayON is up to date")
-                        .setMessage("No newer public PlayON release was found.")
+                    if (!silentIfCurrent) android.app.AlertDialog.Builder(this)
+                        .setTitle("No new PlayON release")
+                        .setMessage("No newer public PlayON release was found yet.")
                         .setPositiveButton("OK", null).show()
                 } else {
                     android.app.AlertDialog.Builder(this)
