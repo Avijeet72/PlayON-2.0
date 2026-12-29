@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
     private var fullscreen = false
     @Volatile private var playlistLoading = false
     private var initialAutoplayStarted = false
+    private var initialControlsAutoHideScheduled = false
     private val favourites = mutableSetOf<String>()
     private val bg = Color.rgb(3, 5, 10)
     private val panel = Color.rgb(13, 18, 30)
@@ -266,7 +267,12 @@ class MainActivity : ComponentActivity() {
                 if (::status.isInitialized) updatePlaybackStatus(message)
                 currentStatusText = message
                 if (::playPauseButton.isInitialized) playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
-                if (playback.isPlaying()) revealControls()
+                // Auto-hide the initial controls once playback starts, but never
+                // re-show them for routine status updates such as adaptive quality changes.
+                if (playback.isPlaying() && !initialControlsAutoHideScheduled) {
+                    initialControlsAutoHideScheduled = true
+                    controlsHandler.postDelayed(hideControls, 3_000)
+                }
             }
         }
         search.addTextChangedListener(object : TextWatcher {
