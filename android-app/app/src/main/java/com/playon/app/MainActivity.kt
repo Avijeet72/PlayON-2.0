@@ -459,7 +459,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(18), dp(16), dp(18), dp(12))
             background = rounded(0xFF080F19.toInt(), 24, 0xFF1B7775.toInt(), 1)
         }
-        lateinit var dialog: android.app.AlertDialog
+        var dialog: android.app.AlertDialog? = null
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -471,7 +471,7 @@ class MainActivity : ComponentActivity() {
         headingText.addView(label("PlayON 2.0", 22, white, true))
         headingText.addView(label("Your Live TV experience", 12, pale))
         heading.addView(headingText, LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(button("✕", 22, white) { if (::dialog.isInitialized) dialog.dismiss() },
+        heading.addView(button("✕", 22, white) { dialog?.dismiss() },
             LinearLayout.LayoutParams(dp(42), dp(42)))
         content.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         fun item(title: String, subtitle: String, glyph: String, action: () -> Unit) {
@@ -503,7 +503,7 @@ class MainActivity : ComponentActivity() {
         item("Check for Updates", "Download the latest PlayON app version", "⬇") { checkForPlayOnUpdate() }
         item("About PlayON", "Project, developer and privacy", "ⓘ") { showAbout() }
         dialog = android.app.AlertDialog.Builder(this).setView(content).create()
-        dialog.show()
+        dialog?.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88f).toInt(), -2)
     }
