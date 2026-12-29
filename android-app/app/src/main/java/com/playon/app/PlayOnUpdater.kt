@@ -52,11 +52,15 @@ class PlayOnUpdater(
         }
     }
 
+    @Suppress("DEPRECATION")
     fun register() {
         if (receiverRegistered) return
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-        if (Build.VERSION.SDK_INT >= 33) activity.registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") activity.registerReceiver(downloadReceiver, filter)
+        if (Build.VERSION.SDK_INT >= 33) {
+            activity.registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            activity.registerReceiver(downloadReceiver, filter)
+        }
         receiverRegistered = true
     }
 
