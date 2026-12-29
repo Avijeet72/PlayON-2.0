@@ -106,7 +106,7 @@ class PlaylistRepository {
             }
         }
         finishChannel()
-        return channels
+        return PlayOnChannelDeduplicator.merge(channels)
     }
 
     private fun tierRank(tier: String) = when (tier.uppercase()) {
