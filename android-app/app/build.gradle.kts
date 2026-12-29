@@ -11,7 +11,7 @@ android {
         targetSdk = 35
         // The release workflow advances this by exactly one after each published APK.
         versionCode = 7
-        versionName = "2.0.2"
+        versionName = "2.0.3"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
