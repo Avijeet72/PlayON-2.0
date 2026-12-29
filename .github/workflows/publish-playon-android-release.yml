@@ -6,7 +6,7 @@ on:
       release_tag:
         description: "Release tag matching app versionName, for example v2.0.0"
         required: true
-        default: "v2.0.0"
+        default: "v2.0.1"
 
 permissions:
   contents: write
