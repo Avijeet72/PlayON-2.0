@@ -1,0 +1,73 @@
+name: Publish PlayON Android Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag matching app versionName, for example v2.0.1"
+        required: true
+        default: "v2.0.1"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Verify release tag matches Android versionName
+        working-directory: android-app
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          APP_VERSION="$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
+          TAG_VERSION="${RELEASE_TAG#v}"
+          test "$APP_VERSION" = "$TAG_VERSION" || {
+            echo "Release tag $RELEASE_TAG does not match app versionName $APP_VERSION"
+            exit 1
+          }
+      - name: Build optimized release APK
+        working-directory: android-app
+        run: gradle assembleRelease
+      - name: Sign APK with the permanent PlayON release key
+        working-directory: android-app
+        env:
+          PLAYON_KEYSTORE_BASE64: ${{ secrets.PLAYON_KEYSTORE_BASE64 }}
+          PLAYON_KEYSTORE_PASSWORD: ${{ secrets.PLAYON_KEYSTORE_PASSWORD }}
+          PLAYON_KEY_ALIAS: ${{ secrets.PLAYON_KEY_ALIAS }}
+          PLAYON_KEY_PASSWORD: ${{ secrets.PLAYON_KEY_PASSWORD }}
+        run: |
+          test -n "$PLAYON_KEYSTORE_BASE64" || { echo "Missing PLAYON_KEYSTORE_BASE64 repository secret"; exit 1; }
+          test -n "$PLAYON_KEYSTORE_PASSWORD" || { echo "Missing PLAYON_KEYSTORE_PASSWORD repository secret"; exit 1; }
+          test -n "$PLAYON_KEY_ALIAS" || { echo "Missing PLAYON_KEY_ALIAS repository secret"; exit 1; }
+          test -n "$PLAYON_KEY_PASSWORD" || { echo "Missing PLAYON_KEY_PASSWORD repository secret"; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/playon-release.keystore"
+          printf '%s' "$PLAYON_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias "$PLAYON_KEY_ALIAS" \
+            --ks-pass "pass:$PLAYON_KEYSTORE_PASSWORD" \
+            --key-pass "pass:$PLAYON_KEY_PASSWORD" \
+            --out app/build/outputs/apk/release/PlayON-Android-Lite.apk \
+            app/build/outputs/apk/release/app-release-unsigned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose app/build/outputs/apk/release/PlayON-Android-Lite.apk
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          name: PlayON Android ${{ inputs.release_tag }}
+          generate_release_notes: true
+          files: android-app/app/build/outputs/apk/release/PlayON-Android-Lite.apk
