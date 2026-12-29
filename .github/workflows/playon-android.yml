@@ -3,12 +3,12 @@ name: Build PlayON Native Android App
 on:
   workflow_dispatch:
   push:
-    branches: [android-app-dev, android-ui-redesign-dev, feature/android-ui-plus-cache-fallback-20261229, fix/android-channel-dedupe-20261229, feature/android-inapp-updater-20261229]
+    branches: [android-app-dev, android-ui-redesign-dev, feature/android-ui-plus-cache-fallback-20261229, fix/android-channel-dedupe-20261229, feature/android-inapp-updater-20261229, fix/android-auto-build-updater-20261230]
     paths:
       - "android-app/**"
       - ".github/workflows/playon-android.yml"
   pull_request:
-    branches: [redesign-dev]
+    branches: [redesign-dev, feature/android-inapp-updater-20261229]
     paths:
       - "android-app/**"
       - ".github/workflows/playon-android.yml"
@@ -118,16 +118,34 @@ jobs:
             --out "$APK" \
             release-apk/app-release-unsigned.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-      - name: Publish or update GitHub Release
+      - name: Publish or update GitHub Release with build metadata
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           APP_VERSION="$(grep -oP 'versionName = "\K[^"]+' android-app/app/build.gradle.kts)"
+          APP_VERSION_CODE="$(grep -oP 'versionCode = \K[0-9]+' android-app/app/build.gradle.kts)"
           RELEASE_TAG="v$APP_VERSION"
+          NOTES="PlayON-Build-Code: $APP_VERSION_CODE"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" release-apk/PlayON-Android-Lite.apk --clobber
+            gh release edit "$RELEASE_TAG" --notes "$NOTES"
           else
             gh release create "$RELEASE_TAG" release-apk/PlayON-Android-Lite.apk \
               --title "PlayON Android $RELEASE_TAG" \
-              --generate-notes
+              --notes "$NOTES"
           fi
+          echo "app_version_code=$APP_VERSION_CODE" >> "$GITHUB_OUTPUT"
+      - name: Advance versionCode for the next published build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION_CODE: ${{ steps.publish.outputs.app_version_code }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          NEXT_VERSION_CODE=$((APP_VERSION_CODE + 1))
+          sed -i -E "s/versionCode = [0-9]+/versionCode = $NEXT_VERSION_CODE/" android-app/app/build.gradle.kts
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android-app/app/build.gradle.kts
+          git commit -m "chore: prepare next PlayON build code [skip ci]"
+          git push origin "HEAD:$TARGET_BRANCH"

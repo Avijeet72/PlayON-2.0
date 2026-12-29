@@ -18,14 +18,14 @@ import java.net.URL
 import java.util.concurrent.ExecutorService
 
 /**
- * Checks GitHub Releases for a newer PlayON APK and installs it as an update.
- * Releases must be signed with the same permanent certificate as the installed app.
+ * Detects every published APK build, even when versionName stays unchanged.
+ * GitHub Release notes carry the monotonically increasing PlayON-Build-Code.
  */
 class PlayOnUpdater(
     private val activity: ComponentActivity,
     private val executor: ExecutorService
 ) {
-    data class UpdateInfo(val version: String, val downloadUrl: String)
+    data class UpdateInfo(val version: String, val buildCode: Long, val downloadUrl: String)
 
     private val prefs = activity.getSharedPreferences("playon_app_updates", Context.MODE_PRIVATE)
     private var receiverRegistered = false
@@ -80,16 +80,33 @@ class PlayOnUpdater(
                     requestMethod = "GET"
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("User-Agent", "PlayON-Android-Updater")
+                    setRequestProperty("Cache-Control", "no-cache")
                 }
                 try {
                     if (connection.responseCode == 404) return@runCatching null
                     if (connection.responseCode !in 200..299) error("GitHub returned HTTP ${connection.responseCode}")
                     val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                     val tag = release.optString("tag_name")
-                    val remoteVersion = versionParts(tag) ?: error("Release tag must look like v2.0.1")
-                    val localVersion = versionParts(activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "0.0.0")
-                        ?: listOf(0, 0, 0)
-                    if (compareVersions(remoteVersion, localVersion) <= 0) return@runCatching null
+                    val releaseNotes = release.optString("body")
+                    val remoteBuildCode = BUILD_CODE_REGEX.find(releaseNotes)
+                        ?.groupValues?.getOrNull(1)?.toLongOrNull()
+                    val packageInfo = activity.packageManager.getPackageInfo(activity.packageName, 0)
+                    val localBuildCode = if (Build.VERSION.SDK_INT >= 28) {
+                        packageInfo.longVersionCode
+                    } else {
+                        @Suppress("DEPRECATION")
+                        packageInfo.versionCode.toLong()
+                    }
+                    val isNewer = if (remoteBuildCode != null) {
+                        remoteBuildCode > localBuildCode
+                    } else {
+                        // Backward compatibility with older releases published before build metadata existed.
+                        val remoteVersion = versionParts(tag) ?: error("Invalid PlayON release tag: $tag")
+                        val localVersion = versionParts(packageInfo.versionName ?: "0.0.0") ?: listOf(0, 0, 0)
+                        compareVersions(remoteVersion, localVersion) > 0
+                    }
+                    if (!isNewer) return@runCatching null
+
                     val assets = release.optJSONArray("assets") ?: error("Release has no APK asset")
                     var apkUrl: String? = null
                     for (i in 0 until assets.length()) {
@@ -99,8 +116,10 @@ class PlayOnUpdater(
                             break
                         }
                     }
-                    UpdateInfo(tag, apkUrl ?: error("Release is missing $APK_ASSET_NAME"))
-                } finally { connection.disconnect() }
+                    UpdateInfo(tag, remoteBuildCode ?: 0L, apkUrl ?: error("Release is missing $APK_ASSET_NAME"))
+                } finally {
+                    connection.disconnect()
+                }
             }
             activity.runOnUiThread { onResult(result) }
         }
@@ -111,7 +130,7 @@ class PlayOnUpdater(
         val destination = File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APK_FILE_NAME)
         if (destination.exists()) destination.delete()
         val request = DownloadManager.Request(Uri.parse(update.downloadUrl))
-            .setTitle("PlayON ${update.version}")
+            .setTitle("PlayON ${update.version} • Build ${update.buildCode}")
             .setDescription("Downloading PlayON update")
             .setMimeType("application/vnd.android.package-archive")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
@@ -166,5 +185,6 @@ class PlayOnUpdater(
         private const val APK_FILE_NAME = "PlayON-update.apk"
         private const val KEY_DOWNLOAD_ID = "download_id"
         private const val KEY_PENDING_INSTALL = "pending_install"
+        private val BUILD_CODE_REGEX = Regex("(?im)^PlayON-Build-Code:\\s*(\\d+)\\s*$")
     }
 }
