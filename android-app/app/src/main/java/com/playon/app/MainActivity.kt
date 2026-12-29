@@ -223,7 +223,10 @@ class MainActivity : ComponentActivity() {
         }
 
         // Compact channel-first layout: the grid gets priority over section headings.
-        countBadge = label("0 CHANNELS", 10, muted, true)
+        countBadge = label("0 CHANNELS", 10, muted, true).apply {
+            setPadding(dp(2), dp(3), dp(2), dp(5))
+        }
+        pageContainer.addView(countBadge, LinearLayout.LayoutParams(-1, -2))
 
         search = EditText(this).apply {
             hint = "⌕  Search channels…"
