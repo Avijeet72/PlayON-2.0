@@ -209,7 +209,10 @@ class MainActivity : ComponentActivity() {
         currentText.addView(label("CURRENT CHANNEL", 10, teal, true))
         currentName = label("Choose a channel", 18, pale, true)
         currentText.addView(currentName)
-        status = label("Connecting to PlayON playlist…", 10, muted)
+        status = label("Connecting to PlayON playlist…", 10, muted).apply {
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = rounded(Color.TRANSPARENT, 9)
+        }
         currentText.addView(status)
         current.addView(currentText, LinearLayout.LayoutParams(-1, -2))
         pageContainer.addView(current)
@@ -260,7 +263,7 @@ class MainActivity : ComponentActivity() {
         currentPlaylistUrl = getPreferences(MODE_PRIVATE).getString("playlist_url", PLAYLIST_URL) ?: PLAYLIST_URL
         playback = NativePlaybackEngine(this, playerView) { message ->
             runOnUiThread {
-                if (::status.isInitialized) status.text = message
+                if (::status.isInitialized) updatePlaybackStatus(message)
                 currentStatusText = message
                 if (::playPauseButton.isInitialized) playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
                 if (playback.isPlaying()) revealControls()
@@ -337,6 +340,32 @@ class MainActivity : ComponentActivity() {
                 val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
                 imm.showSoftInput(search, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
             }
+        }
+    }
+
+    private fun updatePlaybackStatus(message: String) {
+        status.text = message
+        // Give every fallback server a stable, distinct visual identity.
+        val serverNumber = Regex("Server\\s+(\\d+)", RegexOption.IGNORE_CASE)
+            .find(message)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        val serverColors = intArrayOf(
+            Color.rgb(45, 210, 190),  // Server 1: teal
+            Color.rgb(75, 155, 255),  // Server 2: blue
+            Color.rgb(185, 125, 255), // Server 3: purple
+            Color.rgb(255, 177, 65),  // Server 4: amber
+            Color.rgb(255, 105, 145), // Server 5: pink
+            Color.rgb(125, 205, 105)  // Server 6: green
+        )
+        if (serverNumber != null && serverNumber > 0) {
+            val accent = serverColors[(serverNumber - 1) % serverColors.size]
+            status.setTextColor(accent)
+            status.background = rounded(
+                Color.argb(38, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                9, accent, 1
+            )
+        } else {
+            status.setTextColor(muted)
+            status.background = rounded(Color.TRANSPARENT, 9)
         }
     }
 
