@@ -3,7 +3,7 @@ name: Build PlayON Native Android App
 on:
   workflow_dispatch:
   push:
-    branches: [android-app-dev, android-ui-redesign-dev, feature/android-ui-plus-cache-fallback-20261229, fix/android-channel-dedupe-20261229, feature/android-inapp-updater-20261229]
+    branches: [android-app-dev, android-ui-redesign-dev, feature/android-ui-plus-cache-fallback-20261229, fix/android-channel-dedupe-20261229, feature/android-inapp-updater-20261229, fix/android-auto-build-updater-20261230]
     paths:
       - "android-app/**"
       - ".github/workflows/playon-android.yml"
