@@ -41,34 +41,6 @@ jobs:
           name: PlayON-Android-release-unsigned
           path: android-app/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
-      - name: Sign optimized release APK for device installation
-        working-directory: android-app
-        run: |
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          KEYSTORE="$RUNNER_TEMP/playon-release.keystore"
-          keytool -genkeypair -v \
-            -keystore "$KEYSTORE" \
-            -storepass android \
-            -alias playon \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=PlayON, OU=Android, O=PlayON, L=Vadodara, ST=Gujarat, C=IN"
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks "$KEYSTORE" \
-            --ks-key-alias playon \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --out app/build/outputs/apk/release/app-release.apk \
-            app/build/outputs/apk/release/app-release-unsigned.apk
-          "$BUILD_TOOLS/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
-      - name: Upload installable lightweight release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: PlayON-Android-Lite
-          path: android-app/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
       - name: Upload debug APK for diagnostics
         uses: actions/upload-artifact@v4
         with:
@@ -90,7 +62,7 @@ jobs:
           java-version: "17"
       - uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools build-tools;36.0.0"
+          packages: "platform-tools build-tools;36.0.0 cmdline-tools;latest"
       - name: Download unsigned release APK
         uses: actions/download-artifact@v4
         with:
@@ -118,6 +90,23 @@ jobs:
             --out "$APK" \
             release-apk/app-release-unsigned.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+      - name: Verify signed APK certificate and package identity
+        run: |
+          set -euo pipefail
+          APK="release-apk/PlayON-Android-Lite.apk"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          test "$("$APK_ANALYZER" manifest application-id "$APK")" = "com.playon.app"
+          test "$("$APK_ANALYZER" manifest version-code "$APK")" = "$(grep -oP 'versionCode = \\K[0-9]+' android-app/app/build.gradle.kts)"
+          test "$("$APK_ANALYZER" manifest version-name "$APK")" = "$(grep -oP 'versionName = \\"\\K[^\\"]+' android-app/app/build.gradle.kts)"
+      - name: Upload permanently signed release APK for verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlayON-Android-Lite-permanent-signed
+          path: release-apk/PlayON-Android-Lite.apk
+          if-no-files-found: error
+
       - name: Validate signed APK and release version before publication
         id: validate
         env:
