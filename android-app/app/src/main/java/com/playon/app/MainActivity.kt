@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity() {
                 shape = GradientDrawable.OVAL
                 setStroke(dp(3), strokeColor)
             }
-        fun navControl(symbol: String, action: () -> Unit) = button(symbol, 25, teal) { action() }.apply {
+        fun navControl(symbol: String, action: () -> Unit) = button(symbol, 19, teal) { action() }.apply {
             background = controlGradient(
                 intArrayOf(0xFF202D40.toInt(), 0xFF071321.toInt()),
                 0xFF16BBD0.toInt()
@@ -176,8 +176,8 @@ class MainActivity : ComponentActivity() {
             contentDescription = if (symbol == "|◀") "Previous channel" else "Next channel"
         }
         controlsOverlay.addView(navControl("|◀") { playRelative(-1); revealControls() },
-            LinearLayout.LayoutParams(dp(76), dp(76)))
-        playPauseButton = button("▶", 36, Color.BLACK) {
+            LinearLayout.LayoutParams(dp(52), dp(52)))
+        playPauseButton = button("▶", 27, Color.BLACK) {
             if (playback.isPlaying()) playback.pause() else playback.resume()
             playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
             revealControls()
@@ -198,9 +198,9 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Play or pause"
         }
         controlsOverlay.addView(playPauseButton,
-            LinearLayout.LayoutParams(dp(112), dp(112)).apply {
-                leftMargin = dp(34)
-                rightMargin = dp(34)
+            LinearLayout.LayoutParams(dp(72), dp(72)).apply {
+                leftMargin = dp(18)
+                rightMargin = dp(18)
             })
         controlsOverlay.addView(navControl("▶|") { playRelative(1); revealControls() },
             LinearLayout.LayoutParams(dp(76), dp(76)))
