@@ -157,7 +157,7 @@ class MainActivity : ComponentActivity() {
             elevation = dp(4).toFloat()
             includeFontPadding = false
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                isDefaultFocusHighlightEnabled = false
+                defaultFocusHighlightEnabled = false
             }
             stateListAnimator = null
             foreground = null
@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
             elevation = dp(6).toFloat()
             includeFontPadding = false
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                isDefaultFocusHighlightEnabled = false
+                defaultFocusHighlightEnabled = false
             }
             stateListAnimator = null
             foreground = null
@@ -222,7 +222,7 @@ class MainActivity : ComponentActivity() {
             background = rounded(0xF20B1722.toInt(), 13)
             elevation = dp(14).toFloat()
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                isDefaultFocusHighlightEnabled = false
+                defaultFocusHighlightEnabled = false
             }
             stateListAnimator = null
             foreground = null
