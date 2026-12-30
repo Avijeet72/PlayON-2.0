@@ -2,6 +2,12 @@ name: Build PlayON Native Android App
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish a signed public release after verifying all release prerequisites"
+        required: true
+        type: boolean
+        default: false
   push:
     branches: [android-app-dev, android-ui-redesign-dev, feature/android-ui-plus-cache-fallback-20261229, fix/android-channel-dedupe-20261229, feature/android-inapp-updater-20261229, fix/android-auto-build-updater-20261230]
     paths:
@@ -51,7 +57,7 @@ jobs:
   publish-release:
     name: Publish public Android Release
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/android-inapp-updater-20261229'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
