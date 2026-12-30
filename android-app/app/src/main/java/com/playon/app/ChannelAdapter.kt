@@ -154,7 +154,7 @@ class ChannelAdapter(
         holder.liveDot.animate().cancel()
         holder.liveDot.alpha = 1f
         holder.liveDot.visibility = if (active) View.VISIBLE else View.GONE
-        holder.liveStatus.text = if (active) "NOW PLAYING" else "CHANNEL"
+        holder.liveStatus.text = if (active) "LIVE" else "CHANNEL"
         holder.liveStatus.setTextColor(if (active) Color.rgb(87, 232, 192) else Color.rgb(151, 164, 181))
         if (active) {
             holder.liveAnimator = ValueAnimator.ofFloat(1f, 0.22f).apply {
