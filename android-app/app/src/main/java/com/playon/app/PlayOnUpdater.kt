@@ -116,7 +116,10 @@ class PlayOnUpdater(
                     connection.disconnect()
                 }
             }
-            prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+            // Failed network/API checks must not suppress the next automatic retry.
+            if (result.isSuccess) {
+                prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+            }
             checkInFlight.set(false)
             activity.runOnUiThread {
                 if (!activity.isFinishing && !activity.isDestroyed) onResult(result)
