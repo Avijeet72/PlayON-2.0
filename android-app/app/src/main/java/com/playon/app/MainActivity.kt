@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
         playerView.setOnClickListener { toggleControls() }
         controlsOverlay.visibility = View.VISIBLE
 
-        // Persistent Full / Fit / Stretch controls layered above the video surface.
+        // Persistent Fit / Stretch controls layered above the video surface.
         val sizingControls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -208,7 +208,7 @@ class MainActivity : ComponentActivity() {
         playerStage.addView(fullscreenButton, android.widget.FrameLayout.LayoutParams(dp(44), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(9); bottomMargin = dp(9) })
         normalStageParams = LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(4) }
         pageContainer.addView(playerStage, normalStageParams)
-        // Keep Full / Fit / Stretch below the video, not over the picture.
+        // Keep Fit / Stretch below the video, not over the picture.
         pageContainer.addView(sizingControls, LinearLayout.LayoutParams(-2, dp(42)).apply {
             gravity = Gravity.END
             topMargin = dp(6)
