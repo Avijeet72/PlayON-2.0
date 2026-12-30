@@ -274,8 +274,8 @@ class MainActivity : ComponentActivity() {
         favourites.addAll(getPreferences(MODE_PRIVATE).getStringSet("favourites", emptySet()) ?: emptySet())
         val storedPlaylistUrl = getPreferences(MODE_PRIVATE).getString("playlist_url", PLAYLIST_URL) ?: PLAYLIST_URL
         // Migrate older installs away from direct public code-host playlist URLs.
-        currentPlaylistUrl = if (storedPlaylistUrl.contains("github.com", true) ||
-            storedPlaylistUrl.contains("githubusercontent.com", true)) PLAYLIST_URL else storedPlaylistUrl
+        currentPlaylistUrl = if (storedPlaylistUrl.contains("raw.", true) &&
+            storedPlaylistUrl.contains("usercontent", true)) PLAYLIST_URL else storedPlaylistUrl
         if (currentPlaylistUrl != storedPlaylistUrl) {
             getPreferences(MODE_PRIVATE).edit().putString("playlist_url", currentPlaylistUrl).apply()
         }
