@@ -147,30 +147,46 @@ class MainActivity : ComponentActivity() {
         controlsOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = rounded(0xD9101B2B.toInt(), 40, 0x6635DECF, 1)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            elevation = dp(12).toFloat()
+            // Controls float directly over the video; no wide translucent pill.
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            setPadding(0, 0, 0, 0)
+            elevation = 0f
             isClickable = false
+            clipChildren = false
+            clipToPadding = false
         }
-        fun navControl(symbol: String, action: () -> Unit) = button(symbol, 21, teal) { action() }.apply {
-            background = rounded(0xFF142638.toInt(), 36)
-            elevation = dp(4).toFloat()
+        fun controlGradient(colors: IntArray, strokeColor: Int) =
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(3), strokeColor)
+            }
+        fun navControl(symbol: String, action: () -> Unit) = button(symbol, 25, teal) { action() }.apply {
+            background = controlGradient(
+                intArrayOf(0xFF202D40.toInt(), 0xFF071321.toInt()),
+                0xFF16BBD0.toInt()
+            )
+            elevation = 0f
+            translationZ = 0f
             includeFontPadding = false
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 defaultFocusHighlightEnabled = false
             }
             stateListAnimator = null
             foreground = null
-            contentDescription = if (symbol == "⏮") "Previous channel" else "Next channel"
+            contentDescription = if (symbol == "|◀") "Previous channel" else "Next channel"
         }
-        controlsOverlay.addView(navControl("⏮") { playRelative(-1); revealControls() }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        playPauseButton = button("▶", 28, Color.BLACK) {
+        controlsOverlay.addView(navControl("|◀") { playRelative(-1); revealControls() },
+            LinearLayout.LayoutParams(dp(76), dp(76)))
+        playPauseButton = button("▶", 36, Color.BLACK) {
             if (playback.isPlaying()) playback.pause() else playback.resume()
             playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
             revealControls()
         }.apply {
-            background = rounded(0xFFFFC400.toInt(), 40)
-            // Flat yellow control: remove the dark outer shadow/rim.
+            background = controlGradient(
+                intArrayOf(0xFFFFD978.toInt(), 0xFFFFA900.toInt(), 0xFFE58A00.toInt()),
+                0xFFFFE6A6.toInt()
+            )
+            // Keep the gold rim from the reference, without a dark shadow or focus ring.
             elevation = 0f
             translationZ = 0f
             includeFontPadding = false
@@ -181,8 +197,13 @@ class MainActivity : ComponentActivity() {
             foreground = null
             contentDescription = "Play or pause"
         }
-        controlsOverlay.addView(playPauseButton, LinearLayout.LayoutParams(dp(64), dp(64)).apply { leftMargin = dp(16); rightMargin = dp(16) })
-        controlsOverlay.addView(navControl("⏭") { playRelative(1); revealControls() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        controlsOverlay.addView(playPauseButton,
+            LinearLayout.LayoutParams(dp(112), dp(112)).apply {
+                leftMargin = dp(34)
+                rightMargin = dp(34)
+            })
+        controlsOverlay.addView(navControl("▶|") { playRelative(1); revealControls() },
+            LinearLayout.LayoutParams(dp(76), dp(76)))
         // Keep playback controls mathematically centered in the video stage.
         // FrameLayout recalculates CENTER after portrait/landscape size changes.
         val navigationParams = android.widget.FrameLayout.LayoutParams(
