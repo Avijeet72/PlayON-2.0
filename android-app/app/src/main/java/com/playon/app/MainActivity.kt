@@ -728,7 +728,7 @@ class MainActivity : ComponentActivity() {
             "\nFirst rendered frame: " + (if (::playback.isInitialized && playback.lastFirstFrameMs() >= 0L) playback.lastFirstFrameMs().toString() + " ms" else "Not measured yet") +
             "\nRendered frames recorded: " + (if (::playback.isInitialized) playback.firstFrameCount() else 0) +
             "\nEstimated bandwidth: " + (if (::playback.isInitialized) playback.bandwidthEstimateMbps() + " Mbps" else "Unknown") +
-            "\nLast failure: " + (if (::playback.isInitialized) playback.failureReason().ifBlank { "None" } else "None") +
+            "\nLast failure: " + (if (::playback.isInitialized) playback.failureReason().ifBlank { "None" } else "None")
         android.app.AlertDialog.Builder(this).setTitle("Stream Monitor").setMessage(message)
             .setPositiveButton("Refresh playlist") { _, _ -> loadPlaylist() }.setNegativeButton("Close", null).show()
     }
