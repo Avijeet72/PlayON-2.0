@@ -1,5 +1,6 @@
 package com.playon.app
 
+import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.Bitmap
@@ -62,21 +63,37 @@ class ChannelAdapter(
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(-1, dp(25))
         }
+        val liveBadge = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(7), 0, dp(9), 0)
+            background = rounded(Color.rgb(18, 42, 48), 9, Color.rgb(31, 91, 94))
+            layoutParams = LinearLayout.LayoutParams(0, dp(22), 1f)
+        }
+        val liveDot = TextView(context).apply {
+            text = "●"
+            textSize = 9f
+            setTextColor(Color.rgb(87, 232, 192))
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(dp(14), -1)
+        }
         val liveStatus = TextView(context).apply {
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(7), 0, dp(7), 0)
-            background = rounded(Color.rgb(18, 42, 48), 9, Color.rgb(31, 91, 94))
-            layoutParams = LinearLayout.LayoutParams(0, dp(22), 1f)
+            setTextColor(Color.rgb(151, 164, 181))
+            layoutParams = LinearLayout.LayoutParams(-1, -1)
         }
+        liveBadge.addView(liveDot)
+        liveBadge.addView(liveStatus)
         val heart = TextView(context).apply {
             gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
             textSize = 20f
             setTextColor(Color.rgb(245, 105, 137))
             layoutParams = LinearLayout.LayoutParams(dp(34), -1)
         }
-        topRow.addView(liveStatus)
+        topRow.addView(liveBadge)
         topRow.addView(heart)
         val logo = ImageView(context).apply {
             setImageResource(R.drawable.playon_logo)
@@ -106,7 +123,7 @@ class ChannelAdapter(
         card.addView(logo)
         card.addView(name)
         card.addView(playing)
-        return ChannelHolder(card, heart, liveStatus, logo, name, playing)
+        return ChannelHolder(card, heart, liveStatus, liveDot, logo, name, playing)
     }
 
     override fun onBindViewHolder(holder: ChannelHolder, position: Int) {
@@ -133,8 +150,23 @@ class ChannelAdapter(
             )
         }
         holder.heart.text = if (favourite) "♥" else "♡"
-        holder.liveStatus.text = if (active) "● NOW PLAYING" else "● CHANNEL"
+        holder.liveAnimator?.cancel()
+        holder.liveDot.animate().cancel()
+        holder.liveDot.alpha = 1f
+        holder.liveDot.visibility = if (active) View.VISIBLE else View.GONE
+        holder.liveStatus.text = if (active) "NOW PLAYING" else "CHANNEL"
         holder.liveStatus.setTextColor(if (active) Color.rgb(87, 232, 192) else Color.rgb(151, 164, 181))
+        if (active) {
+            holder.liveAnimator = ValueAnimator.ofFloat(1f, 0.22f).apply {
+                duration = 850L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+                addUpdateListener { animator ->
+                    holder.liveDot.alpha = animator.animatedValue as Float
+                }
+                start()
+            }
+        }
         holder.name.text = "${position + 1}. ${channel.name}"
         holder.name.textSize = if (tvMode) 15f else 12f
         holder.name.includeFontPadding = false
@@ -145,14 +177,24 @@ class ChannelAdapter(
         holder.heart.setOnClickListener { onFavouriteClick(channel) }
     }
 
+    override fun onViewRecycled(holder: ChannelHolder) {
+        holder.liveAnimator?.cancel()
+        holder.liveDot.animate().cancel()
+        holder.liveDot.alpha = 1f
+        super.onViewRecycled(holder)
+    }
+
     class ChannelHolder(
         item: View,
         val heart: TextView,
         val liveStatus: TextView,
+        val liveDot: TextView,
         val logo: ImageView,
         val name: TextView,
         val playing: TextView
-    ) : RecyclerView.ViewHolder(item)
+    ) : RecyclerView.ViewHolder(item) {
+        var liveAnimator: ValueAnimator? = null
+    }
 
     private fun bindLogo(view: ImageView, logoUrl: String?) {
         val url = logoUrl?.trim().orEmpty()
