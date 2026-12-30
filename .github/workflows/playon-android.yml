@@ -121,7 +121,7 @@ jobs:
       - name: Validate signed APK and release version before publication
         id: validate
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           APK="release-apk/PlayON-Android-Lite.apk"
@@ -165,9 +165,9 @@ jobs:
 
       - name: Create unpublished draft release
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ steps.validate.outputs.release_tag }}
-          APP_VERSION_CODE: \${{ steps.validate.outputs.app_version_code }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.validate.outputs.release_tag }}
+          APP_VERSION_CODE: ${{ steps.validate.outputs.app_version_code }}
         run: |
           set -euo pipefail
           gh release create "$RELEASE_TAG" release-apk/PlayON-Android-Lite.apk \
@@ -177,8 +177,8 @@ jobs:
 
       - name: Verify uploaded draft APK byte-for-byte
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ steps.validate.outputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.validate.outputs.release_tag }}
         run: |
           set -euo pipefail
           mkdir -p draft-verify
@@ -187,15 +187,15 @@ jobs:
 
       - name: Publish verified release as the final activation step
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ steps.validate.outputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.validate.outputs.release_tag }}
         run: |
           set -euo pipefail
           gh release edit "$RELEASE_TAG" --draft=false
 
       - name: Verify PlayON update service serves the published APK
         env:
-          RELEASE_TAG: \${{ steps.validate.outputs.release_tag }}
+          RELEASE_TAG: ${{ steps.validate.outputs.release_tag }}
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
@@ -207,9 +207,9 @@ jobs:
 
       - name: Advance versionCode and versionName for the next build
         env:
-          APP_VERSION: \${{ steps.validate.outputs.app_version }}
-          APP_VERSION_CODE: \${{ steps.validate.outputs.app_version_code }}
-          TARGET_BRANCH: \${{ github.ref_name }}
+          APP_VERSION: ${{ steps.validate.outputs.app_version }}
+          APP_VERSION_CODE: ${{ steps.validate.outputs.app_version_code }}
+          TARGET_BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           NEXT_VERSION_CODE=$((APP_VERSION_CODE + 1))
