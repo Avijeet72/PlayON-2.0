@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/android-player-first-startup-20261230
+      - fix/android-stream-first-load-20261230
     paths:
       - "android-app/**"
       - ".github/workflows/playon-android-startup-check.yml"
@@ -43,7 +44,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: PlayON-Android-startup-pr42
+          name: PlayON-Android-stream-first-load
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

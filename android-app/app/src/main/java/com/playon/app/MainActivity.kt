@@ -351,37 +351,50 @@ class MainActivity : ComponentActivity() {
     private fun loadPlaylist() {
         if (playlistLoading) return
         playlistLoading = true
-        status.text = "Loading saved channels…"
-        currentStatusText = "Loading saved channels…"
+        status.text = "Starting first channel…"
+        currentStatusText = status.text.toString()
         io.execute {
             try {
+                // Fast path: parse only the first cached channel, then start it immediately.
+                val cachedFirst = repository.loadCachedFirst(this, currentPlaylistUrl)
+                if (cachedFirst != null) runOnUiThread {
+                    if (!initialAutoplayStarted && currentChannel == null) {
+                        initialAutoplayStarted = true
+                        playChannel(cachedFirst, renderGrid = false)
+                    }
+                }
+
+                // Parse and display the rest of the cached list off the UI thread.
                 val cached = repository.loadCached(this, currentPlaylistUrl)
                 if (cached.isNotEmpty()) runOnUiThread {
                     channels = cached
                     activeView = "ALL"
                     status.text = "Ready • ${cached.size} saved channels • Updating…"
                     currentStatusText = status.text.toString()
-                    // Start the first cached stream before doing the channel-grid work.
                     if (!initialAutoplayStarted && currentChannel == null) {
                         initialAutoplayStarted = true
                         cached.firstOrNull()?.let { playChannel(it, renderGrid = false) }
                     }
-                    // Let ExoPlayer begin preparing first; paint the channel grid on the next UI frame.
-                    grid.post { renderChannels() }
+                    renderChannels()
                 }
-                val updated = repository.refresh(this, currentPlaylistUrl)
+
+                // On a cold install, begin playback as soon as the first complete
+                // channel block arrives, without waiting for the entire playlist parse.
+                val updated = repository.refreshWithFirstChannel(this, currentPlaylistUrl) { first ->
+                    runOnUiThread {
+                        if (!initialAutoplayStarted && currentChannel == null) {
+                            initialAutoplayStarted = true
+                            playChannel(first, renderGrid = false)
+                        }
+                    }
+                }
                 runOnUiThread {
                     channels = updated
                     activeView = "ALL"
                     status.text = "Ready • ${updated.size} channels • Native ExoPlayer"
                     currentStatusText = status.text.toString()
                     playlistLoading = false
-                    // Cold installs start playback before the first full channel-grid render.
-                    if (!initialAutoplayStarted && currentChannel == null) {
-                        initialAutoplayStarted = true
-                        updated.firstOrNull()?.let { playChannel(it, renderGrid = false) }
-                    }
-                    grid.post { renderChannels() }
+                    renderChannels()
                 }
             } catch (e: Exception) {
                 runOnUiThread {

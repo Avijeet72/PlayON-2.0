@@ -13,6 +13,78 @@ class PlaylistRepository {
         return parse(cached.lineSequence().toList(), playlistUrl)
     }
 
+    fun loadCachedFirst(context: Context, playlistUrl: String): TvChannel? {
+        val cached = context.getSharedPreferences("playon_playlist_cache", Context.MODE_PRIVATE)
+            .getString(cacheKey(playlistUrl), null) ?: return null
+        return parse(cached.lineSequence().toList(), playlistUrl, maxChannels = 1).firstOrNull()
+    }
+
+    /**
+     * Reads the playlist incrementally. As soon as the first channel block is complete,
+     * it is parsed and delivered so playback can start while the remaining playlist is read.
+     */
+    fun refreshWithFirstChannel(
+        context: Context,
+        playlistUrl: String,
+        onFirstChannel: (TvChannel) -> Unit
+    ): List<TvChannel> {
+        val connection = (URL(playlistUrl).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8_000
+            readTimeout = 20_000
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "PlayON-Android/2.0")
+            setRequestProperty("Accept", "*/*")
+            instanceFollowRedirects = true
+        }
+        val allText = StringBuilder()
+        val firstChannelLines = mutableListOf<String>()
+        var foundFirstExtinf = false
+        var firstChannelDelivered = false
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) error("Playlist server returned HTTP $status")
+            connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                while (true) {
+                    val raw = reader.readLine() ?: break
+                    allText.append(raw).append('\n')
+                    val line = raw.trim().removePrefix("\uFEFF")
+                    if (line.startsWith("#EXTINF", true)) {
+                        if (foundFirstExtinf && !firstChannelDelivered) {
+                            val firstPlayable = parse(firstChannelLines, playlistUrl, maxChannels = 1).firstOrNull()
+                            if (firstPlayable != null) {
+                                onFirstChannel(firstPlayable)
+                                firstChannelDelivered = true
+                                firstChannelLines.clear()
+                            } else {
+                                // Skip an empty/dead first entry and inspect the next channel.
+                                firstChannelLines.clear()
+                                firstChannelLines += raw
+                            }
+                        }
+                        foundFirstExtinf = true
+                    }
+                    if (!firstChannelDelivered) firstChannelLines += raw
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+
+        if (!firstChannelDelivered) {
+            parse(firstChannelLines, playlistUrl, maxChannels = 1).firstOrNull()?.let(onFirstChannel)
+        }
+
+        val text = allText.toString()
+        if (text.isBlank()) error("Playlist is empty")
+        val saved = context.getSharedPreferences("playon_playlist_cache", Context.MODE_PRIVATE)
+            .edit().putString(cacheKey(playlistUrl), text).commit()
+        if (!saved) error("Could not save playlist cache")
+
+        val parsed = parse(text.lineSequence().toList(), playlistUrl)
+        if (parsed.isEmpty()) error("Playlist contains no playable channels")
+        return parsed
+    }
+
     fun refresh(context: Context?, playlistUrl: String): List<TvChannel> {
         val connection = (URL(playlistUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8_000
@@ -39,7 +111,7 @@ class PlaylistRepository {
 
     private fun cacheKey(url: String) = "playlist_${url.hashCode()}"
 
-    private fun parse(lines: List<String>, playlistUrl: String): List<TvChannel> {
+    private fun parse(lines: List<String>, playlistUrl: String, maxChannels: Int? = null): List<TvChannel> {
         val channels = mutableListOf<TvChannel>()
         var name = ""
         var logo: String? = null
@@ -74,6 +146,7 @@ class PlaylistRepository {
             when {
                 line.startsWith("#EXTINF", true) -> {
                     finishChannel()
+                    if (maxChannels != null && channels.size >= maxChannels) break
                     name = line.substringAfterLast(',', "").trim().ifBlank { attribute(line, "tvg-name") ?: "Unknown channel" }
                     logo = attribute(line, "tvg-logo")
                     group = attribute(line, "group-title") ?: "All channels"
