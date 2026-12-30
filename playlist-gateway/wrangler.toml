@@ -1,0 +1,8 @@
+name = "playon-playlist-gateway"
+main = "index.js"
+compatibility_date = "2026-12-25"
+
+[vars]
+GITHUB_OWNER = "Avijeet72"
+GITHUB_REPO = "my-playlist"
+GITHUB_REF = "main"
