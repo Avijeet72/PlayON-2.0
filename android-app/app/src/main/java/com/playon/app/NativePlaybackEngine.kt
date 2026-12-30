@@ -159,6 +159,9 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
                     Player.STATE_BUFFERING -> {
+                        // A buffering episode breaks the continuous-stability window.
+                        // Do not raise quality immediately after a short stall.
+                        stablePlaybackSinceMs = 0L
                         onStatus("Buffering • " + sourceLabel())
                         scheduleWatchdog(if (hasReachedReady) STALL_TIMEOUT_MS else STARTUP_TIMEOUT_MS)
                     }
@@ -180,8 +183,13 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
                         handler.postDelayed(firstFrameWatchdog, FIRST_FRAME_TIMEOUT_MS)
                     }
                     onStatus("Playing • " + (activeChannel?.name ?: "Live TV") + " • " + sourceLabel())
-                } else if (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
-                    scheduleWatchdog(if (hasReachedReady) STALL_TIMEOUT_MS else STARTUP_TIMEOUT_MS)
+                } else {
+                    // Pause, rebuffer, or any interruption resets the quality ramp.
+                    // Quality can rise again only after playback is continuously stable.
+                    stablePlaybackSinceMs = 0L
+                    if (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) {
+                        scheduleWatchdog(if (hasReachedReady) STALL_TIMEOUT_MS else STARTUP_TIMEOUT_MS)
+                    }
                 }
             }
             override fun onPlayerError(error: PlaybackException) {
