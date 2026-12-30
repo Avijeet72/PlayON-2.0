@@ -24,9 +24,15 @@ class ChannelAdapter(
     private var items: List<TvChannel> = emptyList()
     private var activeName: String? = null
     private var favouriteNames: Set<String> = emptySet()
+    private var tvMode = false
     private val imageExecutor = Executors.newFixedThreadPool(2)
     private val imageCache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 1024 / 8).toInt()) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
+    }
+
+    fun setTvMode(enabled: Boolean) {
+        tvMode = enabled
+        notifyDataSetChanged()
     }
 
     fun submit(channels: List<TvChannel>, active: String?, favourites: Set<String>) {
@@ -45,10 +51,11 @@ class ChannelAdapter(
             gravity = Gravity.CENTER
             setPadding(dp(7), dp(6), dp(7), dp(7))
             isFocusable = true
+            isFocusableInTouchMode = false
             isClickable = true
             layoutParams = RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(150)
-            ).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) }
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(if (tvMode) 190 else 150)
+            ).apply { setMargins(dp(if (tvMode) 9 else 5), dp(if (tvMode) 9 else 5), dp(if (tvMode) 9 else 5), dp(if (tvMode) 9 else 5)) }
         }
         val topRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -106,15 +113,30 @@ class ChannelAdapter(
         val channel = items[position]
         val active = channel.name == activeName
         val favourite = channel.name in favouriteNames
+        holder.itemView.layoutParams = (holder.itemView.layoutParams ?: RecyclerView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(if (tvMode) 190 else 150)
+        )).apply { height = dp(if (tvMode) 190 else 150) }
         holder.itemView.background = rounded(
             if (active) Color.rgb(8, 48, 53) else Color.rgb(15, 21, 34),
             18,
             if (active) Color.rgb(52, 222, 207) else Color.rgb(48, 61, 82)
         )
+        holder.itemView.setOnFocusChangeListener { view, focused ->
+            view.animate().scaleX(if (focused && tvMode) 1.045f else 1f)
+                .scaleY(if (focused && tvMode) 1.045f else 1f).setDuration(120).start()
+            view.background = rounded(
+                if (focused || active) Color.rgb(8, 48, 53) else Color.rgb(15, 21, 34),
+                18,
+                if (focused) Color.rgb(255, 196, 0)
+                else if (active) Color.rgb(52, 222, 207)
+                else Color.rgb(48, 61, 82)
+            )
+        }
         holder.heart.text = if (favourite) "♥" else "♡"
         holder.liveStatus.text = if (active) "● NOW PLAYING" else "● CHANNEL"
         holder.liveStatus.setTextColor(if (active) Color.rgb(87, 232, 192) else Color.rgb(151, 164, 181))
         holder.name.text = "${position + 1}. ${channel.name}"
+        holder.name.textSize = if (tvMode) 15f else 12f
         holder.name.includeFontPadding = false
         bindLogo(holder.logo, channel.logoUrl)
         holder.name.setTextColor(if (active) Color.rgb(151, 239, 219) else Color.rgb(239, 247, 250))

@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private var activeView = "ALL"
     private var currentPlaylistUrl = PLAYLIST_URL
     private var tvMode = false
+    private var displayMode = "AUTO"
     private var currentStatusText = "Connecting to PlayON playlist…"
     private var fullscreen = false
     @Volatile private var playlistLoading = false
@@ -78,6 +79,13 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = bg
         window.navigationBarColor = bg
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        displayMode = getPreferences(MODE_PRIVATE).getString("display_mode", "AUTO") ?: "AUTO"
+        tvMode = when (displayMode) {
+            "TV" -> true
+            "MOBILE" -> false
+            else -> isTelevisionDevice()
+        }
+        applySystemUiForDisplayMode()
 
         // Fixed shell: only the RecyclerView below is allowed to scroll.
         rootContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
@@ -256,8 +264,8 @@ class MainActivity : ComponentActivity() {
         search.visibility = View.GONE
 
         grid = RecyclerView(this).apply {
-            // Three compact columns on phones; four on larger screens.
-            layoutManager = GridLayoutManager(this@MainActivity, if (resources.configuration.smallestScreenWidthDp >= 600) 4 else 3)
+            // TV uses a wider grid; phones retain the compact touch layout.
+            layoutManager = GridLayoutManager(this@MainActivity, channelColumnCount())
             setHasFixedSize(true)
             itemAnimator = null
             isNestedScrollingEnabled = false
@@ -265,6 +273,7 @@ class MainActivity : ComponentActivity() {
         channelAdapter = ChannelAdapter(::playChannel) { channel ->
             toggleFavourite(channel)
         }
+        channelAdapter.setTvMode(tvMode)
         grid.adapter = channelAdapter
         pageContainer.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -412,6 +421,9 @@ class MainActivity : ComponentActivity() {
         }.toList()
         countBadge.text = filtered.size.toString() + " CHANNELS"
         channelAdapter.submit(filtered, currentChannel?.name, favourites)
+        if (tvMode) grid.post {
+            if (!grid.hasFocus()) grid.getChildAt(0)?.requestFocus()
+        }
     }
 
     private fun channelCard(channel: TvChannel): View {
@@ -601,7 +613,7 @@ class MainActivity : ComponentActivity() {
         item("Favourites", "Your saved channels", "♡") { activeView="FAVOURITES"; category="ALL"; renderChannels() }
         item("My Playlists", "Manage playlist collections", "▤") { showMyPlaylists() }
         item("Refresh Playlist", "Reload channel list", "↻") { loadPlaylist() }
-        item("TV Mode", "Immersive viewing mode", "▣") { toggleTvMode() }
+        item("Display Mode", "Automatic, Mobile or Android TV layout", "▣") { showDisplayModeDialog() }
         item("PlayON Remote", "Remote and keyboard help", "⌘") { showRemoteHelp() }
         item("Stream Monitor", "Playback and source diagnostics", "◉") { showStreamMonitor() }
         item("Settings", "Player and app preferences", "⚙") { showSettings() }
@@ -842,16 +854,65 @@ class MainActivity : ComponentActivity() {
             .apply { window?.setBackgroundDrawableResource(android.R.color.transparent) }
     }
 
-    private fun toggleTvMode() {
-        tvMode = !tvMode
-        window.decorView.systemUiVisibility = if (tvMode) View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY else View.SYSTEM_UI_FLAG_VISIBLE
-        Toast.makeText(this, if (tvMode) "TV Mode on" else "TV Mode off", Toast.LENGTH_SHORT).show()
+    private fun isTelevisionDevice(): Boolean {
+        val leanback = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+        val uiMode = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK
+        return leanback || uiMode == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+    }
+
+    private fun channelColumnCount(): Int {
+        if (tvMode) return if (resources.configuration.screenWidthDp >= 1200) 6 else 5
+        return if (resources.configuration.smallestScreenWidthDp >= 600) 4 else 3
+    }
+
+    private fun applySystemUiForDisplayMode() {
+        window.decorView.systemUiVisibility = if (tvMode) {
+            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        } else {
+            View.SYSTEM_UI_FLAG_VISIBLE
+        }
+    }
+
+    private fun applyDisplayMode(mode: String) {
+        displayMode = mode
+        tvMode = when (mode) {
+            "TV" -> true
+            "MOBILE" -> false
+            else -> isTelevisionDevice()
+        }
+        getPreferences(MODE_PRIVATE).edit().putString("display_mode", mode).apply()
+        applySystemUiForDisplayMode()
+        if (::grid.isInitialized) {
+            (grid.layoutManager as? GridLayoutManager)?.spanCount = channelColumnCount()
+            if (::channelAdapter.isInitialized) channelAdapter.setTvMode(tvMode)
+            grid.requestLayout()
+            if (tvMode && grid.childCount == 0) grid.post { grid.getChildAt(0)?.requestFocus() }
+        }
+        Toast.makeText(this, when (mode) {
+            "AUTO" -> if (tvMode) "Auto mode: Android TV layout" else "Auto mode: Mobile layout"
+            "TV" -> "TV Mode enabled"
+            else -> "Mobile Mode enabled"
+        }, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showDisplayModeDialog() {
+        val current = displayMode
+        val options = arrayOf("Auto detect device", "Mobile Mode", "TV Mode")
+        val selected = when (current) { "MOBILE" -> 1; "TV" -> 2; else -> 0 }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Choose PlayON display mode")
+            .setSingleChoiceItems(options, selected) { dialog, which ->
+                applyDisplayMode(when (which) { 1 -> "MOBILE"; 2 -> "TV"; else -> "AUTO" })
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showRemoteHelp() {
         android.app.AlertDialog.Builder(this).setTitle("PlayON Remote")
             .setMessage("Use D-pad to move between channel cards and OK/Enter to play the focused channel. Back exits fullscreen.")
-            .setPositiveButton("Enable TV Mode") { _, _ -> if (!tvMode) toggleTvMode() }
+            .setPositiveButton("Enable TV Mode") { _, _ -> applyDisplayMode("TV") }
             .setNegativeButton("Close", null).show()
     }
     private fun playbackReady(): Boolean = ::playback.isInitialized && playback.isPlaying()
@@ -876,8 +937,9 @@ class MainActivity : ComponentActivity() {
     private fun toggleFullscreen() {
         if (!::rootContainer.isInitialized || !::pageContainer.isInitialized || !::playerStage.isInitialized) return
         if (!fullscreen) {
-            // Fullscreen is landscape and contains only the native video stage.
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            // Phones switch to landscape; Android TV keeps its native orientation.
+            requestedOrientation = if (tvMode) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             pageContainer.removeView(playerStage)
             pageContainer.visibility = View.GONE
             rootContainer.addView(playerStage, LinearLayout.LayoutParams(-1, -1))
@@ -890,7 +952,8 @@ class MainActivity : ComponentActivity() {
             pageContainer.visibility = View.VISIBLE
             fullscreen = false
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            requestedOrientation = if (tvMode) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
 
