@@ -272,7 +272,13 @@ class MainActivity : ComponentActivity() {
         updater = PlayOnUpdater(this, io)
         updater.register()
         favourites.addAll(getPreferences(MODE_PRIVATE).getStringSet("favourites", emptySet()) ?: emptySet())
-        currentPlaylistUrl = getPreferences(MODE_PRIVATE).getString("playlist_url", PLAYLIST_URL) ?: PLAYLIST_URL
+        val storedPlaylistUrl = getPreferences(MODE_PRIVATE).getString("playlist_url", PLAYLIST_URL) ?: PLAYLIST_URL
+        // Migrate older installs away from direct public code-host playlist URLs.
+        currentPlaylistUrl = if (storedPlaylistUrl.contains("github.com", true) ||
+            storedPlaylistUrl.contains("githubusercontent.com", true)) PLAYLIST_URL else storedPlaylistUrl
+        if (currentPlaylistUrl != storedPlaylistUrl) {
+            getPreferences(MODE_PRIVATE).edit().putString("playlist_url", currentPlaylistUrl).apply()
+        }
         playback = NativePlaybackEngine(this, playerView) { message ->
             runOnUiThread {
                 if (::status.isInitialized) updatePlaybackStatus(message)
