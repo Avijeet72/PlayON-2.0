@@ -16,7 +16,7 @@ import androidx.recyclerview.widget.RecyclerView
 import java.net.URL
 import java.util.concurrent.Executors
 
-/** Compact three-column channel cards with reduced logo size and recycled views. */
+/** Polished channel cards with the existing click, favourite and logo-loading behaviour. */
 class ChannelAdapter(
     private val onChannelClick: (TvChannel) -> Unit,
     private val onFavouriteClick: (TvChannel) -> Unit
@@ -43,45 +43,51 @@ class ChannelAdapter(
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(5))
+            setPadding(dp(7), dp(6), dp(7), dp(7))
             isFocusable = true
             isClickable = true
             layoutParams = RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(142)
-            ).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(150)
+            ).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) }
         }
         val topRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, dp(23))
+            layoutParams = LinearLayout.LayoutParams(-1, dp(25))
         }
         val liveStatus = TextView(context).apply {
             textSize = 10f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
+            setPadding(dp(7), 0, dp(7), 0)
+            background = rounded(Color.rgb(18, 42, 48), 9, Color.rgb(31, 91, 94))
+            layoutParams = LinearLayout.LayoutParams(0, dp(22), 1f)
         }
         val heart = TextView(context).apply {
             gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
-            textSize = 21f
-            setTextColor(Color.rgb(245, 75, 111))
-            layoutParams = LinearLayout.LayoutParams(dp(28), -1)
+            textSize = 20f
+            setTextColor(Color.rgb(245, 105, 137))
+            layoutParams = LinearLayout.LayoutParams(dp(34), -1)
         }
         topRow.addView(liveStatus)
         topRow.addView(heart)
         val logo = ImageView(context).apply {
             setImageResource(R.drawable.playon_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(2), dp(2), dp(2), dp(2))
-            layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = rounded(Color.rgb(5, 20, 29), 13, Color.rgb(40, 76, 91))
+            layoutParams = LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+                topMargin = dp(5)
+                bottomMargin = dp(3)
+            }
         }
         val name = TextView(context).apply {
             gravity = Gravity.CENTER
-            textSize = 11f
+            textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(239, 247, 250))
             maxLines = 2
-            layoutParams = LinearLayout.LayoutParams(-1, dp(34))
+            layoutParams = LinearLayout.LayoutParams(-1, dp(36))
         }
         val playing = TextView(context).apply {
             textSize = 8f
@@ -101,14 +107,15 @@ class ChannelAdapter(
         val active = channel.name == activeName
         val favourite = channel.name in favouriteNames
         holder.itemView.background = rounded(
-            if (active) Color.rgb(8, 57, 61) else Color.rgb(13, 18, 30),
-            17,
-            if (active) Color.rgb(52, 222, 207) else Color.rgb(43, 51, 68)
+            if (active) Color.rgb(8, 48, 53) else Color.rgb(15, 21, 34),
+            18,
+            if (active) Color.rgb(52, 222, 207) else Color.rgb(48, 61, 82)
         )
         holder.heart.text = if (favourite) "♥" else "♡"
-        holder.liveStatus.text = if (active) "● Live" else "○ Off"
-        holder.liveStatus.setTextColor(if (active) Color.rgb(38, 190, 143) else Color.rgb(115, 128, 147))
+        holder.liveStatus.text = if (active) "● NOW PLAYING" else "● CHANNEL"
+        holder.liveStatus.setTextColor(if (active) Color.rgb(87, 232, 192) else Color.rgb(151, 164, 181))
         holder.name.text = "${position + 1}. ${channel.name}"
+        holder.name.includeFontPadding = false
         bindLogo(holder.logo, channel.logoUrl)
         holder.name.setTextColor(if (active) Color.rgb(151, 239, 219) else Color.rgb(239, 247, 250))
         holder.playing.visibility = View.GONE
