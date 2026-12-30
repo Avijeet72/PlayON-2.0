@@ -70,9 +70,6 @@ const DEFAULT_SERVERS = [
     }
 ];
 
-const PROXY_URL =
-    "https://playon-custom-stream-proxy.playon2.workers.dev/";
-
 const STORAGE_KEY = "playon_servers_v1";
 const FILE_DB_NAME = "playon_local_playlists";
 const FILE_DB_VERSION = 2;
@@ -491,7 +488,7 @@ function getEnabledCachedPlaylistURL(server, cached) {
     if (typeof cachedURL !== "string" || !cachedURL) return null;
 
     return getServerPlaylistUrls(server).find(sourceURL =>
-        sourceURL === cachedURL || getProxyURL(sourceURL) === cachedURL
+        sourceURL === cachedURL
     ) || null;
 }
 
@@ -1290,16 +1287,6 @@ function prefetchNextChannelManifest(currentIndex) {
    LOAD SERVER
 ========================================== */
 
-function isSkyM3U(server, url = server.url) {
-    return server.type !== "file" &&
-        typeof url === "string" &&
-        url.includes("go.skym3u.dev");
-}
-
-function getProxyURL(url) {
-    return PROXY_URL + "?url=" + encodeURIComponent(url);
-}
-
 async function loadOneServer(server, activate = false, silent = false) {
     const row = [...document.querySelectorAll(".server-item")]
         .find(item => item.dataset.serverId === server.id);
@@ -1348,9 +1335,7 @@ async function loadOneServer(server, activate = false, silent = false) {
             // Try enabled playlist URLs in their listed order. A URL is accepted
             // only when it returns a valid M3U containing playable channel entries.
             for (const sourceURL of sources) {
-                const requestURL = isSkyM3U(server, sourceURL)
-                    ? getProxyURL(sourceURL)
-                    : sourceURL;
+                const requestURL = sourceURL;
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), 5000);
 
