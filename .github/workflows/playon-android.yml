@@ -2,6 +2,17 @@ name: Build PlayON Native Android App
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish a signed public release after verifying all release prerequisites"
+        required: true
+        type: boolean
+        default: false
+      preflight_only:
+        description: "Safely test signing secrets and production Worker without publishing a release"
+        required: true
+        type: boolean
+        default: false
   push:
     branches: [android-app-dev, android-ui-redesign-dev, feature/android-ui-plus-cache-fallback-20261229, fix/android-channel-dedupe-20261229, feature/android-inapp-updater-20261229, fix/android-auto-build-updater-20261230]
     paths:
@@ -41,34 +52,6 @@ jobs:
           name: PlayON-Android-release-unsigned
           path: android-app/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
-      - name: Sign optimized release APK for device installation
-        working-directory: android-app
-        run: |
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          KEYSTORE="$RUNNER_TEMP/playon-release.keystore"
-          keytool -genkeypair -v \
-            -keystore "$KEYSTORE" \
-            -storepass android \
-            -alias playon \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=PlayON, OU=Android, O=PlayON, L=Vadodara, ST=Gujarat, C=IN"
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks "$KEYSTORE" \
-            --ks-key-alias playon \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --out app/build/outputs/apk/release/app-release.apk \
-            app/build/outputs/apk/release/app-release-unsigned.apk
-          "$BUILD_TOOLS/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
-      - name: Upload installable lightweight release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: PlayON-Android-Lite
-          path: android-app/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
       - name: Upload debug APK for diagnostics
         uses: actions/upload-artifact@v4
         with:
@@ -76,10 +59,10 @@ jobs:
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-  publish-release:
-    name: Publish public Android Release
+  release-preflight:
+    name: Safe release preflight (no publication)
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/android-inapp-updater-20261229'
+    if: (github.event_name == 'pull_request' && github.head_ref == 'fix/release-failsafe-clean2-20261230') || (github.event_name == 'workflow_dispatch' && inputs.preflight_only == true && inputs.publish_release == false && (github.ref == 'refs/heads/fix/release-failsafe-clean2-20261230' || github.ref == 'refs/heads/feature/android-inapp-updater-20261229'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -90,7 +73,89 @@ jobs:
           java-version: "17"
       - uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools build-tools;36.0.0"
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0 cmdline-tools;latest"
+      - name: Download unsigned release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: PlayON-Android-release-unsigned
+          path: release-apk
+      - name: Verify permanent signing secrets and sign a temporary test APK
+        env:
+          PLAYON_KEYSTORE_BASE64: ${{ secrets.PLAYON_KEYSTORE_BASE64 }}
+          PLAYON_KEYSTORE_PASSWORD: ${{ secrets.PLAYON_KEYSTORE_PASSWORD }}
+          PLAYON_KEY_ALIAS: ${{ secrets.PLAYON_KEY_ALIAS }}
+          PLAYON_KEY_PASSWORD: ${{ secrets.PLAYON_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$PLAYON_KEYSTORE_BASE64" || { echo "Missing PLAYON_KEYSTORE_BASE64 repository secret"; exit 1; }
+          test -n "$PLAYON_KEYSTORE_PASSWORD" || { echo "Missing PLAYON_KEYSTORE_PASSWORD repository secret"; exit 1; }
+          test -n "$PLAYON_KEY_ALIAS" || { echo "Missing PLAYON_KEY_ALIAS repository secret"; exit 1; }
+          test -n "$PLAYON_KEY_PASSWORD" || { echo "Missing PLAYON_KEY_PASSWORD repository secret"; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/playon-release-preflight.keystore"
+          printf '%s' "$PLAYON_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          APK="release-apk/preflight-test.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias "$PLAYON_KEY_ALIAS" \
+            --ks-pass "pass:$PLAYON_KEYSTORE_PASSWORD" \
+            --key-pass "pass:$PLAYON_KEY_PASSWORD" \
+            --out "$APK" \
+            release-apk/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+      - name: Verify temporary signed APK identity and current release certificate continuity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK="release-apk/preflight-test.apk"
+          APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          test "$("$APK_ANALYZER" manifest application-id "$APK")" = "com.playon.app"
+          LATEST_TAG="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
+          test -n "$LATEST_TAG"
+          mkdir -p previous-release
+          gh release download "$LATEST_TAG" --pattern "PlayON-Android-Lite.apk" --dir previous-release
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs previous-release/PlayON-Android-Lite.apk
+          OLD_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs previous-release/PlayON-Android-Lite.apk | grep -i 'certificate SHA-256 digest' | head -1 | sed 's/.*: *//' | tr '[:upper:]' '[:lower:]')"
+          NEW_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | grep -i 'certificate SHA-256 digest' | head -1 | sed 's/.*: *//' | tr '[:upper:]' '[:lower:]')"
+          test -n "$OLD_CERT" && test "$OLD_CERT" = "$NEW_CERT" || {
+            echo "Preflight failed: signing certificate does not match the published app"
+            exit 1
+          }
+      - name: Verify production Worker metadata and APK delivery without publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          LATEST_TAG="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
+          test -n "$LATEST_TAG"
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            "https://playon2remote.playon2.workers.dev/api/app-release" -o worker-current.json
+          jq -e --arg tag "$LATEST_TAG" '(.tag_name == $tag) and ((.assets | length) > 0) and (.assets[0].browser_download_url | contains("/api/app-release.apk"))' worker-current.json
+          mkdir -p worker-preflight
+          gh release download "$LATEST_TAG" --pattern "PlayON-Android-Lite.apk" --dir worker-preflight
+          curl --fail --location --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            "https://playon2remote.playon2.workers.dev/api/app-release.apk" -o worker-current.apk
+          cmp worker-preflight/PlayON-Android-Lite.apk worker-current.apk
+      - name: Confirm safe preflight completed
+        run: echo "Signing secrets, certificate continuity, and production Worker delivery passed. No release was created or published."
+
+  publish-release:
+    name: Publish public Android Release
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && github.ref == 'refs/heads/feature/android-inapp-updater-20261229'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;36.0.0 cmdline-tools;latest"
       - name: Download unsigned release APK
         uses: actions/download-artifact@v4
         with:
@@ -118,34 +183,140 @@ jobs:
             --out "$APK" \
             release-apk/app-release-unsigned.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-      - name: Publish or update GitHub Release with build metadata
-        id: publish
+      - name: Verify signed APK certificate and package identity
+        run: |
+          set -euo pipefail
+          APK="release-apk/PlayON-Android-Lite.apk"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          test "$("$APK_ANALYZER" manifest application-id "$APK")" = "com.playon.app"
+          test "$("$APK_ANALYZER" manifest version-code "$APK")" = "$(grep -oP 'versionCode = \\K[0-9]+' android-app/app/build.gradle.kts)"
+          test "$("$APK_ANALYZER" manifest version-name "$APK")" = "$(grep -oP 'versionName = "\K[^"]+' android-app/app/build.gradle.kts)"
+      - name: Upload permanently signed release APK for verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlayON-Android-Lite-permanent-signed
+          path: release-apk/PlayON-Android-Lite.apk
+          if-no-files-found: error
+
+      - name: Validate signed APK and release version before publication
+        id: validate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          APK="release-apk/PlayON-Android-Lite.apk"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           APP_VERSION="$(grep -oP 'versionName = "\K[^"]+' android-app/app/build.gradle.kts)"
           APP_VERSION_CODE="$(grep -oP 'versionCode = \K[0-9]+' android-app/app/build.gradle.kts)"
           RELEASE_TAG="v$APP_VERSION"
-          NOTES="PlayON-Build-Code: $APP_VERSION_CODE"
+          test -s "$APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          test "$("$APK_ANALYZER" manifest application-id "$APK")" = "com.playon.app"
+          test "$("$APK_ANALYZER" manifest version-code "$APK")" = "$APP_VERSION_CODE"
+          test "$("$APK_ANALYZER" manifest version-name "$APK")" = "$APP_VERSION"
+
+          LATEST_TAG="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
+          test -n "$LATEST_TAG"
+          LATEST_NOTES="$(gh release view "$LATEST_TAG" --json body --jq .body)"
+          LATEST_BUILD_CODE="$(printf '%s\n' "$LATEST_NOTES" | grep -oP '(?im)^PlayON-Build-Code:\s*\K[0-9]+' | head -1)"
+          test -n "$LATEST_BUILD_CODE"
+          test "$APP_VERSION_CODE" -gt "$LATEST_BUILD_CODE" || {
+            echo "Refusing release: versionCode $APP_VERSION_CODE is not newer than $LATEST_BUILD_CODE"
+            exit 1
+          }
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" release-apk/PlayON-Android-Lite.apk --clobber
-            gh release edit "$RELEASE_TAG" --notes "$NOTES"
-          else
-            gh release create "$RELEASE_TAG" release-apk/PlayON-Android-Lite.apk \
-              --title "PlayON Android $RELEASE_TAG" \
-              --notes "$NOTES"
+            echo "Refusing to overwrite existing release $RELEASE_TAG"
+            exit 1
           fi
+
+          mkdir -p previous-release
+          gh release download "$LATEST_TAG" --pattern "PlayON-Android-Lite.apk" --dir previous-release
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs previous-release/PlayON-Android-Lite.apk
+          OLD_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs previous-release/PlayON-Android-Lite.apk | grep -i 'certificate SHA-256 digest' | head -1 | sed 's/.*: *//' | tr '[:upper:]' '[:lower:]')"
+          NEW_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | grep -i 'certificate SHA-256 digest' | head -1 | sed 's/.*: *//' | tr '[:upper:]' '[:lower:]')"
+          test -n "$OLD_CERT" && test "$OLD_CERT" = "$NEW_CERT" || {
+            echo "Refusing release: APK signing certificate does not match the currently published app"
+            exit 1
+          }
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
           echo "app_version_code=$APP_VERSION_CODE" >> "$GITHUB_OUTPUT"
-      - name: Advance versionCode for the next published build
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Create unpublished draft release
         env:
           GH_TOKEN: ${{ github.token }}
-          APP_VERSION_CODE: ${{ steps.publish.outputs.app_version_code }}
+          RELEASE_TAG: ${{ steps.validate.outputs.release_tag }}
+          APP_VERSION_CODE: ${{ steps.validate.outputs.app_version_code }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" release-apk/PlayON-Android-Lite.apk \
+            --draft \
+            --title "PlayON Android $RELEASE_TAG" \
+            --notes "PlayON-Build-Code: $APP_VERSION_CODE"
+
+      - name: Verify uploaded draft APK byte-for-byte
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.validate.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p draft-verify
+          gh release download "$RELEASE_TAG" --pattern "PlayON-Android-Lite.apk" --dir draft-verify
+          cmp release-apk/PlayON-Android-Lite.apk draft-verify/PlayON-Android-Lite.apk
+
+      - name: Preflight production Worker against the current published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          LATEST_TAG="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
+          test -n "$LATEST_TAG"
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            "https://playon2remote.playon2.workers.dev/api/app-release" -o worker-current.json
+          jq -e --arg tag "$LATEST_TAG" '(.tag_name == $tag) and ((.assets | length) > 0) and (.assets[0].browser_download_url | contains("/api/app-release.apk"))' worker-current.json
+          mkdir -p worker-preflight
+          gh release download "$LATEST_TAG" --pattern "PlayON-Android-Lite.apk" --dir worker-preflight
+          curl --fail --location --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            "https://playon2remote.playon2.workers.dev/api/app-release.apk" -o worker-current.apk
+          cmp worker-preflight/PlayON-Android-Lite.apk worker-current.apk
+
+      - name: Publish verified release as the final activation step
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.validate.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          gh release edit "$RELEASE_TAG" --draft=false
+
+      - name: Verify PlayON update service serves the published APK
+        env:
+          RELEASE_TAG: ${{ steps.validate.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            "https://playon2remote.playon2.workers.dev/api/app-release" -o update.json
+          jq -e '(.tag_name == env.RELEASE_TAG) and ((.assets | length) > 0) and (.assets[0].browser_download_url | contains("/api/app-release.apk"))' update.json
+          curl --fail --location --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            "https://playon2remote.playon2.workers.dev/api/app-release.apk" -o worker-release.apk
+          cmp release-apk/PlayON-Android-Lite.apk worker-release.apk
+
+      - name: Advance versionCode and versionName for the next build
+        env:
+          APP_VERSION: ${{ steps.validate.outputs.app_version }}
+          APP_VERSION_CODE: ${{ steps.validate.outputs.app_version_code }}
           TARGET_BRANCH: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
           NEXT_VERSION_CODE=$((APP_VERSION_CODE + 1))
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$APP_VERSION"
+          NEXT_VERSION_NAME="$MAJOR.$MINOR.$((PATCH + 1))"
           sed -i -E "s/versionCode = [0-9]+/versionCode = $NEXT_VERSION_CODE/" android-app/app/build.gradle.kts
+          sed -i -E "s/versionName = \"[0-9]+\.[0-9]+\.[0-9]+\"/versionName = \"$NEXT_VERSION_NAME\"/" android-app/app/build.gradle.kts
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add android-app/app/build.gradle.kts
-          git commit -m "chore: prepare next PlayON build code [skip ci]"
+          git commit -m "chore: prepare next PlayON release $NEXT_VERSION_NAME [skip ci]"
           git push origin "HEAD:$TARGET_BRANCH"
