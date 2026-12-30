@@ -57,7 +57,7 @@ jobs:
   publish-release:
     name: Publish public Android Release
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && github.ref == 'refs/heads/feature/android-inapp-updater-20261229'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -179,6 +179,22 @@ jobs:
           mkdir -p draft-verify
           gh release download "$RELEASE_TAG" --pattern "PlayON-Android-Lite.apk" --dir draft-verify
           cmp release-apk/PlayON-Android-Lite.apk draft-verify/PlayON-Android-Lite.apk
+
+      - name: Preflight production Worker against the current published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          LATEST_TAG="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
+          test -n "$LATEST_TAG"
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            "https://playon2remote.playon2.workers.dev/api/app-release" -o worker-current.json
+          jq -e --arg tag "$LATEST_TAG" '(.tag_name == $tag) and ((.assets | length) > 0) and (.assets[0].browser_download_url | contains("/api/app-release.apk"))' worker-current.json
+          mkdir -p worker-preflight
+          gh release download "$LATEST_TAG" --pattern "PlayON-Android-Lite.apk" --dir worker-preflight
+          curl --fail --location --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            "https://playon2remote.playon2.workers.dev/api/app-release.apk" -o worker-current.apk
+          cmp worker-preflight/PlayON-Android-Lite.apk worker-current.apk
 
       - name: Publish verified release as the final activation step
         env:
