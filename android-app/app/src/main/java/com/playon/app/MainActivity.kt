@@ -367,15 +367,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updatePlaybackStatus(message: String) {
-        // Show the actual provider beside the numbered source without changing
-        // playback selection, fallback order, or the existing server colour rules.
-        val provider = if (::playback.isInitialized) {
-            playback.currentSourceProvider().takeIf { it.isNotBlank() && !it.equals("Unknown", true) }
-        } else null
-        val displayMessage = if (provider != null && !message.contains(provider, ignoreCase = true)) {
-            "$message • $provider"
-        } else message
-        status.text = displayMessage
+        // Keep the numbered server identity separate from the stream/provider name.
+        status.text = message
         // Give every fallback server a stable, distinct visual identity.
         val serverNumber = Regex("Server\\s+(\\d+)", RegexOption.IGNORE_CASE)
             .find(message)?.groupValues?.getOrNull(1)?.toIntOrNull()
