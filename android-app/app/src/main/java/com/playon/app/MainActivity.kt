@@ -359,28 +359,29 @@ class MainActivity : ComponentActivity() {
                 if (cached.isNotEmpty()) runOnUiThread {
                     channels = cached
                     activeView = "ALL"
-                    renderChannels()
                     status.text = "Ready • ${cached.size} saved channels • Updating…"
                     currentStatusText = status.text.toString()
-                    // Start from the locally cached list immediately; remote refresh continues in background.
+                    // Start the first cached stream before doing the channel-grid work.
                     if (!initialAutoplayStarted && currentChannel == null) {
                         initialAutoplayStarted = true
-                        cached.firstOrNull()?.let { playChannel(it) }
+                        cached.firstOrNull()?.let { playChannel(it, renderGrid = false) }
                     }
+                    // Let ExoPlayer begin preparing first; paint the channel grid on the next UI frame.
+                    grid.post { renderChannels() }
                 }
                 val updated = repository.refresh(this, currentPlaylistUrl)
                 runOnUiThread {
                     channels = updated
                     activeView = "ALL"
-                    renderChannels()
                     status.text = "Ready • ${updated.size} channels • Native ExoPlayer"
                     currentStatusText = status.text.toString()
                     playlistLoading = false
-                    // Cold installs without a cache start the first channel as soon as the playlist arrives.
+                    // Cold installs start playback before the first full channel-grid render.
                     if (!initialAutoplayStarted && currentChannel == null) {
                         initialAutoplayStarted = true
-                        updated.firstOrNull()?.let { playChannel(it) }
+                        updated.firstOrNull()?.let { playChannel(it, renderGrid = false) }
                     }
+                    grid.post { renderChannels() }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -492,7 +493,7 @@ class MainActivity : ComponentActivity() {
         renderChannels()
     }
 
-    private fun playChannel(channel: TvChannel) {
+    private fun playChannel(channel: TvChannel, renderGrid: Boolean = true) {
         if (::search.isInitialized && search.visibility == View.VISIBLE) {
             search.setText("")
             search.clearFocus()
@@ -504,7 +505,7 @@ class MainActivity : ComponentActivity() {
         currentName.text = channel.name
         status.text = "Starting stream…"
         playback.play(channel)
-        renderChannels()
+        if (renderGrid) renderChannels()
     }
 
     private fun playRelative(delta: Int) {
