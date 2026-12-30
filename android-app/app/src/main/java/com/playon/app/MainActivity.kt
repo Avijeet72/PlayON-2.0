@@ -153,9 +153,14 @@ class MainActivity : ComponentActivity() {
             isClickable = false
         }
         fun navControl(symbol: String, action: () -> Unit) = button(symbol, 21, teal) { action() }.apply {
-            background = rounded(0xFF142638.toInt(), 36, 0xFF20BFD0.toInt(), 1)
+            background = rounded(0xFF142638.toInt(), 36)
             elevation = dp(4).toFloat()
             includeFontPadding = false
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                isDefaultFocusHighlightEnabled = false
+            }
+            stateListAnimator = null
+            foreground = null
             contentDescription = if (symbol == "⏮") "Previous channel" else "Next channel"
         }
         controlsOverlay.addView(navControl("⏮") { playRelative(-1); revealControls() }, LinearLayout.LayoutParams(dp(48), dp(48)))
@@ -214,8 +219,13 @@ class MainActivity : ComponentActivity() {
         sizingControls.addView(sizingButton("Fit", AspectRatioFrameLayout.RESIZE_MODE_FIT, false))
         sizingControls.addView(sizingButton("Stretch", AspectRatioFrameLayout.RESIZE_MODE_FILL, true))
         fullscreenButton = button("⛶", 19, teal) { toggleFullscreen(); revealControls() }.apply {
-            background = rounded(0xF20B1722.toInt(), 13, 0xFF35DECF.toInt(), 1)
+            background = rounded(0xF20B1722.toInt(), 13)
             elevation = dp(14).toFloat()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                isDefaultFocusHighlightEnabled = false
+            }
+            stateListAnimator = null
+            foreground = null
             contentDescription = "Toggle fullscreen"
         }
         playerStage.addView(fullscreenButton, android.widget.FrameLayout.LayoutParams(dp(44), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(9); bottomMargin = dp(9) })
@@ -506,12 +516,6 @@ class MainActivity : ComponentActivity() {
         TextView(this).apply {
             text = value; textSize = size.toFloat(); gravity = Gravity.CENTER
             setTextColor(color); isFocusable = true; isClickable = true
-            // Avoid Android's dark default focus outline around native controls.
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                isDefaultFocusHighlightEnabled = false
-            }
-            stateListAnimator = null
-            foreground = null
             setPadding(dp(6), dp(5), dp(6), dp(5))
             setOnClickListener { action() }
         }
