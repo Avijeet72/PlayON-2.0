@@ -421,6 +421,9 @@ class MainActivity : ComponentActivity() {
         }.toList()
         countBadge.text = filtered.size.toString() + " CHANNELS"
         channelAdapter.submit(filtered, currentChannel?.name, favourites)
+        if (tvMode) grid.post {
+            if (!grid.hasFocus()) grid.getChildAt(0)?.requestFocus()
+        }
     }
 
     private fun channelCard(channel: TvChannel): View {
@@ -934,8 +937,9 @@ class MainActivity : ComponentActivity() {
     private fun toggleFullscreen() {
         if (!::rootContainer.isInitialized || !::pageContainer.isInitialized || !::playerStage.isInitialized) return
         if (!fullscreen) {
-            // Fullscreen is landscape and contains only the native video stage.
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            // Phones switch to landscape; Android TV keeps its native orientation.
+            requestedOrientation = if (tvMode) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             pageContainer.removeView(playerStage)
             pageContainer.visibility = View.GONE
             rootContainer.addView(playerStage, LinearLayout.LayoutParams(-1, -1))
@@ -948,7 +952,8 @@ class MainActivity : ComponentActivity() {
             pageContainer.visibility = View.VISIBLE
             fullscreen = false
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            requestedOrientation = if (tvMode) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
 
