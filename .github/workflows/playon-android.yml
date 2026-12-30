@@ -118,34 +118,107 @@ jobs:
             --out "$APK" \
             release-apk/app-release-unsigned.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-      - name: Publish or update GitHub Release with build metadata
-        id: publish
+      - name: Validate signed APK and release version before publication
+        id: validate
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: \${{ github.token }}
         run: |
+          set -euo pipefail
+          APK="release-apk/PlayON-Android-Lite.apk"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           APP_VERSION="$(grep -oP 'versionName = "\K[^"]+' android-app/app/build.gradle.kts)"
           APP_VERSION_CODE="$(grep -oP 'versionCode = \K[0-9]+' android-app/app/build.gradle.kts)"
           RELEASE_TAG="v$APP_VERSION"
-          NOTES="PlayON-Build-Code: $APP_VERSION_CODE"
+          test -s "$APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          test "$("$APK_ANALYZER" manifest application-id "$APK")" = "com.playon.app"
+          test "$("$APK_ANALYZER" manifest version-code "$APK")" = "$APP_VERSION_CODE"
+          test "$("$APK_ANALYZER" manifest version-name "$APK")" = "$APP_VERSION"
+
+          LATEST_TAG="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
+          test -n "$LATEST_TAG"
+          LATEST_NOTES="$(gh release view "$LATEST_TAG" --json body --jq .body)"
+          LATEST_BUILD_CODE="$(printf '%s\n' "$LATEST_NOTES" | grep -oP '(?im)^PlayON-Build-Code:\s*\K[0-9]+' | head -1)"
+          test -n "$LATEST_BUILD_CODE"
+          test "$APP_VERSION_CODE" -gt "$LATEST_BUILD_CODE" || {
+            echo "Refusing release: versionCode $APP_VERSION_CODE is not newer than $LATEST_BUILD_CODE"
+            exit 1
+          }
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" release-apk/PlayON-Android-Lite.apk --clobber
-            gh release edit "$RELEASE_TAG" --notes "$NOTES"
-          else
-            gh release create "$RELEASE_TAG" release-apk/PlayON-Android-Lite.apk \
-              --title "PlayON Android $RELEASE_TAG" \
-              --notes "$NOTES"
+            echo "Refusing to overwrite existing release $RELEASE_TAG"
+            exit 1
           fi
+
+          mkdir -p previous-release
+          gh release download "$LATEST_TAG" --pattern "PlayON-Android-Lite.apk" --dir previous-release
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs previous-release/PlayON-Android-Lite.apk
+          OLD_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs previous-release/PlayON-Android-Lite.apk | grep -i 'certificate SHA-256 digest' | head -1 | sed 's/.*: *//' | tr '[:upper:]' '[:lower:]')"
+          NEW_CERT="$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | grep -i 'certificate SHA-256 digest' | head -1 | sed 's/.*: *//' | tr '[:upper:]' '[:lower:]')"
+          test -n "$OLD_CERT" && test "$OLD_CERT" = "$NEW_CERT" || {
+            echo "Refusing release: APK signing certificate does not match the currently published app"
+            exit 1
+          }
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
           echo "app_version_code=$APP_VERSION_CODE" >> "$GITHUB_OUTPUT"
-      - name: Advance versionCode for the next published build
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Create unpublished draft release
         env:
-          GH_TOKEN: ${{ github.token }}
-          APP_VERSION_CODE: ${{ steps.publish.outputs.app_version_code }}
-          TARGET_BRANCH: ${{ github.ref_name }}
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ steps.validate.outputs.release_tag }}
+          APP_VERSION_CODE: \${{ steps.validate.outputs.app_version_code }}
         run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" release-apk/PlayON-Android-Lite.apk \
+            --draft \
+            --title "PlayON Android $RELEASE_TAG" \
+            --notes "PlayON-Build-Code: $APP_VERSION_CODE"
+
+      - name: Verify uploaded draft APK byte-for-byte
+        env:
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ steps.validate.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p draft-verify
+          gh release download "$RELEASE_TAG" --pattern "PlayON-Android-Lite.apk" --dir draft-verify
+          cmp release-apk/PlayON-Android-Lite.apk draft-verify/PlayON-Android-Lite.apk
+
+      - name: Publish verified release as the final activation step
+        env:
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ steps.validate.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          gh release edit "$RELEASE_TAG" --draft=false
+
+      - name: Verify PlayON update service serves the published APK
+        env:
+          RELEASE_TAG: \${{ steps.validate.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            "https://playon2remote.playon2.workers.dev/api/app-release" -o update.json
+          jq -e '(.tag_name == env.RELEASE_TAG) and ((.assets | length) > 0) and (.assets[0].browser_download_url | contains("/api/app-release.apk"))' update.json
+          curl --fail --location --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            "https://playon2remote.playon2.workers.dev/api/app-release.apk" -o worker-release.apk
+          cmp release-apk/PlayON-Android-Lite.apk worker-release.apk
+
+      - name: Advance versionCode and versionName for the next build
+        env:
+          APP_VERSION: \${{ steps.validate.outputs.app_version }}
+          APP_VERSION_CODE: \${{ steps.validate.outputs.app_version_code }}
+          TARGET_BRANCH: \${{ github.ref_name }}
+        run: |
+          set -euo pipefail
           NEXT_VERSION_CODE=$((APP_VERSION_CODE + 1))
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$APP_VERSION"
+          NEXT_VERSION_NAME="$MAJOR.$MINOR.$((PATCH + 1))"
           sed -i -E "s/versionCode = [0-9]+/versionCode = $NEXT_VERSION_CODE/" android-app/app/build.gradle.kts
+          sed -i -E "s/versionName = \"[0-9]+\.[0-9]+\.[0-9]+\"/versionName = \"$NEXT_VERSION_NAME\"/" android-app/app/build.gradle.kts
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add android-app/app/build.gradle.kts
-          git commit -m "chore: prepare next PlayON build code [skip ci]"
+          git commit -m "chore: prepare next PlayON release $NEXT_VERSION_NAME [skip ci]"
           git push origin "HEAD:$TARGET_BRANCH"
