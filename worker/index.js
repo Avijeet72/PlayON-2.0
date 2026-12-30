@@ -81,7 +81,7 @@ export default {
       try {
         const upstream = await fetch("https://api.github.com/repos/Avijeet72/PlayON-2.0/releases/latest", {
           headers: { "Accept": "application/vnd.github+json", "User-Agent": "PlayON-Update-Service" },
-          cf: { cacheTtl: 60, cacheEverything: true }
+          cf: { cacheTtl: 0, cacheEverything: false }
         });
         if (!upstream.ok) return json({ error: "Update metadata unavailable" }, upstream.status);
         const release = await upstream.json();
@@ -106,7 +106,7 @@ export default {
       try {
         const metadata = await fetch("https://api.github.com/repos/Avijeet72/PlayON-2.0/releases/latest", {
           headers: { "Accept": "application/vnd.github+json", "User-Agent": "PlayON-Update-Service" },
-          cf: { cacheTtl: 60, cacheEverything: true }
+          cf: { cacheTtl: 0, cacheEverything: false }
         });
         if (!metadata.ok) return new Response("Update unavailable", { status: 502 });
         const release = await metadata.json();
