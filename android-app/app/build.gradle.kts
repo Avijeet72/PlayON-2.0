@@ -10,7 +10,7 @@ android {
         minSdk = 23
         targetSdk = 35
         // The release workflow advances this by exactly one after each published APK.
-        versionCode = 14
+        versionCode = 15
         versionName = "2.0.4"
     }
     compileOptions {
