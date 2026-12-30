@@ -19,7 +19,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Checks GitHub Releases and resumes an interrupted update/install flow.
+ * Checks the PlayON update service and resumes an interrupted update/install flow.
  * DownloadManager owns the transfer; its ID and install state survive Activity recreation.
  */
 class PlayOnUpdater(
@@ -85,7 +85,7 @@ class PlayOnUpdater(
                 try {
                     val response = connection.responseCode
                     if (response == 404) return@runCatching null
-                    if (response !in 200..299) error("GitHub returned HTTP $response")
+                    if (response !in 200..299) error("Update service returned HTTP $response")
                     val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                     val tag = release.optString("tag_name")
                     val notes = release.optString("body")
@@ -261,7 +261,7 @@ class PlayOnUpdater(
     }
 
     companion object {
-        private const val LATEST_RELEASE_URL = "https://api.github.com/repos/Avijeet72/PlayON-2.0/releases/latest"
+        private const val LATEST_RELEASE_URL = "https://playon2remote.playon2.workers.dev/api/app-release"
         private const val APK_ASSET_NAME = "PlayON-Android-Lite.apk"
         private const val APK_FILE_NAME = "PlayON-update.apk"
         private const val KEY_DOWNLOAD_ID = "download_id"
