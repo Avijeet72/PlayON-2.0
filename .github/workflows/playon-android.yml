@@ -62,7 +62,7 @@ jobs:
   release-preflight:
     name: Safe release preflight (no publication)
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.preflight_only == true && inputs.publish_release == false && github.ref == 'refs/heads/feature/android-inapp-updater-20261229'
+    if: github.event_name == 'workflow_dispatch' && inputs.preflight_only == true && inputs.publish_release == false && (github.ref == 'refs/heads/fix/release-failsafe-clean2-20261230' || github.ref == 'refs/heads/feature/android-inapp-updater-20261229')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
