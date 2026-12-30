@@ -203,7 +203,7 @@ class MainActivity : ComponentActivity() {
                 rightMargin = dp(18)
             })
         controlsOverlay.addView(navControl("▶|") { playRelative(1); revealControls() },
-            LinearLayout.LayoutParams(dp(76), dp(76)))
+            LinearLayout.LayoutParams(dp(52), dp(52)))
         // Keep playback controls mathematically centered in the video stage.
         // FrameLayout recalculates CENTER after portrait/landscape size changes.
         val navigationParams = android.widget.FrameLayout.LayoutParams(
