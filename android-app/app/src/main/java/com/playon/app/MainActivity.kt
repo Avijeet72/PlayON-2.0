@@ -203,7 +203,7 @@ class MainActivity : ComponentActivity() {
                 rightMargin = dp(18)
             })
         controlsOverlay.addView(navControl("▶|") { playRelative(1); revealControls() },
-            LinearLayout.LayoutParams(dp(52), dp(52)))
+            LinearLayout.LayoutParams(dp(44), dp(44)))
         // Keep playback controls mathematically centered in the video stage.
         // FrameLayout recalculates CENTER after portrait/landscape size changes.
         val navigationParams = android.widget.FrameLayout.LayoutParams(
@@ -1002,6 +1002,13 @@ class MainActivity : ComponentActivity() {
             // A throttled foreground check catches releases published while PlayON was closed.
             checkForPlayOnUpdate(silentIfCurrent = true, force = false)
         }
+    }
+
+    override fun onStop() {
+        // Stop live playback as soon as PlayON leaves the foreground. This also
+        // disables automatic source retries while the app is in the background.
+        if (::playback.isInitialized) playback.pause()
+        super.onStop()
     }
 
     override fun onDestroy() {
