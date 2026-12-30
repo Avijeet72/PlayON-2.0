@@ -30,17 +30,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-      - name: Verify release tag matches Android versionName
+      - name: Verify release tag and capture Android build metadata
+        id: app-metadata
         working-directory: android-app
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           APP_VERSION="$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
+          APP_BUILD_CODE="$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)"
           TAG_VERSION="${RELEASE_TAG#v}"
           test "$APP_VERSION" = "$TAG_VERSION" || {
             echo "Release tag $RELEASE_TAG does not match app versionName $APP_VERSION"
             exit 1
           }
+          test "$APP_BUILD_CODE" -gt 0 || { echo "Invalid Android versionCode"; exit 1; }
+          echo "version_code=$APP_BUILD_CODE" >> "$GITHUB_OUTPUT"
       - name: Build optimized release APK
         working-directory: android-app
         run: gradle assembleRelease
@@ -72,5 +76,7 @@ jobs:
         with:
           tag_name: ${{ inputs.release_tag }}
           name: PlayON Android ${{ inputs.release_tag }}
-          generate_release_notes: true
+          body: |
+            PlayON-Build-Code: ${{ steps.app-metadata.outputs.version_code }}
+            Signed APK for in-app updates and manual installation.
           files: android-app/app/build/outputs/apk/release/PlayON-Android-Lite.apk
