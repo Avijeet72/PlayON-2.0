@@ -292,7 +292,7 @@ class MainActivity : ComponentActivity() {
             override fun afterTextChanged(s: Editable?) = Unit
         })
         loadPlaylist()
-        checkForPlayOnUpdate(silentIfCurrent = true)
+        checkForPlayOnUpdate(silentIfCurrent = true, force = false)
     }
 
     private fun loadPlaylist() {
@@ -791,9 +791,9 @@ class MainActivity : ComponentActivity() {
             .apply { window?.setBackgroundDrawableResource(android.R.color.transparent) }
     }
 
-    private fun checkForPlayOnUpdate(silentIfCurrent: Boolean = false) {
+    private fun checkForPlayOnUpdate(silentIfCurrent: Boolean = false, force: Boolean = true) {
         if (!silentIfCurrent) Toast.makeText(this, "Checking for PlayON updates…", Toast.LENGTH_SHORT).show()
-        updater.check { result ->
+        updater.check(force = force) { result ->
             result.onSuccess { update ->
                 if (update == null) {
                     if (!silentIfCurrent) android.app.AlertDialog.Builder(this)
@@ -898,7 +898,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::updater.isInitialized) updater.resumePendingInstall()
+        if (::updater.isInitialized) {
+            updater.resumePendingInstall()
+            // A throttled foreground check catches releases published while PlayON was closed.
+            checkForPlayOnUpdate(silentIfCurrent = true, force = false)
+        }
     }
 
     override fun onDestroy() {

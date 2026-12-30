@@ -16,10 +16,11 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Detects every published APK build, even when versionName stays unchanged.
- * GitHub Release notes carry the monotonically increasing PlayON-Build-Code.
+ * Checks GitHub Releases and resumes an interrupted update/install flow.
+ * DownloadManager owns the transfer; its ID and install state survive Activity recreation.
  */
 class PlayOnUpdater(
     private val activity: ComponentActivity,
@@ -28,27 +29,15 @@ class PlayOnUpdater(
     data class UpdateInfo(val version: String, val buildCode: Long, val downloadUrl: String)
 
     private val prefs = activity.getSharedPreferences("playon_app_updates", Context.MODE_PRIVATE)
+    private val checkInFlight = AtomicBoolean(false)
     private var receiverRegistered = false
+
     private val downloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
             val completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
             if (completedId != prefs.getLong(KEY_DOWNLOAD_ID, -2L)) return
-            val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val query = DownloadManager.Query().setFilterById(completedId)
-            manager.query(query).use { cursor ->
-                if (!cursor.moveToFirst()) return
-                val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                    prefs.edit().putBoolean(KEY_PENDING_INSTALL, true).apply()
-                    activity.runOnUiThread { installDownloaded() }
-                } else {
-                    val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-                    activity.runOnUiThread {
-                        android.widget.Toast.makeText(activity, "PlayON update download failed ($reason)", android.widget.Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
+            reconcileDownload(completedId, showFailure = true)
         }
     }
 
@@ -71,36 +60,42 @@ class PlayOnUpdater(
         }
     }
 
-    fun check(onResult: (Result<UpdateInfo?>) -> Unit) {
+    /** Automatic checks are throttled; manual checks can pass force=true. */
+    fun check(force: Boolean = true, onResult: (Result<UpdateInfo?>) -> Unit) {
+        val now = System.currentTimeMillis()
+        val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
+        if (!force && now - lastCheck < CHECK_INTERVAL_MS) {
+            activity.runOnUiThread { onResult(Result.success(null)) }
+            return
+        }
+        if (!checkInFlight.compareAndSet(false, true)) {
+            activity.runOnUiThread { onResult(Result.success(null)) }
+            return
+        }
         executor.execute {
             val result = runCatching {
                 val connection = (URL(LATEST_RELEASE_URL).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 8_000
-                    readTimeout = 12_000
+                    connectTimeout = 10_000
+                    readTimeout = 15_000
                     requestMethod = "GET"
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("User-Agent", "PlayON-Android-Updater")
                     setRequestProperty("Cache-Control", "no-cache")
                 }
                 try {
-                    if (connection.responseCode == 404) return@runCatching null
-                    if (connection.responseCode !in 200..299) error("GitHub returned HTTP ${connection.responseCode}")
+                    val response = connection.responseCode
+                    if (response == 404) return@runCatching null
+                    if (response !in 200..299) error("GitHub returned HTTP $response")
                     val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                     val tag = release.optString("tag_name")
-                    val releaseNotes = release.optString("body")
-                    val remoteBuildCode = BUILD_CODE_REGEX.find(releaseNotes)
-                        ?.groupValues?.getOrNull(1)?.toLongOrNull()
+                    val notes = release.optString("body")
+                    val remoteBuildCode = BUILD_CODE_REGEX.find(notes)?.groupValues?.getOrNull(1)?.toLongOrNull()
                     val packageInfo = activity.packageManager.getPackageInfo(activity.packageName, 0)
-                    val localBuildCode = if (Build.VERSION.SDK_INT >= 28) {
-                        packageInfo.longVersionCode
-                    } else {
+                    val localBuildCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else {
                         @Suppress("DEPRECATION")
                         packageInfo.versionCode.toLong()
                     }
-                    val isNewer = if (remoteBuildCode != null) {
-                        remoteBuildCode > localBuildCode
-                    } else {
-                        // Backward compatibility with older releases published before build metadata existed.
+                    val isNewer = if (remoteBuildCode != null) remoteBuildCode > localBuildCode else {
                         val remoteVersion = versionParts(tag) ?: error("Invalid PlayON release tag: $tag")
                         val localVersion = versionParts(packageInfo.versionName ?: "0.0.0") ?: listOf(0, 0, 0)
                         compareVersions(remoteVersion, localVersion) > 0
@@ -121,12 +116,31 @@ class PlayOnUpdater(
                     connection.disconnect()
                 }
             }
-            activity.runOnUiThread { onResult(result) }
+            // Failed network/API checks must not suppress the next automatic retry.
+            if (result.isSuccess) {
+                prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+            }
+            checkInFlight.set(false)
+            activity.runOnUiThread {
+                if (!activity.isFinishing && !activity.isDestroyed) onResult(result)
+            }
         }
     }
 
     fun download(update: UpdateInfo) {
         register()
+        val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val previousId = prefs.getLong(KEY_DOWNLOAD_ID, -1L)
+        if (previousId > 0L) {
+            val previous = queryDownload(manager, previousId)
+            if (previous == DownloadManager.STATUS_PENDING ||
+                previous == DownloadManager.STATUS_RUNNING ||
+                previous == DownloadManager.STATUS_PAUSED) {
+                android.widget.Toast.makeText(activity, "PlayON update is already downloading", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
+        }
+
         val destination = File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APK_FILE_NAME)
         if (destination.exists()) destination.delete()
         val request = DownloadManager.Request(Uri.parse(update.downloadUrl))
@@ -137,19 +151,79 @@ class PlayOnUpdater(
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
             .setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, APK_FILE_NAME)
-        val id = (activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-        prefs.edit().putLong(KEY_DOWNLOAD_ID, id).putBoolean(KEY_PENDING_INSTALL, false).apply()
+        val id = manager.enqueue(request)
+        prefs.edit()
+            .putLong(KEY_DOWNLOAD_ID, id)
+            .putBoolean(KEY_PENDING_INSTALL, false)
+            .putLong(KEY_EXPECTED_BUILD, update.buildCode)
+            .apply()
         android.widget.Toast.makeText(activity, "PlayON update is downloading", android.widget.Toast.LENGTH_SHORT).show()
     }
 
+    /** Called whenever the app returns to foreground, including after install permission settings. */
     fun resumePendingInstall() {
-        if (prefs.getBoolean(KEY_PENDING_INSTALL, false)) installDownloaded()
+        if (prefs.getBoolean(KEY_PENDING_INSTALL, false)) {
+            installDownloaded()
+            return
+        }
+        val id = prefs.getLong(KEY_DOWNLOAD_ID, -1L)
+        if (id > 0L) reconcileDownload(id, showFailure = false)
     }
 
+    private fun reconcileDownload(id: Long, showFailure: Boolean) {
+        val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        when (queryDownload(manager, id)) {
+            DownloadManager.STATUS_SUCCESSFUL -> {
+                prefs.edit().putBoolean(KEY_PENDING_INSTALL, true).apply()
+                if (!activity.isFinishing && !activity.isDestroyed) activity.runOnUiThread { installDownloaded() }
+            }
+            DownloadManager.STATUS_FAILED -> {
+                val reason = downloadReason(manager, id)
+                prefs.edit().remove(KEY_DOWNLOAD_ID).putBoolean(KEY_PENDING_INSTALL, false).apply()
+                if (showFailure && !activity.isFinishing && !activity.isDestroyed) {
+                    activity.runOnUiThread {
+                        android.widget.Toast.makeText(activity, "PlayON update download failed ($reason). Please retry from Check for Updates.", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun queryDownload(manager: DownloadManager, id: Long): Int? {
+        return runCatching {
+            manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else null
+            }
+        }.getOrNull()
+    }
+
+    private fun downloadReason(manager: DownloadManager, id: Long): Int? {
+        return runCatching {
+            manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)) else null
+            }
+        }.getOrNull()
+    }
+
+    @Suppress("DEPRECATION")
     private fun installDownloaded() {
         val apk = File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APK_FILE_NAME)
-        if (!apk.isFile || apk.length() == 0L) {
-            prefs.edit().putBoolean(KEY_PENDING_INSTALL, false).apply()
+        if (!apk.isFile || apk.length() <= 0L) {
+            prefs.edit().putBoolean(KEY_PENDING_INSTALL, false).remove(KEY_DOWNLOAD_ID).apply()
+            android.widget.Toast.makeText(activity, "Downloaded APK was not found. Please check for updates again.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val archive = activity.packageManager.getPackageArchiveInfo(apk.absolutePath, 0)
+        val installed = activity.packageManager.getPackageInfo(activity.packageName, 0)
+        val archiveBuild = archive?.let {
+            if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong()
+        } ?: 0L
+        val expectedBuild = prefs.getLong(KEY_EXPECTED_BUILD, 0L)
+        if (archive == null || archive.packageName != activity.packageName ||
+            archiveBuild <= installedVersionCode(installed) ||
+            (expectedBuild > 0L && archiveBuild < expectedBuild)) {
+            prefs.edit().putBoolean(KEY_PENDING_INSTALL, false).remove(KEY_DOWNLOAD_ID).apply()
+            android.widget.Toast.makeText(activity, "Downloaded update did not pass package/version checks. Please check again.", android.widget.Toast.LENGTH_LONG).show()
             return
         }
         if (Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {
@@ -165,9 +239,16 @@ class PlayOnUpdater(
             putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
             putExtra(Intent.EXTRA_RETURN_RESULT, false)
         }
+        // Keep the downloaded APK and download ID until the next update replaces them.
         prefs.edit().putBoolean(KEY_PENDING_INSTALL, false).apply()
         activity.startActivity(installIntent)
     }
+
+    private fun installedVersionCode(info: android.content.pm.PackageInfo): Long =
+        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
 
     private fun versionParts(value: String): List<Int>? {
         val match = Regex("(\\d+)\\.(\\d+)\\.(\\d+)").find(value) ?: return null
@@ -185,6 +266,9 @@ class PlayOnUpdater(
         private const val APK_FILE_NAME = "PlayON-update.apk"
         private const val KEY_DOWNLOAD_ID = "download_id"
         private const val KEY_PENDING_INSTALL = "pending_install"
+        private const val KEY_EXPECTED_BUILD = "expected_build"
+        private const val KEY_LAST_CHECK = "last_check"
+        private const val CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
         private val BUILD_CODE_REGEX = Regex("(?im)^PlayON-Build-Code:\\s*(\\d+)\\s*$")
     }
 }
