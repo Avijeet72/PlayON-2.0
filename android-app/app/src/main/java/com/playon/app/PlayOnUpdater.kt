@@ -202,11 +202,25 @@ class PlayOnUpdater(
         }.getOrNull()
     }
 
+    @Suppress("DEPRECATION")
     private fun installDownloaded() {
         val apk = File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APK_FILE_NAME)
         if (!apk.isFile || apk.length() <= 0L) {
             prefs.edit().putBoolean(KEY_PENDING_INSTALL, false).remove(KEY_DOWNLOAD_ID).apply()
             android.widget.Toast.makeText(activity, "Downloaded APK was not found. Please check for updates again.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val archive = activity.packageManager.getPackageArchiveInfo(apk.absolutePath, 0)
+        val installed = activity.packageManager.getPackageInfo(activity.packageName, 0)
+        val archiveBuild = archive?.let {
+            if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong()
+        } ?: 0L
+        val expectedBuild = prefs.getLong(KEY_EXPECTED_BUILD, 0L)
+        if (archive == null || archive.packageName != activity.packageName ||
+            archiveBuild <= installedVersionCode(installed) ||
+            (expectedBuild > 0L && archiveBuild < expectedBuild)) {
+            prefs.edit().putBoolean(KEY_PENDING_INSTALL, false).remove(KEY_DOWNLOAD_ID).apply()
+            android.widget.Toast.makeText(activity, "Downloaded update did not pass package/version checks. Please check again.", android.widget.Toast.LENGTH_LONG).show()
             return
         }
         if (Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {
@@ -226,6 +240,12 @@ class PlayOnUpdater(
         prefs.edit().putBoolean(KEY_PENDING_INSTALL, false).apply()
         activity.startActivity(installIntent)
     }
+
+    private fun installedVersionCode(info: android.content.pm.PackageInfo): Long =
+        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
 
     private fun versionParts(value: String): List<Int>? {
         val match = Regex("(\\d+)\\.(\\d+)\\.(\\d+)").find(value) ?: return null
