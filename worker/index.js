@@ -89,7 +89,7 @@ export default {
         const proxyAsset = url.origin + "/api/app-release.apk";
         return json({
           tag_name: release.tag_name || "",
-          body: release.body || "",
+          body: "",
           assets: assets.map(asset => ({
             name: asset.name,
             size: asset.size || 0,
