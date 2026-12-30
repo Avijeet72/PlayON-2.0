@@ -238,6 +238,7 @@ let startupTimer = null;
 let networkRetryCount = 0;
 let mediaRecoveryUsed = false;
 let currentAttemptIndex = -1;
+let nativePlaybackSession = -1;
 let sameUrlRetryUsed = new Set();
 let recoveryTransitioning = false;
 let prolongedBufferTimer = null;
@@ -2795,6 +2796,23 @@ function startChannelAttempt(index, session, streamUrl = null) {
     // do not natively understand the transport stream container.
     const streamFormat = getStreamFormat(attemptChannel.url);
 
+    // Android TV/native builds use Media3 ExoPlayer; browsers retain the existing web engines.
+    if (window.PlayONNative && typeof window.PlayONNative.play === "function") {
+        nativePlaybackSession = session;
+        video.style.visibility = "hidden";
+        const rect = video.getBoundingClientRect();
+        const bounds = JSON.stringify({ x: rect.left, y: rect.top, w: rect.width, h: rect.height });
+        try {
+            window.PlayONNative.play(attemptChannel.url, channel.name, bounds, currentVideoMode, streamFormat);
+        } catch (error) {
+            console.warn("PlayON native ExoPlayer launch failed:", error);
+            video.style.visibility = "";
+            nativePlaybackSession = -1;
+            tryNextFallback(session);
+        }
+        return;
+    }
+
     if (streamFormat === "dash" && window.dashjs) {
         try {
             const player = dashjs.MediaPlayer().create();
@@ -3433,6 +3451,33 @@ function showChannelNameOverlay(channel) {
 
 
 
+function onPlayONNativePlaybackStarted() {
+    if (nativePlaybackSession === playbackSession) {
+        onPlaybackStarted(nativePlaybackSession, null);
+    }
+}
+window.onPlayONNativePlaybackStarted = onPlayONNativePlaybackStarted;
+
+window.onPlayONNativePlaybackError = function () {
+    if (nativePlaybackSession === playbackSession) {
+        video.style.visibility = "";
+        nativePlaybackSession = -1;
+        tryNextFallback(playbackSession);
+    }
+};
+
+function updatePlayONNativePlayerBounds() {
+    if (!window.PlayONNative || nativePlaybackSession !== playbackSession) return;
+    const rect = video.getBoundingClientRect();
+    try {
+        window.PlayONNative.updateBounds(JSON.stringify({
+            x: rect.left, y: rect.top, w: rect.width, h: rect.height
+        }));
+    } catch (_) {}
+}
+window.addEventListener("resize", updatePlayONNativePlayerBounds, { passive: true });
+window.addEventListener("scroll", updatePlayONNativePlayerBounds, { passive: true, capture: true });
+
 function playChannel(index) {
     if (index < 0 || index >= channelList.length) return;
 
@@ -3521,6 +3566,11 @@ function playChannel(index) {
 function stopPlayer() {
     hidePlayONDeadChannelFallback();
     cancelFallback();
+    if (window.PlayONNative && typeof window.PlayONNative.stop === "function") {
+        try { window.PlayONNative.stop(); } catch (_) {}
+    }
+    nativePlaybackSession = -1;
+    video.style.visibility = "";
 
     destroyPlaybackEngines();
 
@@ -3637,6 +3687,10 @@ function setVideoMode(mode) {
 
     $("fit-btn")?.classList.toggle("active", mode === "fit");
     $("stretch-btn")?.classList.toggle("active", mode === "stretch");
+    if (window.PlayONNative && typeof window.PlayONNative.setVideoMode === "function") {
+        try { window.PlayONNative.setVideoMode(mode); } catch (_) {}
+    }
+    updatePlayONNativePlayerBounds();
 }
 /* ==========================================
    CUSTOM PLAYER FULLSCREEN — FIXED
