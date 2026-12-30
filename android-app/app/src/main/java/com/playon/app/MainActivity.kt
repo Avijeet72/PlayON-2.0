@@ -164,9 +164,14 @@ class MainActivity : ComponentActivity() {
             playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
             revealControls()
         }.apply {
-            background = rounded(0xFFFFC400.toInt(), 40, 0xFFFFE08A.toInt(), 1)
+            background = rounded(0xFFFFC400.toInt(), 40)
             elevation = dp(6).toFloat()
             includeFontPadding = false
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                isDefaultFocusHighlightEnabled = false
+            }
+            stateListAnimator = null
+            foreground = null
             contentDescription = "Play or pause"
         }
         controlsOverlay.addView(playPauseButton, LinearLayout.LayoutParams(dp(64), dp(64)).apply { leftMargin = dp(16); rightMargin = dp(16) })
@@ -501,6 +506,12 @@ class MainActivity : ComponentActivity() {
         TextView(this).apply {
             text = value; textSize = size.toFloat(); gravity = Gravity.CENTER
             setTextColor(color); isFocusable = true; isClickable = true
+            // Avoid Android's dark default focus outline around native controls.
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                isDefaultFocusHighlightEnabled = false
+            }
+            stateListAnimator = null
+            foreground = null
             setPadding(dp(6), dp(5), dp(6), dp(5))
             setOnClickListener { action() }
         }
