@@ -9,9 +9,8 @@ android {
         applicationId = "com.playon.app"
         minSdk = 23
         targetSdk = 35
-        // The release workflow advances this by exactly one after each published APK.
         versionCode = 16
-        versionName = "2.0.4"
+        versionName = "2.0.5"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -75,6 +75,61 @@ export default {
       return stub.fetch(request);
     }
 
+    // Public Android update metadata and APK are relayed through PlayON so the app
+    // never needs to contain upstream repository URLs.
+    if (url.pathname === "/api/app-release" && request.method === "GET") {
+      try {
+        const upstream = await fetch("https://api.github.com/repos/Avijeet72/PlayON-2.0/releases/latest", {
+          headers: { "Accept": "application/vnd.github+json", "User-Agent": "PlayON-Update-Service" },
+          cf: { cacheTtl: 60, cacheEverything: true }
+        });
+        if (!upstream.ok) return json({ error: "Update metadata unavailable" }, upstream.status);
+        const release = await upstream.json();
+        const assets = (release.assets || []).filter(asset => asset.name === "PlayON-Android-Lite.apk");
+        const proxyAsset = url.origin + "/api/app-release.apk";
+        return json({
+          tag_name: release.tag_name || "",
+          body: "",
+          assets: assets.map(asset => ({
+            name: asset.name,
+            size: asset.size || 0,
+            content_type: asset.content_type || "application/vnd.android.package-archive",
+            browser_download_url: proxyAsset
+          }))
+        }, 200);
+      } catch {
+        return json({ error: "Update metadata unavailable" }, 502);
+      }
+    }
+
+    if (url.pathname === "/api/app-release.apk" && request.method === "GET") {
+      try {
+        const metadata = await fetch("https://api.github.com/repos/Avijeet72/PlayON-2.0/releases/latest", {
+          headers: { "Accept": "application/vnd.github+json", "User-Agent": "PlayON-Update-Service" },
+          cf: { cacheTtl: 60, cacheEverything: true }
+        });
+        if (!metadata.ok) return new Response("Update unavailable", { status: 502 });
+        const release = await metadata.json();
+        const asset = (release.assets || []).find(item => item.name === "PlayON-Android-Lite.apk");
+        if (!asset?.browser_download_url) return new Response("Update APK not found", { status: 404 });
+        const apk = await fetch(asset.browser_download_url, {
+          headers: { "User-Agent": "PlayON-Update-Service" },
+          redirect: "follow"
+        });
+        if (!apk.ok || !apk.body) return new Response("Update download failed", { status: 502 });
+        const headers = new Headers({
+          "Content-Type": "application/vnd.android.package-archive",
+          "Content-Disposition": 'attachment; filename="PlayON-Android-Lite.apk"',
+          "Cache-Control": "no-store"
+        });
+        const size = apk.headers.get("Content-Length");
+        if (size) headers.set("Content-Length", size);
+        return new Response(apk.body, { status: 200, headers });
+      } catch {
+        return new Response("Update download failed", { status: 502 });
+      }
+    }
+
     return json({ service: "PlayON 2.0 Remote", ok: true }, 200);
   }
 };
