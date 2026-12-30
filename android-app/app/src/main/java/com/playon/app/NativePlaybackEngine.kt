@@ -335,7 +335,12 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         val oldCount = autotunePrefs.getInt("${key}_ok", 0)
         val oldAverage = autotunePrefs.getLong("${key}_startup", -1L)
         val newAverage = if (oldAverage < 0L) startupMs else ((oldAverage * oldCount + startupMs) / (oldCount + 1L))
-        autotunePrefs.edit().putInt("${key}_ok", oldCount + 1).putLong("${key}_startup", newAverage).apply()
+        // Successful playback gradually clears old penalties so a recovered source can earn trust again.
+        val oldFailures = autotunePrefs.getInt("${key}_fail", 0)
+        val oldStalls = autotunePrefs.getInt("${key}_stall", 0)
+        autotunePrefs.edit().putInt("${key}_ok", oldCount + 1).putLong("${key}_startup", newAverage)
+            .putInt("${key}_fail", (oldFailures - 1).coerceAtLeast(0))
+            .putInt("${key}_stall", (oldStalls - 1).coerceAtLeast(0)).apply()
     }
 
     private fun recordSourceFailure(source: StreamSource?) {
