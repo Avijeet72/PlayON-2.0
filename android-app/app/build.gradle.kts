@@ -9,9 +9,8 @@ android {
         applicationId = "com.playon.app"
         minSdk = 23
         targetSdk = 35
-        // The release workflow advances this by exactly one after each published APK.
         versionCode = 16
-        versionName = "2.0.4"
+        versionName = "2.0.5"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -37,6 +36,5 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.11.2")
     implementation("androidx.media3:media3-exoplayer-dash:1.11.2")
     implementation("androidx.media3:media3-ui:1.11.2")
-    implementation("androidx.media3:media3-datasource-okhttp:1.11.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
