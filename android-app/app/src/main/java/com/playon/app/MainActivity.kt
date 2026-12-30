@@ -99,8 +99,12 @@ class MainActivity : ComponentActivity() {
         rootContainer.addView(pageContainer, LinearLayout.LayoutParams(-1, -1))
 
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        menuButton = button("☰", 24, teal) { showNavigationMenu() }
-        header.addView(menuButton, LinearLayout.LayoutParams(dp(42), dp(48)))
+        menuButton = button("☰", 23, teal) { showNavigationMenu() }.apply {
+            background = rounded(0xFF102B35.toInt(), 14, 0x5535DECF, 1)
+            contentDescription = "Open navigation menu"
+            elevation = dp(2).toFloat()
+        }
+        header.addView(menuButton, LinearLayout.LayoutParams(dp(48), dp(48)))
         val brand = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         brand.addView(ImageView(this).apply {
             setImageResource(R.drawable.playon_logo)
@@ -112,8 +116,12 @@ class MainActivity : ComponentActivity() {
         header.addView(brand, LinearLayout.LayoutParams(0, dp(48), 1f))
         header.addView(button("⌕", 24, white) { toggleChannelSearch() }, LinearLayout.LayoutParams(dp(42), dp(46)))
         header.addView(button("▣", 21, teal) { showRemoteHelp() }, LinearLayout.LayoutParams(dp(42), dp(44)))
-        overflowButton = button("⋮", 25, white) { showMenu() }
-        header.addView(overflowButton, LinearLayout.LayoutParams(dp(38), dp(44)))
+        overflowButton = button("⋮", 25, white) { showMenu() }.apply {
+            background = rounded(0xFF111D2A.toInt(), 13, 0x4435DECF, 1)
+            contentDescription = "More PlayON options"
+            elevation = dp(2).toFloat()
+        }
+        header.addView(overflowButton, LinearLayout.LayoutParams(dp(44), dp(46)))
         pageContainer.addView(header)
 
         playerStage = android.widget.FrameLayout(this).apply {
@@ -131,14 +139,16 @@ class MainActivity : ComponentActivity() {
         controlsOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x00000000, 0x66000000, 0x00000000))
-            elevation = dp(10).toFloat()
+            background = rounded(0xD9101B2B.toInt(), 40, 0x6635DECF, 1)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            elevation = dp(12).toFloat()
             isClickable = false
         }
         fun navControl(symbol: String, action: () -> Unit) = button(symbol, 21, teal) { action() }.apply {
-            background = rounded(0xF0111B2B.toInt(), 36, 0xFF20BFD0.toInt(), 1)
-            elevation = dp(3).toFloat()
+            background = rounded(0xFF142638.toInt(), 36, 0xFF20BFD0.toInt(), 1)
+            elevation = dp(4).toFloat()
             includeFontPadding = false
+            contentDescription = if (symbol == "⏮") "Previous channel" else "Next channel"
         }
         controlsOverlay.addView(navControl("⏮") { playRelative(-1); revealControls() }, LinearLayout.LayoutParams(dp(48), dp(48)))
         playPauseButton = button("▶", 28, Color.BLACK) {
@@ -147,8 +157,9 @@ class MainActivity : ComponentActivity() {
             revealControls()
         }.apply {
             background = rounded(0xFFFFC400.toInt(), 40, 0xFFFFE08A.toInt(), 1)
-            elevation = dp(4).toFloat()
+            elevation = dp(6).toFloat()
             includeFontPadding = false
+            contentDescription = "Play or pause"
         }
         controlsOverlay.addView(playPauseButton, LinearLayout.LayoutParams(dp(64), dp(64)).apply { leftMargin = dp(16); rightMargin = dp(16) })
         controlsOverlay.addView(navControl("⏭") { playRelative(1); revealControls() }, LinearLayout.LayoutParams(dp(48), dp(48)))
@@ -162,7 +173,7 @@ class MainActivity : ComponentActivity() {
         playerView.setOnClickListener { toggleControls() }
         controlsOverlay.visibility = View.VISIBLE
 
-        // Persistent Full / Fit / Stretch controls layered above the video surface.
+        // Persistent Fit / Stretch controls layered above the video surface.
         val sizingControls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -187,17 +198,17 @@ class MainActivity : ComponentActivity() {
             sizingButtons.add(item)
             return item
         }
-        sizingControls.addView(sizingButton("Full", AspectRatioFrameLayout.RESIZE_MODE_ZOOM, false))
         sizingControls.addView(sizingButton("Fit", AspectRatioFrameLayout.RESIZE_MODE_FIT, false))
         sizingControls.addView(sizingButton("Stretch", AspectRatioFrameLayout.RESIZE_MODE_FILL, true))
-        fullscreenButton = button("⛶", 18, teal) { toggleFullscreen(); revealControls() }.apply {
-            background = rounded(0xEE07131B.toInt(), 12, 0xFF28717B.toInt(), 1)
+        fullscreenButton = button("⛶", 19, teal) { toggleFullscreen(); revealControls() }.apply {
+            background = rounded(0xF20B1722.toInt(), 13, 0xFF35DECF.toInt(), 1)
             elevation = dp(14).toFloat()
+            contentDescription = "Toggle fullscreen"
         }
-        playerStage.addView(fullscreenButton, android.widget.FrameLayout.LayoutParams(dp(36), dp(34), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(6); bottomMargin = dp(6) })
+        playerStage.addView(fullscreenButton, android.widget.FrameLayout.LayoutParams(dp(44), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(9); bottomMargin = dp(9) })
         normalStageParams = LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(4) }
         pageContainer.addView(playerStage, normalStageParams)
-        // Keep Full / Fit / Stretch below the video, not over the picture.
+        // Keep Fit / Stretch below the video, not over the picture.
         pageContainer.addView(sizingControls, LinearLayout.LayoutParams(-2, dp(42)).apply {
             gravity = Gravity.END
             topMargin = dp(6)
@@ -490,13 +501,55 @@ class MainActivity : ComponentActivity() {
         }
 
     private fun showMenu() {
-        android.widget.PopupMenu(this, overflowButton).apply {
-            menu.add("Refresh Playlist").setOnMenuItemClickListener { loadPlaylist(); true }
-            menu.add("Stream Monitor").setOnMenuItemClickListener { showStreamMonitor(); true }
-            menu.add("Settings").setOnMenuItemClickListener { showSettings(); true }
-            menu.add("About PlayON").setOnMenuItemClickListener { showAbout(); true }
-            show()
+        var dialog: android.app.AlertDialog? = null
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(12))
+            background = rounded(0xFF080F19.toInt(), 22, 0xFF1B7775.toInt(), 1)
         }
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(10), dp(8), dp(10))
+            background = rounded(0xFF102B35.toInt(), 15, 0x5535DECF, 1)
+        }
+        heading.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(label("PLAYON OPTIONS", 10, teal, true))
+            addView(label("Quick actions", 18, white, true))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(button("✕", 20, white) { dialog?.dismiss() },
+            LinearLayout.LayoutParams(dp(42), dp(42)))
+        content.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        fun action(title: String, subtitle: String, glyph: String, run: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(7), dp(12), dp(7))
+                background = rounded(0xFF111D2A.toInt(), 13, 0x4420BFAF, 1)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { dialog?.dismiss(); run() }
+            }
+            row.addView(label(glyph, 20, teal, true), LinearLayout.LayoutParams(dp(38), dp(40)))
+            row.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(label(title, 13, white, true))
+                addView(label(subtitle, 10, muted))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(label("›", 21, teal))
+            content.addView(row, LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(6) })
+        }
+        action("Refresh Playlist", "Reload the channel list", "↻") { loadPlaylist() }
+        action("Stream Monitor", "View playback and source diagnostics", "◉") { showStreamMonitor() }
+        action("Settings", "Player and app preferences", "⚙") { showSettings() }
+        action("About PlayON", "Project, developer and privacy", "ⓘ") { showAbout() }
+
+        dialog = android.app.AlertDialog.Builder(this).setView(content).create()
+        dialog?.show()
+        dialog?.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog?.window?.setLayout((resources.displayMetrics.widthPixels * 0.84f).toInt(), -2)
     }
 
     private fun showNavigationMenu() {
