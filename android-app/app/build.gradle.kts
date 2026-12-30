@@ -9,8 +9,8 @@ android {
         applicationId = "com.playon.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 18
-        versionName = "2.0.5"
+        versionCode = 19
+        versionName = "2.0.6"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
