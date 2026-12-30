@@ -34,6 +34,8 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     private val dataSource = DefaultDataSource.Factory(appContext,
         OkHttpDataSource.Factory(httpClient).setUserAgent("PlayON-Android/2.0"))
     private val bandwidthMeter = DefaultBandwidthMeter.Builder(appContext).build()
+    // Stores anonymized per-source performance history locally; raw stream URLs are never persisted.
+    private val autotunePrefs = appContext.getSharedPreferences("playon_autotune_v1", Context.MODE_PRIVATE)
     private val trackSelector = DefaultTrackSelector(appContext).apply {
         setParameters(buildUponParameters().setMaxVideoSize(854, 480).build())
     }
@@ -147,6 +149,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
             override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
                 if (released || firstFrameRecorded || sourceAttemptStartedAtMs == 0L) return
                 firstFrameRecorded = true
+                recordSourceSuccess(orderedSources.getOrNull(sourceIndex), (SystemClock.elapsedRealtime() - sourceAttemptStartedAtMs).coerceAtLeast(0L))
                 handler.removeCallbacks(firstFrameWatchdog)
                 lastFirstFrameMs = (SystemClock.elapsedRealtime() - sourceAttemptStartedAtMs).coerceAtLeast(0L)
                 firstFrameCount++
@@ -162,6 +165,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
                         // A buffering episode breaks the continuous-stability window.
                         // Do not raise quality immediately after a short stall.
                         stablePlaybackSinceMs = 0L
+                        if (hasReachedReady && firstFrameRecorded) recordSourceStall(orderedSources.getOrNull(sourceIndex))
                         onStatus("Buffering • " + sourceLabel())
                         scheduleWatchdog(if (hasReachedReady) STALL_TIMEOUT_MS else STARTUP_TIMEOUT_MS)
                     }
@@ -219,10 +223,13 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         allSourcesFailed = false
         userPaused = false
         val raw = if (channel.streamSources.isNotEmpty()) channel.streamSources else channel.streamUrls.map { StreamSource(it) }
+        // Rank sources using both playlist trust and measured playback history.
+        // A strong source gets a useful cold-start prior, but repeated real failures/stalls
+        // can move it behind a consistently faster source on this device/network.
         orderedSources = raw.filter { it.url.startsWith("http://") || it.url.startsWith("https://") }
             .filterNot { it.tier.equals("DEAD", true) || it.tier.equals("UNCERTAIN", true) }
-            .withIndex().sortedWith(compareBy<IndexedValue<StreamSource>> { tierRank(it.value.tier) }
-                .thenBy { providerRank(it.value.provider) }.thenBy { it.index }).map { it.value }
+            .withIndex().sortedWith(compareBy<IndexedValue<StreamSource>> { sourceScore(it.value) }
+                .thenBy { it.index }).map { it.value }
         activeChannel = channel.copy(streamUrls = orderedSources.map { it.url }, streamSources = orderedSources)
         sourceIndex = 0
         fallbackCount = 0
@@ -273,6 +280,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     private fun moveToNextSource(reason: String) {
         if (released || sourceAttemptFailed) return
         sourceAttemptFailed = true
+        recordSourceFailure(orderedSources.getOrNull(sourceIndex))
         failedSourceCount++
         if (sourceIndex >= orderedSources.lastIndex) {
             lastFailureReason = reason
@@ -297,6 +305,54 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         handler.removeCallbacks(recoveryRunnable)
         handler.postDelayed(recoveryRunnable, delayMs)
         onStatus("All sources unavailable • automatic retry in ${delayMs / 1_000L}s")
+    }
+
+    private fun sourceHistoryKey(source: StreamSource): String = "src_" + source.url.hashCode().toUInt().toString(16)
+
+    private fun sourceScore(source: StreamSource): Long {
+        val prior = when (source.tier.uppercase()) {
+            "STRONG" -> 1_400L; "MEDIUM" -> 3_400L; "SLOW" -> 5_800L; "WEAK" -> 8_000L; else -> 9_500L
+        } + when {
+            source.provider.contains("ayna", true) -> -250L
+            source.provider.contains("akash", true) -> 450L
+            else -> 0L
+        }
+        val key = sourceHistoryKey(source)
+        val successes = autotunePrefs.getInt("${key}_ok", 0)
+        val failures = autotunePrefs.getInt("${key}_fail", 0)
+        val stalls = autotunePrefs.getInt("${key}_stall", 0)
+        val averageStartup = autotunePrefs.getLong("${key}_startup", -1L)
+        if (successes == 0 && failures == 0 && stalls == 0) return prior
+        val measured = if (averageStartup >= 0L) averageStartup else prior
+        val reliabilityPenalty = (failures * 3_500L + stalls * 1_200L).coerceAtMost(12_000L)
+        // Blend measured performance with the playlist's initial tier for safer cold-start learning.
+        return ((measured * 7L + prior * 3L) / 10L) + reliabilityPenalty
+    }
+
+    private fun recordSourceSuccess(source: StreamSource?, startupMs: Long) {
+        if (source == null) return
+        val key = sourceHistoryKey(source)
+        val oldCount = autotunePrefs.getInt("${key}_ok", 0)
+        val oldAverage = autotunePrefs.getLong("${key}_startup", -1L)
+        val newAverage = if (oldAverage < 0L) startupMs else ((oldAverage * oldCount + startupMs) / (oldCount + 1L))
+        // Successful playback gradually clears old penalties so a recovered source can earn trust again.
+        val oldFailures = autotunePrefs.getInt("${key}_fail", 0)
+        val oldStalls = autotunePrefs.getInt("${key}_stall", 0)
+        autotunePrefs.edit().putInt("${key}_ok", oldCount + 1).putLong("${key}_startup", newAverage)
+            .putInt("${key}_fail", (oldFailures - 1).coerceAtLeast(0))
+            .putInt("${key}_stall", (oldStalls - 1).coerceAtLeast(0)).apply()
+    }
+
+    private fun recordSourceFailure(source: StreamSource?) {
+        if (source == null) return
+        val key = sourceHistoryKey(source)
+        autotunePrefs.edit().putInt("${key}_fail", autotunePrefs.getInt("${key}_fail", 0) + 1).apply()
+    }
+
+    private fun recordSourceStall(source: StreamSource?) {
+        if (source == null) return
+        val key = sourceHistoryKey(source)
+        autotunePrefs.edit().putInt("${key}_stall", autotunePrefs.getInt("${key}_stall", 0) + 1).apply()
     }
 
     private fun setQualityCap(height: Int) {
