@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
             contentDescription = if (symbol == "|◀") "Previous channel" else "Next channel"
         }
         controlsOverlay.addView(navControl("|◀") { playRelative(-1); revealControls() },
-            LinearLayout.LayoutParams(dp(52), dp(52)))
+            LinearLayout.LayoutParams(dp(44), dp(44)))
         playPauseButton = button("▶", 27, Color.BLACK) {
             if (playback.isPlaying()) playback.pause() else playback.resume()
             playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
@@ -198,7 +198,7 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Play or pause"
         }
         controlsOverlay.addView(playPauseButton,
-            LinearLayout.LayoutParams(dp(72), dp(72)).apply {
+            LinearLayout.LayoutParams(dp(60), dp(60)).apply {
                 leftMargin = dp(18)
                 rightMargin = dp(18)
             })
