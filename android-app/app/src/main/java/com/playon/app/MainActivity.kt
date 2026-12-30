@@ -198,7 +198,6 @@ class MainActivity : ComponentActivity() {
             sizingButtons.add(item)
             return item
         }
-        sizingControls.addView(sizingButton("Full", AspectRatioFrameLayout.RESIZE_MODE_ZOOM, false))
         sizingControls.addView(sizingButton("Fit", AspectRatioFrameLayout.RESIZE_MODE_FIT, false))
         sizingControls.addView(sizingButton("Stretch", AspectRatioFrameLayout.RESIZE_MODE_FILL, true))
         fullscreenButton = button("⛶", 19, teal) { toggleFullscreen(); revealControls() }.apply {
