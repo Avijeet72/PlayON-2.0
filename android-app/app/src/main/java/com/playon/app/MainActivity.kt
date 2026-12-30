@@ -729,7 +729,6 @@ class MainActivity : ComponentActivity() {
             "\nRendered frames recorded: " + (if (::playback.isInitialized) playback.firstFrameCount() else 0) +
             "\nEstimated bandwidth: " + (if (::playback.isInitialized) playback.bandwidthEstimateMbps() + " Mbps" else "Unknown") +
             "\nLast failure: " + (if (::playback.isInitialized) playback.failureReason().ifBlank { "None" } else "None") +
-            "\nPlaylist: " + currentPlaylistUrl
         android.app.AlertDialog.Builder(this).setTitle("Stream Monitor").setMessage(message)
             .setPositiveButton("Refresh playlist") { _, _ -> loadPlaylist() }.setNegativeButton("Close", null).show()
     }
@@ -811,7 +810,7 @@ class MainActivity : ComponentActivity() {
             }.onFailure { error ->
                 android.app.AlertDialog.Builder(this)
                     .setTitle("Update check failed")
-                    .setMessage(error.message ?: "Could not contact GitHub Releases.")
+                    .setMessage(error.message ?: "Could not contact the PlayON update service.")
                     .setPositiveButton("OK", null).show()
             }
         }
@@ -824,15 +823,15 @@ class MainActivity : ComponentActivity() {
             background = rounded(0xFF080F19.toInt(), 22, 0xFF1B7775.toInt(), 1)
         }
         about.addView(label("PlayON 2.0", 25, teal, true))
-        about.addView(label("OPEN SOURCE LIVE TV PLAYER", 11, pale, true).apply { setPadding(0, dp(3), 0, dp(14)) })
+        about.addView(label("SMART LIVE TV PLAYER", 11, pale, true).apply { setPadding(0, dp(3), 0, dp(14)) })
         about.addView(label("CREATED & DEVELOPED BY", 10, muted, true))
         about.addView(label("Avijeet Kumar Roy", 18, white, true).apply { setPadding(0, dp(2), 0, dp(14)) })
         about.addView(label("ABOUT THE PROJECT", 10, teal, true))
         about.addView(label("A native Android IPTV player built with AndroidX Media3 ExoPlayer. Browse channels, manage playlists and favourites, and monitor playback.", 12, white).apply { setPadding(0, dp(5), 0, dp(14)) })
         about.addView(label("PRIVACY", 10, teal, true))
         about.addView(label("PlayON does not collect or transmit personal user information. Favourites and app preferences, including the selected playlist URL, are stored locally on this device. Playlist and stream requests connect to the servers hosting that content.", 12, white).apply { setPadding(0, dp(5), 0, dp(14)) })
-        about.addView(label("OPEN SOURCE & CONTENT", 10, teal, true))
-        about.addView(label("PlayON is a player, not a broadcaster or content provider. Use playlists and streams you own or are authorized to access. Project source code is hosted on GitHub.", 12, white).apply { setPadding(0, dp(5), 0, dp(10)) })
+        about.addView(label("CONTENT & RESPONSIBILITY", 10, teal, true))
+        about.addView(label("PlayON is a player, not a broadcaster or content provider. Use playlists and streams you own or are authorized to access.", 12, white).apply { setPadding(0, dp(5), 0, dp(10)) })
         android.app.AlertDialog.Builder(this).setView(about).setPositiveButton("OK", null).show()
             .apply { window?.setBackgroundDrawableResource(android.R.color.transparent) }
     }
@@ -916,6 +915,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val PLAYLIST_URL =
-            "https://raw.githubusercontent.com/Avijeet72/my-playlist/main/PlayON.m3u"
+            "https://playon-playlist-gateway.playon2.workers.dev/playlist?name=PlayON.m3u"
     }
 }
