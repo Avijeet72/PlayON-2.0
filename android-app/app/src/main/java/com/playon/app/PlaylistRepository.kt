@@ -50,9 +50,16 @@ class PlaylistRepository {
                     val line = raw.trim().removePrefix("\uFEFF")
                     if (line.startsWith("#EXTINF", true)) {
                         if (foundFirstExtinf && !firstChannelDelivered) {
-                            parse(firstChannelLines, playlistUrl, maxChannels = 1).firstOrNull()?.let(onFirstChannel)
-                            firstChannelDelivered = true
-                            firstChannelLines.clear()
+                            val firstPlayable = parse(firstChannelLines, playlistUrl, maxChannels = 1).firstOrNull()
+                            if (firstPlayable != null) {
+                                onFirstChannel(firstPlayable)
+                                firstChannelDelivered = true
+                                firstChannelLines.clear()
+                            } else {
+                                // Skip an empty/dead first entry and inspect the next channel.
+                                firstChannelLines.clear()
+                                firstChannelLines += raw
+                            }
                         }
                         foundFirstExtinf = true
                     }
