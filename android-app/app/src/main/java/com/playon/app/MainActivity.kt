@@ -170,7 +170,9 @@ class MainActivity : ComponentActivity() {
             revealControls()
         }.apply {
             background = rounded(0xFFFFC400.toInt(), 40)
-            elevation = dp(6).toFloat()
+            // Flat yellow control: remove the dark outer shadow/rim.
+            elevation = 0f
+            translationZ = 0f
             includeFontPadding = false
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 defaultFocusHighlightEnabled = false
