@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [android-app-dev, android-ui-redesign-dev, feature/android-ui-plus-cache-fallback-20261229, fix/android-channel-dedupe-20261229, feature/android-inapp-updater-20261229, fix/android-auto-build-updater-20261230, feature/android-manual-server-select-20261231]
+    branches: [android-app-dev, android-ui-redesign-dev, feature/android-ui-plus-cache-fallback-20261229, fix/android-channel-dedupe-20261229, feature/android-inapp-updater-20261229, fix/android-auto-build-updater-20261230, feature/android-manual-server-select-20261231, fix/android-debug-lite-artifacts-20261231]
     paths:
       - "android-app/**"
       - ".github/workflows/playon-android.yml"
@@ -57,6 +57,65 @@ jobs:
         with:
           name: PlayON-Android-debug
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+
+  build-lite-artifact:
+    name: Build signed optimized Lite APK artifact
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;36.0.0"
+      - name: Download optimized unsigned release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: PlayON-Android-release-unsigned
+          path: release-apk
+      - name: Sign Lite APK with the permanent PlayON release key
+        env:
+          PLAYON_KEYSTORE_BASE64: ${{ secrets.PLAYON_KEYSTORE_BASE64 }}
+          PLAYON_KEYSTORE_PASSWORD: ${{ secrets.PLAYON_KEYSTORE_PASSWORD }}
+          PLAYON_KEY_ALIAS: ${{ secrets.PLAYON_KEY_ALIAS }}
+          PLAYON_KEY_PASSWORD: ${{ secrets.PLAYON_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$PLAYON_KEYSTORE_BASE64" || { echo "Missing PLAYON_KEYSTORE_BASE64 repository secret"; exit 1; }
+          test -n "$PLAYON_KEYSTORE_PASSWORD" || { echo "Missing PLAYON_KEYSTORE_PASSWORD repository secret"; exit 1; }
+          test -n "$PLAYON_KEY_ALIAS" || { echo "Missing PLAYON_KEY_ALIAS repository secret"; exit 1; }
+          test -n "$PLAYON_KEY_PASSWORD" || { echo "Missing PLAYON_KEY_PASSWORD repository secret"; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/playon-release.keystore"
+          printf '%s' "$PLAYON_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          APK="release-apk/PlayON-Android-Lite.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias "$PLAYON_KEY_ALIAS" \
+            --ks-pass "pass:$PLAYON_KEYSTORE_PASSWORD" \
+            --key-pass "pass:$PLAYON_KEY_PASSWORD" \
+            --out "$APK" \
+            release-apk/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+      - name: Verify Lite APK package and version
+        run: |
+          set -euo pipefail
+          APK="release-apk/PlayON-Android-Lite.apk"
+          APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          test "$("$APK_ANALYZER" manifest application-id "$APK")" = "com.playon.app"
+          test "$("$APK_ANALYZER" manifest version-code "$APK")" = "$(grep -oP 'versionCode = \K[0-9]+' android-app/app/build.gradle.kts)"
+          test "$("$APK_ANALYZER" manifest version-name "$APK")" = "$(grep -oP 'versionName = "\K[^"]+' android-app/app/build.gradle.kts)"
+      - name: Upload signed Lite APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlayON-Android-Lite
+          path: release-apk/PlayON-Android-Lite.apk
           if-no-files-found: error
 
   release-preflight:
@@ -191,7 +250,7 @@ jobs:
           APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           test "$("$APK_ANALYZER" manifest application-id "$APK")" = "com.playon.app"
-          test "$("$APK_ANALYZER" manifest version-code "$APK")" = "$(grep -oP 'versionCode = \\K[0-9]+' android-app/app/build.gradle.kts)"
+          test "$("$APK_ANALYZER" manifest version-code "$APK")" = "$(grep -oP 'versionCode = \K[0-9]+' android-app/app/build.gradle.kts)"
           test "$("$APK_ANALYZER" manifest version-name "$APK")" = "$(grep -oP 'versionName = "\K[^"]+' android-app/app/build.gradle.kts)"
       - name: Upload permanently signed release APK for verification
         uses: actions/upload-artifact@v4
