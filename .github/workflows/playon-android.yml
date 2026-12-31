@@ -109,8 +109,8 @@ jobs:
           APK="release-apk/PlayON-Android-Lite.apk"
           APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           test "$("$APK_ANALYZER" manifest application-id "$APK")" = "com.playon.app"
-          test "$("$APK_ANALYZER" manifest version-code "$APK")" = "$(grep -oP 'versionCode = \\K[0-9]+' android-app/app/build.gradle.kts)"
-          test "$("$APK_ANALYZER" manifest version-name "$APK")" = "$(grep -oP 'versionName = "\\K[^"]+' android-app/app/build.gradle.kts)"
+          test "$("$APK_ANALYZER" manifest version-code "$APK")" = "$(grep -oP 'versionCode = \K[0-9]+' android-app/app/build.gradle.kts)"
+          test "$("$APK_ANALYZER" manifest version-name "$APK")" = "$(grep -oP 'versionName = "\K[^"]+' android-app/app/build.gradle.kts)"
       - name: Upload signed Lite APK
         uses: actions/upload-artifact@v4
         with:
@@ -250,7 +250,7 @@ jobs:
           APK_ANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           test "$("$APK_ANALYZER" manifest application-id "$APK")" = "com.playon.app"
-          test "$("$APK_ANALYZER" manifest version-code "$APK")" = "$(grep -oP 'versionCode = \\K[0-9]+' android-app/app/build.gradle.kts)"
+          test "$("$APK_ANALYZER" manifest version-code "$APK")" = "$(grep -oP 'versionCode = \K[0-9]+' android-app/app/build.gradle.kts)"
           test "$("$APK_ANALYZER" manifest version-name "$APK")" = "$(grep -oP 'versionName = "\K[^"]+' android-app/app/build.gradle.kts)"
       - name: Upload permanently signed release APK for verification
         uses: actions/upload-artifact@v4
