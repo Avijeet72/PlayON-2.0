@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var channelAdapter: ChannelAdapter
     private lateinit var menuButton: TextView
     private lateinit var overflowButton: TextView
+    private lateinit var serverButton: TextView
     private lateinit var controlsOverlay: LinearLayout
     private lateinit var fullscreenButton: TextView
     private val controlsHandler = Handler(Looper.getMainLooper())
@@ -272,7 +273,15 @@ class MainActivity : ComponentActivity() {
             background = rounded(Color.TRANSPARENT, 9)
         }
         currentText.addView(status)
-        current.addView(currentText, LinearLayout.LayoutParams(-1, -2))
+        current.addView(currentText, LinearLayout.LayoutParams(0, -2, 1f))
+        serverButton = button("AUTO ▾", 11, teal) { showChannelServerPicker() }.apply {
+            background = rounded(0xFF102B32.toInt(), 12, 0xFF287D78.toInt(), 1)
+            contentDescription = "Choose streaming source for current channel"
+            isEnabled = false
+        }
+        current.addView(serverButton, LinearLayout.LayoutParams(dp(88), dp(42)).apply {
+            leftMargin = dp(8)
+        })
         pageContainer.addView(current)
 
         val categories = horizontalStrip(pageContainer)
@@ -492,7 +501,72 @@ class MainActivity : ComponentActivity() {
         renderChannels()
     }
 
-    private fun playChannel(channel: TvChannel) {
+    private fun channelSourceOptions(channel: TvChannel): List<StreamSource> {
+        val raw = if (channel.streamSources.isNotEmpty()) channel.streamSources
+            else channel.streamUrls.map { StreamSource(it) }
+        return raw.filter { it.url.startsWith("http://", true) || it.url.startsWith("https://", true) }
+            .filterNot { it.tier.equals("DEAD", true) || it.tier.equals("UNCERTAIN", true) }
+            .distinctBy { it.url }
+    }
+
+    private fun manualSourcePreferenceKey(channel: TvChannel): String {
+        val identity = channel.tvgId?.takeIf { it.isNotBlank() } ?: channel.name
+        return "manual_source_" + identity.trim().lowercase().hashCode().toUInt().toString(16)
+    }
+
+    private fun savedManualSource(channel: TvChannel): String? {
+        val prefs = getPreferences(MODE_PRIVATE)
+        val key = manualSourcePreferenceKey(channel)
+        if (!prefs.contains(key)) return null
+        val hash = prefs.getInt(key, 0)
+        return channelSourceOptions(channel).firstOrNull { it.url.hashCode() == hash }?.url
+    }
+
+    private fun refreshServerButton() {
+        if (!::serverButton.isInitialized) return
+        val channel = currentChannel
+        val sources = channel?.let { channelSourceOptions(it) }.orEmpty()
+        val manual = channel?.let { savedManualSource(it) } != null
+        serverButton.text = if (manual) "MANUAL ▾" else "AUTO ▾"
+        serverButton.isEnabled = sources.size > 1
+        serverButton.alpha = if (serverButton.isEnabled) 1f else 0.55f
+    }
+
+    private fun showChannelServerPicker() {
+        val channel = currentChannel ?: return
+        val sources = channelSourceOptions(channel)
+        if (sources.size < 2) {
+            Toast.makeText(this, "This channel has only one available source", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val selectedUrl = savedManualSource(channel)
+        val options = arrayOf("Automatic • Let PlayON choose") + sources.mapIndexed { index, source ->
+            val provider = source.provider.takeIf { it.isNotBlank() && !it.equals("Unknown", true) }
+                ?: "Source " + (index + 1)
+            provider + " • " + source.tier
+        }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Streaming source • " + channel.name)
+            .setSingleChoiceItems(options, if (selectedUrl == null) 0 else sources.indexOfFirst { it.url == selectedUrl } + 1) { dialog, which ->
+                val prefs = getPreferences(MODE_PRIVATE)
+                val key = manualSourcePreferenceKey(channel)
+                if (which == 0) {
+                    prefs.edit().remove(key).apply()
+                    Toast.makeText(this, "Automatic source selection enabled", Toast.LENGTH_SHORT).show()
+                    playChannel(channel)
+                } else {
+                    val source = sources.getOrNull(which - 1) ?: return@setSingleChoiceItems
+                    prefs.edit().putInt(key, source.url.hashCode()).apply()
+                    Toast.makeText(this, "Trying " + options[which], Toast.LENGTH_SHORT).show()
+                    playChannel(channel, source.url)
+                }
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun playChannel(channel: TvChannel, preferredSourceUrl: String? = savedManualSource(channel)) {
         if (::search.isInitialized && search.visibility == View.VISIBLE) {
             search.setText("")
             search.clearFocus()
@@ -502,8 +576,9 @@ class MainActivity : ComponentActivity() {
         }
         currentChannel = channel
         currentName.text = channel.name
-        status.text = "Starting stream…"
-        playback.play(channel)
+        status.text = if (preferredSourceUrl == null) "Starting • Automatic source selection…" else "Starting • Manual source…"
+        refreshServerButton()
+        playback.play(channel, preferredSourceUrl)
         renderChannels()
     }
 
