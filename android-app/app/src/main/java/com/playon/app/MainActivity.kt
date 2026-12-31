@@ -274,12 +274,13 @@ class MainActivity : ComponentActivity() {
         }
         currentText.addView(status)
         current.addView(currentText, LinearLayout.LayoutParams(0, -2, 1f))
-        serverButton = button("AUTO ▾", 11, teal) { showChannelServerPicker() }.apply {
-            background = rounded(0xFF102B32.toInt(), 12, 0xFF287D78.toInt(), 1)
-            contentDescription = "Choose streaming source for current channel"
+        serverButton = button("SERVER 1  CHANGE", 11, white) { changeCurrentServer() }.apply {
+            background = rounded(0xFF123B68.toInt(), 12, 0xFF4B9BFF.toInt(), 1)
+            contentDescription = "Change to the next available server"
             isEnabled = false
+            setPadding(dp(9), dp(5), dp(9), dp(5))
         }
-        current.addView(serverButton, LinearLayout.LayoutParams(dp(88), dp(42)).apply {
+        current.addView(serverButton, LinearLayout.LayoutParams(dp(142), dp(42)).apply {
             leftMargin = dp(8)
         })
         pageContainer.addView(current)
@@ -423,30 +424,26 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updatePlaybackStatus(message: String) {
-        // Keep the numbered server identity separate from the stream/provider name.
-        status.text = message
-        // Give every fallback server a stable, distinct visual identity.
-        val serverNumber = Regex("Server\\s+(\\d+)", RegexOption.IGNORE_CASE)
-            .find(message)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        val serverColors = intArrayOf(
-            Color.rgb(45, 210, 190),  // Server 1: teal
-            Color.rgb(75, 155, 255),  // Server 2: blue
-            Color.rgb(185, 125, 255), // Server 3: purple
-            Color.rgb(255, 177, 65),  // Server 4: amber
-            Color.rgb(255, 105, 145), // Server 5: pink
-            Color.rgb(125, 205, 105)  // Server 6: green
-        )
-        if (serverNumber != null && serverNumber > 0) {
-            val accent = serverColors[(serverNumber - 1) % serverColors.size]
-            status.setTextColor(accent)
-            status.background = rounded(
-                Color.argb(38, Color.red(accent), Color.green(accent), Color.blue(accent)),
-                9, accent, 1
-            )
-        } else {
-            status.setTextColor(muted)
-            status.background = rounded(Color.TRANSPARENT, 9)
+        // Never expose provider/source names in the player UI.
+        status.text = when {
+            message.startsWith("Playing", true) -> "Playing • Live"
+            message.startsWith("Ready", true) -> "Connected • Live"
+            message.startsWith("Buffering", true) -> "Buffering…"
+            message.startsWith("Trying", true) -> "Connecting…"
+            message.startsWith("Source failed", true) -> "Switching server…"
+            message.startsWith("All ", true) -> "Server unavailable • Retrying…"
+            else -> message.substringBefore(" • ")
         }
+        refreshServerButton()
+        val activeUrl = if (::playback.isInitialized) playback.currentSourceUrl() else null
+        val sources = currentChannel?.let { channelSourceOptions(it) }.orEmpty()
+        val index = activeUrl?.let { url -> sources.indexOfFirst { it.url == url } } ?: -1
+        val accent = serverAccent(if (index >= 0) index + 1 else 1)
+        status.setTextColor(accent)
+        status.background = rounded(
+            Color.argb(28, Color.red(accent), Color.green(accent), Color.blue(accent)),
+            9, accent, 1
+        )
     }
 
     private fun renderChannels() {
@@ -522,48 +519,43 @@ class MainActivity : ComponentActivity() {
         return channelSourceOptions(channel).firstOrNull { it.url.hashCode() == hash }?.url
     }
 
+    private fun serverAccent(number: Int): Int = when ((number - 1) % 6) {
+        0 -> Color.rgb(45, 145, 255)   // Server 1: blue
+        1 -> Color.rgb(45, 205, 125)   // Server 2: green
+        2 -> Color.rgb(175, 105, 255)  // Server 3: purple
+        3 -> Color.rgb(255, 165, 55)   // Server 4: orange
+        4 -> Color.rgb(235, 85, 125)   // Server 5: pink
+        else -> Color.rgb(45, 205, 205) // Server 6: teal
+    }
+
     private fun refreshServerButton() {
         if (!::serverButton.isInitialized) return
         val channel = currentChannel
         val sources = channel?.let { channelSourceOptions(it) }.orEmpty()
-        val manual = channel?.let { savedManualSource(it) } != null
-        serverButton.text = if (manual) "MANUAL ▾" else "AUTO ▾"
+        val activeUrl = if (::playback.isInitialized) playback.currentSourceUrl() else null
+        val sourceIndex = activeUrl?.let { url -> sources.indexOfFirst { it.url == url } } ?: -1
+        val number = if (sourceIndex >= 0) sourceIndex + 1 else 1
+        val accent = serverAccent(number)
+        serverButton.text = "SERVER $number  CHANGE"
+        serverButton.setTextColor(Color.WHITE)
+        serverButton.background = rounded(
+            Color.argb(48, Color.red(accent), Color.green(accent), Color.blue(accent)),
+            12, accent, 2
+        )
         serverButton.isEnabled = sources.size > 1
         serverButton.alpha = if (serverButton.isEnabled) 1f else 0.55f
     }
 
-    private fun showChannelServerPicker() {
+    private fun changeCurrentServer() {
         val channel = currentChannel ?: return
         val sources = channelSourceOptions(channel)
-        if (sources.size < 2) {
-            Toast.makeText(this, "This channel has only one available source", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val selectedUrl = savedManualSource(channel)
-        val options = arrayOf("Automatic • Let PlayON choose") + sources.mapIndexed { index, source ->
-            val provider = source.provider.takeIf { it.isNotBlank() && !it.equals("Unknown", true) }
-                ?: "Source " + (index + 1)
-            provider + " • " + source.tier
-        }.toTypedArray()
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Streaming source • " + channel.name)
-            .setSingleChoiceItems(options, if (selectedUrl == null) 0 else sources.indexOfFirst { it.url == selectedUrl } + 1) { dialog, which ->
-                val prefs = getPreferences(MODE_PRIVATE)
-                val key = manualSourcePreferenceKey(channel)
-                if (which == 0) {
-                    prefs.edit().remove(key).apply()
-                    Toast.makeText(this, "Automatic source selection enabled", Toast.LENGTH_SHORT).show()
-                    playChannel(channel)
-                } else {
-                    val source = sources.getOrNull(which - 1) ?: return@setSingleChoiceItems
-                    prefs.edit().putInt(key, source.url.hashCode()).apply()
-                    Toast.makeText(this, "Trying " + options[which], Toast.LENGTH_SHORT).show()
-                    playChannel(channel, source.url)
-                }
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+        if (sources.size < 2) return
+        val activeUrl = playback.currentSourceUrl()
+        val currentIndex = activeUrl?.let { url -> sources.indexOfFirst { it.url == url } } ?: -1
+        val next = sources[(currentIndex + 1).mod(sources.size)]
+        getPreferences(MODE_PRIVATE).edit()
+            .putInt(manualSourcePreferenceKey(channel), next.url.hashCode()).apply()
+        playChannel(channel, next.url)
     }
 
     private fun playChannel(channel: TvChannel, preferredSourceUrl: String? = savedManualSource(channel)) {
