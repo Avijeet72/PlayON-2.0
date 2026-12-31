@@ -214,7 +214,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         }
     }
 
-    fun play(channel: TvChannel) {
+    fun play(channel: TvChannel, preferredSourceUrl: String? = null) {
         session++
         handler.removeCallbacks(watchdog)
         handler.removeCallbacks(firstFrameWatchdog)
@@ -230,6 +230,12 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
             .filterNot { it.tier.equals("DEAD", true) || it.tier.equals("UNCERTAIN", true) }
             .withIndex().sortedWith(compareBy<IndexedValue<StreamSource>> { sourceScore(it.value) }
                 .thenBy { it.index }).map { it.value }
+        // Manual selection changes only the first attempt. Remaining sources retain
+        // their AutoTune order and remain available to the normal fallback engine.
+        val preferred = preferredSourceUrl?.let { url -> orderedSources.firstOrNull { it.url == url } }
+        if (preferred != null) {
+            orderedSources = listOf(preferred) + orderedSources.filterNot { it.url == preferred.url }
+        }
         activeChannel = channel.copy(streamUrls = orderedSources.map { it.url }, streamSources = orderedSources)
         sourceIndex = 0
         fallbackCount = 0
@@ -361,8 +367,13 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         trackSelector.setParameters(trackSelector.buildUponParameters().setMaxVideoSize(width, height).build())
     }
 
-    private fun sourceLabel(): String =
-        if (orderedSources.isEmpty()) "No server" else "Server ${sourceIndex + 1}"
+    private fun sourceLabel(): String {
+        val source = orderedSources.getOrNull(sourceIndex) ?: return "No server"
+        val provider = source.provider.takeIf { it.isNotBlank() && !it.equals("Unknown", true) }
+            ?: "Source " + (sourceIndex + 1)
+        val tier = source.tier.takeIf { it.isNotBlank() && !it.equals("UNKNOWN", true) }
+        return if (tier == null) provider else provider + " • " + tier
+    }
     fun currentSourceLabel() = sourceLabel()
     fun currentSourceProvider() = orderedSources.getOrNull(sourceIndex)?.provider ?: "Unknown"
     fun currentSourceTier() = orderedSources.getOrNull(sourceIndex)?.tier ?: "UNKNOWN"
