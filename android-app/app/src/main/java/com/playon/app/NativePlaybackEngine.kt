@@ -378,6 +378,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     fun currentSourceProvider() = orderedSources.getOrNull(sourceIndex)?.provider ?: "Unknown"
     fun currentSourceTier() = orderedSources.getOrNull(sourceIndex)?.tier ?: "UNKNOWN"
     fun currentSourceIndex() = sourceIndex
+    fun currentSourceUrl() = orderedSources.getOrNull(sourceIndex)?.url
     fun totalSources() = orderedSources.size
     fun fallbackAttempts() = fallbackCount
     fun failureReason() = lastFailureReason
