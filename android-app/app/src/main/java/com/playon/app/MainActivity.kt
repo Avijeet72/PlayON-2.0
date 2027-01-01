@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -43,12 +44,30 @@ class MainActivity : ComponentActivity() {
     private lateinit var menuButton: TextView
     private lateinit var overflowButton: TextView
     private lateinit var serverButton: TextView
+    private lateinit var serverLabel: TextView
+    private lateinit var landscapeServerPanel: LinearLayout
+    private lateinit var landscapeServerLabel: TextView
+    private lateinit var landscapeServerButton: TextView
     private lateinit var controlsOverlay: LinearLayout
     private lateinit var fullscreenButton: TextView
     private val controlsHandler = Handler(Looper.getMainLooper())
+    private val splashHandler = Handler(Looper.getMainLooper())
+    private var splashOverlay: View? = null
+    private var splashShownAt = 0L
+    private var splashDataReady = false
+    private val dismissSplashRunnable = Runnable {
+        val overlay = splashOverlay
+        (overlay?.parent as? ViewGroup)?.removeView(overlay)
+        splashOverlay = null
+    }
+    private val splashTimeoutRunnable = Runnable {
+        splashDataReady = true
+        scheduleSplashDismiss()
+    }
     private val hideControls = Runnable {
         if (::controlsOverlay.isInitialized) controlsOverlay.visibility = View.GONE
         if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.GONE
+        if (::landscapeServerPanel.isInitialized && fullscreen) landscapeServerPanel.visibility = View.GONE
     }
     private lateinit var playPauseButton: TextView
     private lateinit var status: TextView
@@ -253,6 +272,44 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Toggle fullscreen"
         }
         playerStage.addView(fullscreenButton, android.widget.FrameLayout.LayoutParams(dp(44), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(9); bottomMargin = dp(9) })
+
+        // Landscape-only server switcher stays on top of the video in fullscreen.
+        landscapeServerPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = rounded(0xE8171D24.toInt(), 16, 0xFF343A42.toInt(), 1)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            elevation = dp(14).toFloat()
+            visibility = View.GONE
+        }
+        landscapeServerLabel = button("←", 21, white) {
+            changeCurrentServer(-1)
+            revealControls()
+        }.apply {
+            background = rounded(0xFF292929.toInt(), 12, 0xFF3A3A3A.toInt(), 1)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            minWidth = dp(58)
+            contentDescription = "Previous server"
+        }
+        landscapeServerButton = button("→", 21, Color.BLACK) {
+            changeCurrentServer(1)
+            revealControls()
+        }.apply {
+            background = rounded(0xFFFFA51A.toInt(), 12)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            minWidth = dp(58)
+            contentDescription = "Next server"
+        }
+        landscapeServerPanel.addView(landscapeServerLabel, LinearLayout.LayoutParams(dp(58), dp(44)))
+        landscapeServerPanel.addView(landscapeServerButton, LinearLayout.LayoutParams(dp(58), dp(44)).apply {
+            leftMargin = dp(6)
+        })
+        // Keep the compact server arrows immediately left of the fullscreen control.
+        // Both controls stay aligned along the bottom edge in landscape mode.
+        playerStage.addView(landscapeServerPanel, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.RIGHT or Gravity.BOTTOM).apply {
+            rightMargin = dp(62) // 44dp fullscreen button + 9dp outer margin + 9dp gap
+            bottomMargin = dp(9)
+        })
         normalStageParams = LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(4) }
         pageContainer.addView(playerStage, normalStageParams)
         // Keep Fit / Stretch below the video, not over the picture.
@@ -274,30 +331,75 @@ class MainActivity : ComponentActivity() {
         }
         currentText.addView(status)
         current.addView(currentText, LinearLayout.LayoutParams(0, -2, 1f))
-        serverButton = button("SERVER 1  CHANGE", 11, white) { changeCurrentServer() }.apply {
-            background = rounded(0xFF123B68.toInt(), 12, 0xFF4B9BFF.toInt(), 1)
+        val serverControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(0xFF0C1725.toInt(), 14, 0xFF24445B.toInt(), 1)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        serverButton = button("CHANGE", 10, white) { changeCurrentServer() }.apply {
+            background = rounded(0xFF183044.toInt(), 10, 0xFF3A6678.toInt(), 1)
             contentDescription = "Change to the next available server"
             isEnabled = false
-            setPadding(dp(9), dp(5), dp(9), dp(5))
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            minWidth = dp(62)
         }
-        current.addView(serverButton, LinearLayout.LayoutParams(dp(142), dp(42)).apply {
+        serverLabel = label("SERVER 1", 10, Color.rgb(45, 145, 255), true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(9), dp(8), dp(9), dp(8))
+            background = rounded(0x332D91FF, 10, 0xFF2D91FF.toInt(), 1)
+            minWidth = dp(78)
+            contentDescription = "Currently connected server"
+        }
+        // Premium player control order: connected server on the left, CHANGE on the right.
+        serverControls.addView(serverLabel, LinearLayout.LayoutParams(-2, dp(34)))
+        serverControls.addView(serverButton, LinearLayout.LayoutParams(-2, dp(34)).apply {
+            leftMargin = dp(6)
+        })
+        current.addView(serverControls, LinearLayout.LayoutParams(-2, dp(42)).apply {
             leftMargin = dp(8)
         })
         pageContainer.addView(current)
 
         val categories = horizontalStrip(pageContainer)
-        listOf("ALL", "BANGLA", "INDIAN", "NEWS", "SPORTS", "ENTERTAINMENT").forEach { name ->
-            categories.addView(chip(name, name == category) {
-                category = name
-                renderChannels()
-            })
+        val categoryChips = mutableListOf<TextView>()
+        fun refreshCategorySelection() {
+            categoryChips.forEach { item ->
+                val selected = item.text.toString() == category
+                item.setTextColor(if (selected) Color.BLACK else white)
+                item.background = rounded(
+                    if (selected) Color.rgb(20, 151, 135) else Color.rgb(24, 29, 43),
+                    11,
+                    if (selected) teal else Color.rgb(53, 60, 78),
+                    1
+                )
+                item.isSelected = selected
+                item.contentDescription = "${item.text}" + if (selected) ", selected" else ""
+            }
         }
+        listOf("ALL", "BANGLA", "INDIAN", "NEWS", "SPORTS", "ENTERTAINMENT").forEach { name ->
+            val item = chip(name, name == category) {
+                category = name
+                refreshCategorySelection()
+                renderChannels()
+            }
+            categoryChips.add(item)
+            categories.addView(item)
+        }
+        refreshCategorySelection()
 
         // Compact channel-first layout: the grid gets priority over section headings.
-        countBadge = label("0 CHANNELS", 10, muted, true).apply {
-            setPadding(dp(2), dp(3), dp(2), dp(5))
+        countBadge = label("LOADING CHANNELS…", 13, teal, true).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            includeFontPadding = false
+            setPadding(dp(12), 0, dp(12), 0)
+            background = rounded(0xFF101D2B.toInt(), 10, 0xFF24445B.toInt(), 1)
+            contentDescription = "Total channel count"
         }
-        pageContainer.addView(countBadge, LinearLayout.LayoutParams(-1, -2))
+        // A fixed, compact counter improves readability without changing the grid layout.
+        pageContainer.addView(countBadge, LinearLayout.LayoutParams(-1, dp(32)).apply {
+            bottomMargin = dp(5)
+        })
 
         search = EditText(this).apply {
             hint = "⌕  Search channels…"
@@ -326,6 +428,7 @@ class MainActivity : ComponentActivity() {
         pageContainer.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
         setContentView(rootContainer)
+        showSplashScreen()
         updater = PlayOnUpdater(this, io)
         updater.register()
         favourites.addAll(getPreferences(MODE_PRIVATE).getStringSet("favourites", emptySet()) ?: emptySet())
@@ -372,6 +475,7 @@ class MainActivity : ComponentActivity() {
                     renderChannels()
                     status.text = "Ready • ${cached.size} saved channels • Updating…"
                     currentStatusText = status.text.toString()
+                    markSplashDataReady()
                     // Start from the locally cached list immediately; remote refresh continues in background.
                     if (!initialAutoplayStarted && currentChannel == null) {
                         initialAutoplayStarted = true
@@ -386,6 +490,7 @@ class MainActivity : ComponentActivity() {
                     status.text = "Ready • ${updated.size} channels • Native ExoPlayer"
                     currentStatusText = status.text.toString()
                     playlistLoading = false
+                    markSplashDataReady()
                     // Cold installs without a cache start the first channel as soon as the playlist arrives.
                     if (!initialAutoplayStarted && currentChannel == null) {
                         initialAutoplayStarted = true
@@ -399,9 +504,83 @@ class MainActivity : ComponentActivity() {
                         else "Playlist load failed: ${e.message ?: "Network error"}"
                     status.text = message
                     currentStatusText = message
+                    markSplashDataReady()
                 }
             }
         }
+    }
+
+    private fun showSplashScreen() {
+        splashShownAt = SystemClock.uptimeMillis()
+        splashDataReady = false
+
+        val overlay = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(8, 15, 25))
+            isClickable = true
+            isFocusable = true
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(24), dp(28), dp(24))
+        }
+        val logoTile = android.widget.FrameLayout(this).apply {
+            background = rounded(Color.rgb(29, 40, 59), 34)
+            elevation = dp(8).toFloat()
+        }
+        logoTile.addView(ImageView(this).apply {
+            setImageResource(R.drawable.playon_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "PlayON logo"
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+        }, android.widget.FrameLayout.LayoutParams(dp(124), dp(124), Gravity.CENTER))
+        content.addView(logoTile, LinearLayout.LayoutParams(dp(124), dp(124)))
+        content.addView(label("PlayON", 30, white, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(24), 0, dp(4))
+        })
+        content.addView(label("Your World of Entertainment", 15, muted).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
+            setLineSpacing(dp(3).toFloat(), 1.0f)
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+            layoutParams = LinearLayout.LayoutParams(dp(300), -2).apply {
+                gravity = Gravity.CENTER
+                topMargin = dp(2)
+            }
+        })
+        val progress = android.widget.ProgressBar(this).apply {
+            isIndeterminate = true
+            if (android.os.Build.VERSION.SDK_INT >= 21) {
+                indeterminateTintList = android.content.res.ColorStateList.valueOf(teal)
+            }
+        }
+        content.addView(progress, LinearLayout.LayoutParams(dp(28), dp(28)).apply {
+            gravity = Gravity.CENTER
+            topMargin = dp(42)
+        })
+        overlay.addView(content, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+
+        val contentRoot = findViewById<ViewGroup>(android.R.id.content)
+        contentRoot.addView(overlay, android.widget.FrameLayout.LayoutParams(-1, -1))
+        splashOverlay = overlay
+        splashHandler.postDelayed(splashTimeoutRunnable, 12_000L)
+    }
+
+    private fun markSplashDataReady() {
+        if (splashOverlay == null) return
+        splashDataReady = true
+        splashHandler.removeCallbacks(splashTimeoutRunnable)
+        scheduleSplashDismiss()
+    }
+
+    private fun scheduleSplashDismiss() {
+        if (!splashDataReady || splashOverlay == null) return
+        val minimumDisplayMs = 1_600L
+        val elapsed = SystemClock.uptimeMillis() - splashShownAt
+        val remaining = (minimumDisplayMs - elapsed).coerceAtLeast(0L)
+        splashHandler.removeCallbacks(dismissSplashRunnable)
+        splashHandler.postDelayed(dismissSplashRunnable, remaining)
     }
 
     private fun toggleChannelSearch() {
@@ -456,7 +635,16 @@ class MainActivity : ComponentActivity() {
                 channel.name.contains(category, true)) &&
                 channel.name.contains(query, true)
         }.toList()
-        countBadge.text = filtered.size.toString() + " CHANNELS"
+        val totalCount = channels.size
+        countBadge.text = if (totalCount == 0 && playlistLoading) {
+            "LOADING CHANNELS…"
+        } else if (filtered.size == totalCount) {
+            "TOTAL CHANNELS   $totalCount"
+        } else {
+            "TOTAL CHANNELS   $totalCount     SHOWING   ${filtered.size}"
+        }
+        countBadge.contentDescription =
+            "Total channels: $totalCount. Currently showing: ${filtered.size}."
         channelAdapter.submit(filtered, currentChannel?.name, favourites)
         if (tvMode) grid.post {
             if (!grid.hasFocus()) grid.getChildAt(0)?.requestFocus()
@@ -532,27 +720,43 @@ class MainActivity : ComponentActivity() {
         if (!::serverButton.isInitialized) return
         val channel = currentChannel
         val sources = channel?.let { channelSourceOptions(it) }.orEmpty()
-        val activeUrl = if (::playback.isInitialized) playback.currentSourceUrl() else null
+        // Show only a source that has actually rendered a video frame, not one merely being attempted.
+        val activeUrl = if (::playback.isInitialized) playback.currentConnectedSourceUrl() else null
         val sourceIndex = activeUrl?.let { url -> sources.indexOfFirst { it.url == url } } ?: -1
         val number = if (sourceIndex >= 0) sourceIndex + 1 else 1
         val accent = serverAccent(number)
-        serverButton.text = "SERVER $number  CHANGE"
-        serverButton.setTextColor(Color.WHITE)
+        serverLabel.text = if (sourceIndex >= 0) "SERVER $number" else "SERVER —"
+        serverLabel.setTextColor(accent)
+        serverLabel.background = rounded(
+            Color.argb(35, Color.red(accent), Color.green(accent), Color.blue(accent)),
+            10, accent, 1
+        )
+        serverButton.setTextColor(accent)
         serverButton.background = rounded(
-            Color.argb(48, Color.red(accent), Color.green(accent), Color.blue(accent)),
-            12, accent, 2
+            Color.argb(22, Color.red(accent), Color.green(accent), Color.blue(accent)),
+            10, accent, 1
         )
         serverButton.isEnabled = sources.size > 1
-        serverButton.alpha = if (serverButton.isEnabled) 1f else 0.55f
+        serverButton.alpha = if (serverButton.isEnabled) 1f else 0.5f
+        if (::landscapeServerLabel.isInitialized) {
+            val canSwitch = sources.size > 1
+            landscapeServerLabel.isEnabled = canSwitch
+            landscapeServerButton.isEnabled = canSwitch
+            landscapeServerLabel.alpha = if (canSwitch) 1f else 0.45f
+            landscapeServerButton.alpha = if (canSwitch) 1f else 0.45f
+        }
     }
 
-    private fun changeCurrentServer() {
+    private fun changeCurrentServer(direction: Int = 1) {
         val channel = currentChannel ?: return
         val sources = channelSourceOptions(channel)
         if (sources.size < 2) return
         val activeUrl = playback.currentSourceUrl()
         val currentIndex = activeUrl?.let { url -> sources.indexOfFirst { it.url == url } } ?: -1
-        val next = sources[(currentIndex + 1).mod(sources.size)]
+        val nextIndex = if (currentIndex < 0) {
+            if (direction < 0) sources.lastIndex else 0
+        } else (currentIndex + direction).mod(sources.size)
+        val next = sources[nextIndex]
         getPreferences(MODE_PRIVATE).edit()
             .putInt(manualSourcePreferenceKey(channel), next.url.hashCode()).apply()
         playChannel(channel, next.url)
@@ -1019,16 +1223,23 @@ class MainActivity : ComponentActivity() {
         if (!::controlsOverlay.isInitialized) return
         controlsOverlay.visibility = View.VISIBLE
         if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.VISIBLE
+        if (fullscreen && ::landscapeServerPanel.isInitialized) {
+            landscapeServerPanel.visibility = View.VISIBLE
+        }
         controlsHandler.removeCallbacks(hideControls)
         controlsHandler.postDelayed(hideControls, 3_000)
     }
 
     private fun toggleControls() {
         if (!::controlsOverlay.isInitialized) return
-        if (controlsOverlay.visibility == View.VISIBLE || (::fullscreenButton.isInitialized && fullscreenButton.visibility == View.VISIBLE)) {
+        val anyVisible = controlsOverlay.visibility == View.VISIBLE ||
+            (::fullscreenButton.isInitialized && fullscreenButton.visibility == View.VISIBLE) ||
+            (fullscreen && ::landscapeServerPanel.isInitialized && landscapeServerPanel.visibility == View.VISIBLE)
+        if (anyVisible) {
             controlsHandler.removeCallbacks(hideControls)
             controlsOverlay.visibility = View.GONE
             if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.GONE
+            if (fullscreen && ::landscapeServerPanel.isInitialized) landscapeServerPanel.visibility = View.GONE
         } else revealControls()
     }
 
@@ -1042,6 +1253,7 @@ class MainActivity : ComponentActivity() {
             pageContainer.visibility = View.GONE
             rootContainer.addView(playerStage, LinearLayout.LayoutParams(-1, -1))
             fullscreen = true
+            if (::landscapeServerPanel.isInitialized) landscapeServerPanel.visibility = View.VISIBLE
             window.decorView.systemUiVisibility =
                 View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         } else {
@@ -1049,6 +1261,7 @@ class MainActivity : ComponentActivity() {
             pageContainer.addView(playerStage, 1, normalStageParams)
             pageContainer.visibility = View.VISIBLE
             fullscreen = false
+            if (::landscapeServerPanel.isInitialized) landscapeServerPanel.visibility = View.GONE
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
             requestedOrientation = if (tvMode) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -1060,6 +1273,67 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK && fullscreen) { toggleFullscreen(); return true }
         return super.onKeyDown(keyCode, event)
+    }
+
+    private fun showExitConfirmation() {
+        if (isFinishing || isDestroyed) return
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(22), dp(22), dp(18))
+            background = rounded(0xFF081321.toInt(), 24, 0xFF20CDBB.toInt(), 1)
+        }
+        val iconTile = TextView(this).apply {
+            text = "↗"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(teal)
+            background = rounded(0xFF12313B.toInt(), 18, 0x6635DECF, 1)
+        }
+        panel.addView(iconTile, LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+            gravity = Gravity.CENTER
+            bottomMargin = dp(14)
+        })
+        panel.addView(label("Leaving PlayON?", 21, white, true).apply {
+            gravity = Gravity.CENTER
+        })
+        panel.addView(label("Are you sure you want to exit?", 13, muted).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(7), 0, dp(20))
+        })
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val dialog = android.app.AlertDialog.Builder(this).setView(panel).create()
+        val no = button("NO, STAY", 12, white) { dialog.dismiss() }.apply {
+            background = rounded(0xFF17283A.toInt(), 12, 0xFF35536A.toInt(), 1)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        val yes = button("YES, EXIT", 12, 0xFF06131B.toInt()) {
+            dialog.dismiss()
+            // onDestroy releases the native player and stops background work.
+            finish()
+        }.apply {
+            background = rounded(0xFF35DECF.toInt(), 12)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        actions.addView(no, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+        actions.addView(yes, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
+        panel.addView(actions)
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), -2)
+    }
+
+    @Deprecated("Use the Android back dispatcher")
+    override fun onBackPressed() {
+        if (fullscreen) {
+            toggleFullscreen()
+        } else {
+            showExitConfirmation()
+        }
     }
 
     override fun onResume() {
@@ -1081,6 +1355,8 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         if (::updater.isInitialized) updater.unregister()
         controlsHandler.removeCallbacks(hideControls)
+        splashHandler.removeCallbacks(splashTimeoutRunnable)
+        splashHandler.removeCallbacks(dismissSplashRunnable)
         if (::playback.isInitialized) playback.release()
         io.shutdownNow()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
