@@ -51,19 +51,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var controlsOverlay: LinearLayout
     private lateinit var fullscreenButton: TextView
     private val controlsHandler = Handler(Looper.getMainLooper())
-    private val splashHandler = Handler(Looper.getMainLooper())
-    private var splashOverlay: View? = null
-    private var splashShownAt = 0L
-    private var splashDataReady = false
-    private val dismissSplashRunnable = Runnable {
-        val overlay = splashOverlay
-        (overlay?.parent as? ViewGroup)?.removeView(overlay)
-        splashOverlay = null
-    }
-    private val splashTimeoutRunnable = Runnable {
-        splashDataReady = true
-        scheduleSplashDismiss()
-    }
     private val hideControls = Runnable {
         if (::controlsOverlay.isInitialized) controlsOverlay.visibility = View.GONE
         if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.GONE
@@ -428,7 +415,6 @@ class MainActivity : ComponentActivity() {
         pageContainer.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
         setContentView(rootContainer)
-        showSplashScreen()
         updater = PlayOnUpdater(this, io)
         updater.register()
         favourites.addAll(getPreferences(MODE_PRIVATE).getStringSet("favourites", emptySet()) ?: emptySet())
@@ -475,7 +461,6 @@ class MainActivity : ComponentActivity() {
                     renderChannels()
                     status.text = "Ready • ${cached.size} saved channels • Updating…"
                     currentStatusText = status.text.toString()
-                    markSplashDataReady()
                     // Start from the locally cached list immediately; remote refresh continues in background.
                     if (!initialAutoplayStarted && currentChannel == null) {
                         initialAutoplayStarted = true
@@ -490,7 +475,6 @@ class MainActivity : ComponentActivity() {
                     status.text = "Ready • ${updated.size} channels • Native ExoPlayer"
                     currentStatusText = status.text.toString()
                     playlistLoading = false
-                    markSplashDataReady()
                     // Cold installs without a cache start the first channel as soon as the playlist arrives.
                     if (!initialAutoplayStarted && currentChannel == null) {
                         initialAutoplayStarted = true
@@ -504,83 +488,9 @@ class MainActivity : ComponentActivity() {
                         else "Playlist load failed: ${e.message ?: "Network error"}"
                     status.text = message
                     currentStatusText = message
-                    markSplashDataReady()
                 }
             }
         }
-    }
-
-    private fun showSplashScreen() {
-        splashShownAt = SystemClock.uptimeMillis()
-        splashDataReady = false
-
-        val overlay = android.widget.FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(8, 15, 25))
-            isClickable = true
-            isFocusable = true
-        }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(28), dp(24), dp(28), dp(24))
-        }
-        val logoTile = android.widget.FrameLayout(this).apply {
-            background = rounded(Color.rgb(29, 40, 59), 34)
-            elevation = dp(8).toFloat()
-        }
-        logoTile.addView(ImageView(this).apply {
-            setImageResource(R.drawable.playon_logo)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "PlayON logo"
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-        }, android.widget.FrameLayout.LayoutParams(dp(124), dp(124), Gravity.CENTER))
-        content.addView(logoTile, LinearLayout.LayoutParams(dp(124), dp(124)))
-        content.addView(label("PlayON", 30, white, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(24), 0, dp(4))
-        })
-        content.addView(label("Your World of Entertainment", 15, muted).apply {
-            gravity = Gravity.CENTER
-            maxLines = 2
-            setLineSpacing(dp(3).toFloat(), 1.0f)
-            setPadding(dp(8), dp(2), dp(8), dp(2))
-            layoutParams = LinearLayout.LayoutParams(dp(300), -2).apply {
-                gravity = Gravity.CENTER
-                topMargin = dp(2)
-            }
-        })
-        val progress = android.widget.ProgressBar(this).apply {
-            isIndeterminate = true
-            if (android.os.Build.VERSION.SDK_INT >= 21) {
-                indeterminateTintList = android.content.res.ColorStateList.valueOf(teal)
-            }
-        }
-        content.addView(progress, LinearLayout.LayoutParams(dp(28), dp(28)).apply {
-            gravity = Gravity.CENTER
-            topMargin = dp(42)
-        })
-        overlay.addView(content, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-
-        val contentRoot = findViewById<ViewGroup>(android.R.id.content)
-        contentRoot.addView(overlay, android.widget.FrameLayout.LayoutParams(-1, -1))
-        splashOverlay = overlay
-        splashHandler.postDelayed(splashTimeoutRunnable, 12_000L)
-    }
-
-    private fun markSplashDataReady() {
-        if (splashOverlay == null) return
-        splashDataReady = true
-        splashHandler.removeCallbacks(splashTimeoutRunnable)
-        scheduleSplashDismiss()
-    }
-
-    private fun scheduleSplashDismiss() {
-        if (!splashDataReady || splashOverlay == null) return
-        val minimumDisplayMs = 1_600L
-        val elapsed = SystemClock.uptimeMillis() - splashShownAt
-        val remaining = (minimumDisplayMs - elapsed).coerceAtLeast(0L)
-        splashHandler.removeCallbacks(dismissSplashRunnable)
-        splashHandler.postDelayed(dismissSplashRunnable, remaining)
     }
 
     private fun toggleChannelSearch() {
@@ -1355,8 +1265,6 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         if (::updater.isInitialized) updater.unregister()
         controlsHandler.removeCallbacks(hideControls)
-        splashHandler.removeCallbacks(splashTimeoutRunnable)
-        splashHandler.removeCallbacks(dismissSplashRunnable)
         if (::playback.isInitialized) playback.release()
         io.shutdownNow()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
