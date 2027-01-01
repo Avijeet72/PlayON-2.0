@@ -1146,6 +1146,28 @@ class MainActivity : ComponentActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    private fun showExitConfirmation() {
+        if (isFinishing || isDestroyed) return
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Exit PlayON?")
+            .setMessage("Are you sure you want to exit PlayON?")
+            .setNegativeButton("NO", null)
+            .setPositiveButton("YES") { _, _ ->
+                // onDestroy releases the native player and stops background work.
+                finish()
+            }
+            .show()
+    }
+
+    @Deprecated("Use the Android back dispatcher")
+    override fun onBackPressed() {
+        if (fullscreen) {
+            toggleFullscreen()
+        } else {
+            showExitConfirmation()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (::updater.isInitialized) {
