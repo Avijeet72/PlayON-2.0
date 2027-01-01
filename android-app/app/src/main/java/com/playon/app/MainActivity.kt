@@ -304,9 +304,11 @@ class MainActivity : ComponentActivity() {
         landscapeServerPanel.addView(landscapeServerButton, LinearLayout.LayoutParams(dp(58), dp(44)).apply {
             leftMargin = dp(6)
         })
-        // Keep the compact server arrows at the right edge of the landscape video.
-        playerStage.addView(landscapeServerPanel, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply {
-            rightMargin = dp(16)
+        // Keep the compact server arrows immediately left of the fullscreen control.
+        // Both controls stay aligned along the bottom edge in landscape mode.
+        playerStage.addView(landscapeServerPanel, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.RIGHT or Gravity.BOTTOM).apply {
+            rightMargin = dp(62) // 44dp fullscreen button + 9dp outer margin + 9dp gap
+            bottomMargin = dp(9)
         })
         normalStageParams = LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(4) }
         pageContainer.addView(playerStage, normalStageParams)

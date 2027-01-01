@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [android-app-dev, android-ui-redesign-dev, feature/android-ui-plus-cache-fallback-20261229, fix/android-channel-dedupe-20261229, feature/android-inapp-updater-20261229, fix/android-auto-build-updater-20261230, feature/android-manual-server-select-20261231, feature/android-premium-splash-20270101]
+    branches: [android-app-dev, android-ui-redesign-dev, feature/android-ui-plus-cache-fallback-20261229, fix/android-channel-dedupe-20261229, feature/android-inapp-updater-20261229, fix/android-auto-build-updater-20261230, feature/android-manual-server-select-20261231, feature/android-premium-splash-20270101, fix/android-landscape-server-arrows-left-20270101]
     paths:
       - "android-app/**"
       - ".github/workflows/playon-android.yml"
