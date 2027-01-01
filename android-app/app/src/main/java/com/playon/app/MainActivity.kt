@@ -276,35 +276,35 @@ class MainActivity : ComponentActivity() {
         landscapeServerPanel = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = rounded(0xE8171D24.toInt(), 20, 0xFF343A42.toInt(), 1)
-            setPadding(dp(9), dp(8), dp(9), dp(8))
-            elevation = dp(18).toFloat()
+            background = rounded(0xE8171D24.toInt(), 16, 0xFF343A42.toInt(), 1)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            elevation = dp(14).toFloat()
             visibility = View.GONE
         }
-        landscapeServerLabel = button("←", 27, white) {
+        landscapeServerLabel = button("←", 21, white) {
             changeCurrentServer(-1)
             revealControls()
         }.apply {
-            background = rounded(0xFF292929.toInt(), 15, 0xFF3A3A3A.toInt(), 1)
-            setPadding(dp(18), dp(10), dp(18), dp(10))
-            minWidth = dp(76)
+            background = rounded(0xFF292929.toInt(), 12, 0xFF3A3A3A.toInt(), 1)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            minWidth = dp(58)
             contentDescription = "Previous server"
         }
-        landscapeServerButton = button("→", 27, Color.BLACK) {
+        landscapeServerButton = button("→", 21, Color.BLACK) {
             changeCurrentServer(1)
             revealControls()
         }.apply {
-            background = rounded(0xFFFFA51A.toInt(), 15)
-            setPadding(dp(18), dp(10), dp(18), dp(10))
-            minWidth = dp(76)
+            background = rounded(0xFFFFA51A.toInt(), 12)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            minWidth = dp(58)
             contentDescription = "Next server"
         }
-        landscapeServerPanel.addView(landscapeServerLabel, LinearLayout.LayoutParams(dp(76), dp(58)))
-        landscapeServerPanel.addView(landscapeServerButton, LinearLayout.LayoutParams(dp(76), dp(58)).apply {
-            leftMargin = dp(10)
+        landscapeServerPanel.addView(landscapeServerLabel, LinearLayout.LayoutParams(dp(58), dp(44)))
+        landscapeServerPanel.addView(landscapeServerButton, LinearLayout.LayoutParams(dp(58), dp(44)).apply {
+            leftMargin = dp(6)
         })
         playerStage.addView(landscapeServerPanel, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply {
-            bottomMargin = dp(20)
+            bottomMargin = dp(14)
         })
         normalStageParams = LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(4) }
         pageContainer.addView(playerStage, normalStageParams)
