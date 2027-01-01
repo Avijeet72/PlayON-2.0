@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var menuButton: TextView
     private lateinit var overflowButton: TextView
     private lateinit var serverButton: TextView
+    private lateinit var serverLabel: TextView
     private lateinit var controlsOverlay: LinearLayout
     private lateinit var fullscreenButton: TextView
     private val controlsHandler = Handler(Looper.getMainLooper())
@@ -288,13 +289,31 @@ class MainActivity : ComponentActivity() {
         }
         currentText.addView(status)
         current.addView(currentText, LinearLayout.LayoutParams(0, -2, 1f))
-        serverButton = button("SERVER 1  CHANGE", 11, white) { changeCurrentServer() }.apply {
-            background = rounded(0xFF123B68.toInt(), 12, 0xFF4B9BFF.toInt(), 1)
+        val serverControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(0xFF0C1725.toInt(), 14, 0xFF24445B.toInt(), 1)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        serverButton = button("CHANGE", 10, white) { changeCurrentServer() }.apply {
+            background = rounded(0xFF183044.toInt(), 10, 0xFF3A6678.toInt(), 1)
             contentDescription = "Change to the next available server"
             isEnabled = false
-            setPadding(dp(9), dp(5), dp(9), dp(5))
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            minWidth = dp(62)
         }
-        current.addView(serverButton, LinearLayout.LayoutParams(dp(142), dp(42)).apply {
+        serverLabel = label("SERVER 1", 10, Color.rgb(45, 145, 255), true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(9), dp(8), dp(9), dp(8))
+            background = rounded(0x332D91FF, 10, 0xFF2D91FF.toInt(), 1)
+            minWidth = dp(78)
+            contentDescription = "Currently connected server"
+        }
+        serverControls.addView(serverButton, LinearLayout.LayoutParams(-2, dp(34)))
+        serverControls.addView(serverLabel, LinearLayout.LayoutParams(-2, dp(34)).apply {
+            leftMargin = dp(4)
+        })
+        current.addView(serverControls, LinearLayout.LayoutParams(-2, dp(42)).apply {
             leftMargin = dp(8)
         })
         pageContainer.addView(current)
@@ -616,18 +635,24 @@ class MainActivity : ComponentActivity() {
         if (!::serverButton.isInitialized) return
         val channel = currentChannel
         val sources = channel?.let { channelSourceOptions(it) }.orEmpty()
-        val activeUrl = if (::playback.isInitialized) playback.currentSourceUrl() else null
+        // Show only a source that has actually rendered a video frame, not one merely being attempted.
+        val activeUrl = if (::playback.isInitialized) playback.currentConnectedSourceUrl() else null
         val sourceIndex = activeUrl?.let { url -> sources.indexOfFirst { it.url == url } } ?: -1
         val number = if (sourceIndex >= 0) sourceIndex + 1 else 1
         val accent = serverAccent(number)
-        serverButton.text = "SERVER $number  CHANGE"
-        serverButton.setTextColor(Color.WHITE)
+        serverLabel.text = if (sourceIndex >= 0) "SERVER $number" else "SERVER —"
+        serverLabel.setTextColor(accent)
+        serverLabel.background = rounded(
+            Color.argb(35, Color.red(accent), Color.green(accent), Color.blue(accent)),
+            10, accent, 1
+        )
+        serverButton.setTextColor(accent)
         serverButton.background = rounded(
-            Color.argb(48, Color.red(accent), Color.green(accent), Color.blue(accent)),
-            12, accent, 2
+            Color.argb(22, Color.red(accent), Color.green(accent), Color.blue(accent)),
+            10, accent, 1
         )
         serverButton.isEnabled = sources.size > 1
-        serverButton.alpha = if (serverButton.isEnabled) 1f else 0.55f
+        serverButton.alpha = if (serverButton.isEnabled) 1f else 0.5f
     }
 
     private fun changeCurrentServer() {
