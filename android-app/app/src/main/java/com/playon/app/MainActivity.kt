@@ -45,6 +45,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var overflowButton: TextView
     private lateinit var serverButton: TextView
     private lateinit var serverLabel: TextView
+    private lateinit var landscapeServerPanel: LinearLayout
+    private lateinit var landscapeServerLabel: TextView
+    private lateinit var landscapeServerButton: TextView
     private lateinit var controlsOverlay: LinearLayout
     private lateinit var fullscreenButton: TextView
     private val controlsHandler = Handler(Looper.getMainLooper())
@@ -268,6 +271,38 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Toggle fullscreen"
         }
         playerStage.addView(fullscreenButton, android.widget.FrameLayout.LayoutParams(dp(44), dp(42), Gravity.RIGHT or Gravity.BOTTOM).apply { rightMargin = dp(9); bottomMargin = dp(9) })
+
+        // Landscape-only server switcher stays on top of the video in fullscreen.
+        landscapeServerPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = rounded(0xE8171D24.toInt(), 20, 0xFF343A42.toInt(), 1)
+            setPadding(dp(9), dp(8), dp(9), dp(8))
+            elevation = dp(18).toFloat()
+            visibility = View.GONE
+        }
+        landscapeServerLabel = label("SERVER —", 12, teal, true).apply {
+            gravity = Gravity.CENTER
+            background = rounded(0xFF292D32.toInt(), 14, 0xFF454B53.toInt(), 1)
+            setPadding(dp(15), dp(13), dp(15), dp(13))
+            minWidth = dp(112)
+        }
+        landscapeServerButton = button("CHANGE  →", 12, Color.BLACK) {
+            changeCurrentServer()
+            revealControls()
+        }.apply {
+            background = rounded(0xFFFFA51A.toInt(), 14)
+            setPadding(dp(16), dp(13), dp(16), dp(13))
+            minWidth = dp(112)
+            contentDescription = "Change streaming server"
+        }
+        landscapeServerPanel.addView(landscapeServerLabel, LinearLayout.LayoutParams(-2, dp(48)))
+        landscapeServerPanel.addView(landscapeServerButton, LinearLayout.LayoutParams(-2, dp(48)).apply {
+            leftMargin = dp(8)
+        })
+        playerStage.addView(landscapeServerPanel, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply {
+            bottomMargin = dp(20)
+        })
         normalStageParams = LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(4) }
         pageContainer.addView(playerStage, normalStageParams)
         // Keep Fit / Stretch below the video, not over the picture.
@@ -696,6 +731,16 @@ class MainActivity : ComponentActivity() {
         )
         serverButton.isEnabled = sources.size > 1
         serverButton.alpha = if (serverButton.isEnabled) 1f else 0.5f
+        if (::landscapeServerLabel.isInitialized) {
+            landscapeServerLabel.text = serverLabel.text
+            landscapeServerLabel.setTextColor(accent)
+            landscapeServerLabel.background = rounded(
+                Color.argb(35, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                14, accent, 1
+            )
+            landscapeServerButton.isEnabled = sources.size > 1
+            landscapeServerButton.alpha = if (landscapeServerButton.isEnabled) 1f else 0.5f
+        }
     }
 
     private fun changeCurrentServer() {
@@ -1194,6 +1239,7 @@ class MainActivity : ComponentActivity() {
             pageContainer.visibility = View.GONE
             rootContainer.addView(playerStage, LinearLayout.LayoutParams(-1, -1))
             fullscreen = true
+            if (::landscapeServerPanel.isInitialized) landscapeServerPanel.visibility = View.VISIBLE
             window.decorView.systemUiVisibility =
                 View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         } else {
@@ -1201,6 +1247,7 @@ class MainActivity : ComponentActivity() {
             pageContainer.addView(playerStage, 1, normalStageParams)
             pageContainer.visibility = View.VISIBLE
             fullscreen = false
+            if (::landscapeServerPanel.isInitialized) landscapeServerPanel.visibility = View.GONE
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
             requestedOrientation = if (tvMode) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
