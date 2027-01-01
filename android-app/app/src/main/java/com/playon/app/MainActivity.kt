@@ -320,12 +320,31 @@ class MainActivity : ComponentActivity() {
         pageContainer.addView(current)
 
         val categories = horizontalStrip(pageContainer)
-        listOf("ALL", "BANGLA", "INDIAN", "NEWS", "SPORTS", "ENTERTAINMENT").forEach { name ->
-            categories.addView(chip(name, name == category) {
-                category = name
-                renderChannels()
-            })
+        val categoryChips = mutableListOf<TextView>()
+        fun refreshCategorySelection() {
+            categoryChips.forEach { item ->
+                val selected = item.text.toString() == category
+                item.setTextColor(if (selected) Color.BLACK else white)
+                item.background = rounded(
+                    if (selected) Color.rgb(20, 151, 135) else Color.rgb(24, 29, 43),
+                    11,
+                    if (selected) teal else Color.rgb(53, 60, 78),
+                    1
+                )
+                item.isSelected = selected
+                item.contentDescription = "${item.text}" + if (selected) ", selected" else ""
+            }
         }
+        listOf("ALL", "BANGLA", "INDIAN", "NEWS", "SPORTS", "ENTERTAINMENT").forEach { name ->
+            val item = chip(name, name == category) {
+                category = name
+                refreshCategorySelection()
+                renderChannels()
+            }
+            categoryChips.add(item)
+            categories.addView(item)
+        }
+        refreshCategorySelection()
 
         // Compact channel-first layout: the grid gets priority over section headings.
         countBadge = label("LOADING CHANNELS…", 13, teal, true).apply {
