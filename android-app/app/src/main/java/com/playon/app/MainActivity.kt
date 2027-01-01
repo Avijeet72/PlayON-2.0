@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private val hideControls = Runnable {
         if (::controlsOverlay.isInitialized) controlsOverlay.visibility = View.GONE
         if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.GONE
+        if (::landscapeServerPanel.isInitialized && fullscreen) landscapeServerPanel.visibility = View.GONE
     }
     private lateinit var playPauseButton: TextView
     private lateinit var status: TextView
@@ -303,8 +304,9 @@ class MainActivity : ComponentActivity() {
         landscapeServerPanel.addView(landscapeServerButton, LinearLayout.LayoutParams(dp(58), dp(44)).apply {
             leftMargin = dp(6)
         })
-        playerStage.addView(landscapeServerPanel, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply {
-            bottomMargin = dp(14)
+        // Keep the compact server arrows at the right edge of the landscape video.
+        playerStage.addView(landscapeServerPanel, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.RIGHT or Gravity.CENTER_VERTICAL).apply {
+            rightMargin = dp(16)
         })
         normalStageParams = LinearLayout.LayoutParams(-1, dp(218)).apply { topMargin = dp(8); bottomMargin = dp(4) }
         pageContainer.addView(playerStage, normalStageParams)
@@ -1219,16 +1221,23 @@ class MainActivity : ComponentActivity() {
         if (!::controlsOverlay.isInitialized) return
         controlsOverlay.visibility = View.VISIBLE
         if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.VISIBLE
+        if (fullscreen && ::landscapeServerPanel.isInitialized) {
+            landscapeServerPanel.visibility = View.VISIBLE
+        }
         controlsHandler.removeCallbacks(hideControls)
         controlsHandler.postDelayed(hideControls, 3_000)
     }
 
     private fun toggleControls() {
         if (!::controlsOverlay.isInitialized) return
-        if (controlsOverlay.visibility == View.VISIBLE || (::fullscreenButton.isInitialized && fullscreenButton.visibility == View.VISIBLE)) {
+        val anyVisible = controlsOverlay.visibility == View.VISIBLE ||
+            (::fullscreenButton.isInitialized && fullscreenButton.visibility == View.VISIBLE) ||
+            (fullscreen && ::landscapeServerPanel.isInitialized && landscapeServerPanel.visibility == View.VISIBLE)
+        if (anyVisible) {
             controlsHandler.removeCallbacks(hideControls)
             controlsOverlay.visibility = View.GONE
             if (::fullscreenButton.isInitialized) fullscreenButton.visibility = View.GONE
+            if (fullscreen && ::landscapeServerPanel.isInitialized) landscapeServerPanel.visibility = View.GONE
         } else revealControls()
     }
 
