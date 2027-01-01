@@ -63,6 +63,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     private var sourceAttemptStartedAtMs = 0L
     private var sourceAttemptFailed = false
     private var firstFrameRecorded = false
+    @Volatile private var connectedSourceUrl: String? = null
     private var lastFirstFrameMs = -1L
     private var firstFrameCount = 0
     private var failedSourceCount = 0
@@ -149,6 +150,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
             override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
                 if (released || firstFrameRecorded || sourceAttemptStartedAtMs == 0L) return
                 firstFrameRecorded = true
+                connectedSourceUrl = orderedSources.getOrNull(sourceIndex)?.url
                 recordSourceSuccess(orderedSources.getOrNull(sourceIndex), (SystemClock.elapsedRealtime() - sourceAttemptStartedAtMs).coerceAtLeast(0L))
                 handler.removeCallbacks(firstFrameWatchdog)
                 lastFirstFrameMs = (SystemClock.elapsedRealtime() - sourceAttemptStartedAtMs).coerceAtLeast(0L)
@@ -244,6 +246,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         sourceAttemptStartedAtMs = 0L
         sourceAttemptFailed = false
         firstFrameRecorded = false
+        connectedSourceUrl = null
         stablePlaybackSinceMs = 0L
         hasReachedReady = false
         setQualityCap(480)
@@ -379,6 +382,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     fun currentSourceTier() = orderedSources.getOrNull(sourceIndex)?.tier ?: "UNKNOWN"
     fun currentSourceIndex() = sourceIndex
     fun currentSourceUrl() = orderedSources.getOrNull(sourceIndex)?.url
+    fun currentConnectedSourceUrl() = connectedSourceUrl
     fun totalSources() = orderedSources.size
     fun fallbackAttempts() = fallbackCount
     fun failureReason() = lastFailureReason
