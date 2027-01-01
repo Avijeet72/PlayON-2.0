@@ -327,10 +327,17 @@ class MainActivity : ComponentActivity() {
         }
 
         // Compact channel-first layout: the grid gets priority over section headings.
-        countBadge = label("0 CHANNELS", 10, muted, true).apply {
-            setPadding(dp(2), dp(3), dp(2), dp(5))
+        countBadge = label("LOADING CHANNELS…", 13, teal, true).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            includeFontPadding = false
+            setPadding(dp(12), 0, dp(12), 0)
+            background = rounded(0xFF101D2B.toInt(), 10, 0xFF24445B.toInt(), 1)
+            contentDescription = "Total channel count"
         }
-        pageContainer.addView(countBadge, LinearLayout.LayoutParams(-1, -2))
+        // A fixed, compact counter improves readability without changing the grid layout.
+        pageContainer.addView(countBadge, LinearLayout.LayoutParams(-1, dp(32)).apply {
+            bottomMargin = dp(5)
+        })
 
         search = EditText(this).apply {
             hint = "⌕  Search channels…"
@@ -559,7 +566,16 @@ class MainActivity : ComponentActivity() {
                 channel.name.contains(category, true)) &&
                 channel.name.contains(query, true)
         }.toList()
-        countBadge.text = filtered.size.toString() + " CHANNELS"
+        val totalCount = channels.size
+        countBadge.text = if (totalCount == 0 && playlistLoading) {
+            "LOADING CHANNELS…"
+        } else if (filtered.size == totalCount) {
+            "TOTAL CHANNELS   $totalCount"
+        } else {
+            "TOTAL CHANNELS   $totalCount     SHOWING   ${filtered.size}"
+        }
+        countBadge.contentDescription =
+            "Total channels: $totalCount. Currently showing: ${filtered.size}."
         channelAdapter.submit(filtered, currentChannel?.name, favourites)
         if (tvMode) grid.post {
             if (!grid.hasFocus()) grid.getChildAt(0)?.requestFocus()
