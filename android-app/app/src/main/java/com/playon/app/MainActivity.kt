@@ -309,9 +309,10 @@ class MainActivity : ComponentActivity() {
             minWidth = dp(78)
             contentDescription = "Currently connected server"
         }
-        serverControls.addView(serverButton, LinearLayout.LayoutParams(-2, dp(34)))
-        serverControls.addView(serverLabel, LinearLayout.LayoutParams(-2, dp(34)).apply {
-            leftMargin = dp(4)
+        // Premium player control order: connected server on the left, CHANGE on the right.
+        serverControls.addView(serverLabel, LinearLayout.LayoutParams(-2, dp(34)))
+        serverControls.addView(serverButton, LinearLayout.LayoutParams(-2, dp(34)).apply {
+            leftMargin = dp(6)
         })
         current.addView(serverControls, LinearLayout.LayoutParams(-2, dp(42)).apply {
             leftMargin = dp(8)
@@ -477,8 +478,15 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(24), 0, dp(4))
         })
-        content.addView(label("Your World of Entertainment", 14, muted).apply {
+        content.addView(label("Your World of Entertainment", 15, muted).apply {
             gravity = Gravity.CENTER
+            maxLines = 2
+            setLineSpacing(dp(3).toFloat(), 1.0f)
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+            layoutParams = LinearLayout.LayoutParams(dp(300), -2).apply {
+                gravity = Gravity.CENTER
+                topMargin = dp(2)
+            }
         })
         val progress = android.widget.ProgressBar(this).apply {
             isIndeterminate = true
@@ -1189,15 +1197,54 @@ class MainActivity : ComponentActivity() {
 
     private fun showExitConfirmation() {
         if (isFinishing || isDestroyed) return
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Exit PlayON?")
-            .setMessage("Are you sure you want to exit PlayON?")
-            .setNegativeButton("NO", null)
-            .setPositiveButton("YES") { _, _ ->
-                // onDestroy releases the native player and stops background work.
-                finish()
-            }
-            .show()
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(22), dp(22), dp(18))
+            background = rounded(0xFF081321.toInt(), 24, 0xFF20CDBB.toInt(), 1)
+        }
+        val iconTile = TextView(this).apply {
+            text = "↗"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(teal)
+            background = rounded(0xFF12313B.toInt(), 18, 0x6635DECF, 1)
+        }
+        panel.addView(iconTile, LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+            gravity = Gravity.CENTER
+            bottomMargin = dp(14)
+        })
+        panel.addView(label("Leaving PlayON?", 21, white, true).apply {
+            gravity = Gravity.CENTER
+        })
+        panel.addView(label("Are you sure you want to exit?", 13, muted).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(7), 0, dp(20))
+        })
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val dialog = android.app.AlertDialog.Builder(this).setView(panel).create()
+        val no = button("NO, STAY", 12, white) { dialog.dismiss() }.apply {
+            background = rounded(0xFF17283A.toInt(), 12, 0xFF35536A.toInt(), 1)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        val yes = button("YES, EXIT", 12, 0xFF06131B.toInt()) {
+            dialog.dismiss()
+            // onDestroy releases the native player and stops background work.
+            finish()
+        }.apply {
+            background = rounded(0xFF35DECF.toInt(), 12)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        actions.addView(no, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+        actions.addView(yes, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
+        panel.addView(actions)
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), -2)
     }
 
     @Deprecated("Use the Android back dispatcher")
