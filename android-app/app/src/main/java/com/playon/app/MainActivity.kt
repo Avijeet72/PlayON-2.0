@@ -281,24 +281,27 @@ class MainActivity : ComponentActivity() {
             elevation = dp(18).toFloat()
             visibility = View.GONE
         }
-        landscapeServerLabel = label("SERVER —", 12, teal, true).apply {
-            gravity = Gravity.CENTER
-            background = rounded(0xFF292D32.toInt(), 14, 0xFF454B53.toInt(), 1)
-            setPadding(dp(15), dp(13), dp(15), dp(13))
-            minWidth = dp(112)
-        }
-        landscapeServerButton = button("CHANGE  →", 12, Color.BLACK) {
-            changeCurrentServer()
+        landscapeServerLabel = button("←", 27, white) {
+            changeCurrentServer(-1)
             revealControls()
         }.apply {
-            background = rounded(0xFFFFA51A.toInt(), 14)
-            setPadding(dp(16), dp(13), dp(16), dp(13))
-            minWidth = dp(112)
-            contentDescription = "Change streaming server"
+            background = rounded(0xFF292929.toInt(), 15, 0xFF3A3A3A.toInt(), 1)
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            minWidth = dp(76)
+            contentDescription = "Previous server"
         }
-        landscapeServerPanel.addView(landscapeServerLabel, LinearLayout.LayoutParams(-2, dp(48)))
-        landscapeServerPanel.addView(landscapeServerButton, LinearLayout.LayoutParams(-2, dp(48)).apply {
-            leftMargin = dp(8)
+        landscapeServerButton = button("→", 27, Color.BLACK) {
+            changeCurrentServer(1)
+            revealControls()
+        }.apply {
+            background = rounded(0xFFFFA51A.toInt(), 15)
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            minWidth = dp(76)
+            contentDescription = "Next server"
+        }
+        landscapeServerPanel.addView(landscapeServerLabel, LinearLayout.LayoutParams(dp(76), dp(58)))
+        landscapeServerPanel.addView(landscapeServerButton, LinearLayout.LayoutParams(dp(76), dp(58)).apply {
+            leftMargin = dp(10)
         })
         playerStage.addView(landscapeServerPanel, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply {
             bottomMargin = dp(20)
@@ -732,24 +735,24 @@ class MainActivity : ComponentActivity() {
         serverButton.isEnabled = sources.size > 1
         serverButton.alpha = if (serverButton.isEnabled) 1f else 0.5f
         if (::landscapeServerLabel.isInitialized) {
-            landscapeServerLabel.text = serverLabel.text
-            landscapeServerLabel.setTextColor(accent)
-            landscapeServerLabel.background = rounded(
-                Color.argb(35, Color.red(accent), Color.green(accent), Color.blue(accent)),
-                14, accent, 1
-            )
-            landscapeServerButton.isEnabled = sources.size > 1
-            landscapeServerButton.alpha = if (landscapeServerButton.isEnabled) 1f else 0.5f
+            val canSwitch = sources.size > 1
+            landscapeServerLabel.isEnabled = canSwitch
+            landscapeServerButton.isEnabled = canSwitch
+            landscapeServerLabel.alpha = if (canSwitch) 1f else 0.45f
+            landscapeServerButton.alpha = if (canSwitch) 1f else 0.45f
         }
     }
 
-    private fun changeCurrentServer() {
+    private fun changeCurrentServer(direction: Int = 1) {
         val channel = currentChannel ?: return
         val sources = channelSourceOptions(channel)
         if (sources.size < 2) return
         val activeUrl = playback.currentSourceUrl()
         val currentIndex = activeUrl?.let { url -> sources.indexOfFirst { it.url == url } } ?: -1
-        val next = sources[(currentIndex + 1).mod(sources.size)]
+        val nextIndex = if (currentIndex < 0) {
+            if (direction < 0) sources.lastIndex else 0
+        } else (currentIndex + direction).mod(sources.size)
+        val next = sources[nextIndex]
         getPreferences(MODE_PRIVATE).edit()
             .putInt(manualSourcePreferenceKey(channel), next.url.hashCode()).apply()
         playChannel(channel, next.url)
