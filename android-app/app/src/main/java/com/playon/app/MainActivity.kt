@@ -425,26 +425,32 @@ class MainActivity : ComponentActivity() {
         if (currentPlaylistUrl != storedPlaylistUrl) {
             getPreferences(MODE_PRIVATE).edit().putString("playlist_url", currentPlaylistUrl).apply()
         }
-        playback = NativePlaybackEngine(this, playerView) { message ->
-            runOnUiThread {
-                if (::status.isInitialized) updatePlaybackStatus(message)
-                currentStatusText = message
-                if (::playPauseButton.isInitialized) playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
-                // Auto-hide the initial controls once playback starts, but never
-                // re-show them for routine status updates such as adaptive quality changes.
-                if (playback.isPlaying() && !initialControlsAutoHideScheduled) {
-                    initialControlsAutoHideScheduled = true
-                    controlsHandler.postDelayed(hideControls, 3_000)
-                }
-            }
-        }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = renderChannels()
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        loadPlaylist()
-        checkForPlayOnUpdate(silentIfCurrent = true, force = false)
+
+        // Let Android draw the complete PlayON interface before constructing ExoPlayer
+        // or starting any playlist/update network work. This keeps startup UI responsive.
+        rootContainer.postOnAnimation {
+            if (isFinishing || isDestroyed) return@postOnAnimation
+            playback = NativePlaybackEngine(this, playerView) { message ->
+                runOnUiThread {
+                    if (::status.isInitialized) updatePlaybackStatus(message)
+                    currentStatusText = message
+                    if (::playPauseButton.isInitialized && ::playback.isInitialized) {
+                        playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
+                    }
+                    if (::playback.isInitialized && playback.isPlaying() && !initialControlsAutoHideScheduled) {
+                        initialControlsAutoHideScheduled = true
+                        controlsHandler.postDelayed(hideControls, 3_000)
+                    }
+                }
+            }
+            loadPlaylist()
+            checkForPlayOnUpdate(silentIfCurrent = true, force = false)
+        }
     }
 
     private fun loadPlaylist() {
