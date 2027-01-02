@@ -429,46 +429,6 @@ class MainActivity : ComponentActivity() {
         grid.adapter = channelAdapter
         pageContainer.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        // Premium PlayON Aura signature: restrained champagne-gold detailing.
-        val auraFooter = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = rounded(0xFF07131D.toInt(), 12, 0x887E6335.toInt(), 1)
-            elevation = dp(2).toFloat()
-        }
-        auraFooter.addView(ImageView(this).apply {
-            setImageResource(R.drawable.aura_cube)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "PlayON Aura symbol"
-        }, LinearLayout.LayoutParams(dp(20), dp(20)))
-        auraFooter.addView(ImageView(this).apply {
-            setImageResource(R.drawable.playon_logo)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "PlayON logo"
-        }, LinearLayout.LayoutParams(dp(23), dp(23)).apply {
-            leftMargin = dp(9)
-            rightMargin = dp(9)
-        })
-        val auraText = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(label("POWERED BY", 8, 0xFF9EACB8.toInt(), true).apply {
-                letterSpacing = 0.20f
-                includeFontPadding = false
-            })
-            addView(label("PlayON Aura", 13, 0xFFE8C783.toInt(), true).apply {
-                typeface = Typeface.create("serif", Typeface.BOLD_ITALIC)
-                letterSpacing = 0.035f
-                includeFontPadding = false
-                setShadowLayer(dp(5).toFloat(), 0f, 0f, 0x557D5A25)
-            })
-        }
-        auraFooter.addView(auraText)
-        pageContainer.addView(auraFooter, LinearLayout.LayoutParams(-1, dp(44)).apply {
-            topMargin = dp(5)
-            bottomMargin = dp(3)
-        })
 
         setContentView(rootContainer)
         showLaunchOverlay()
@@ -549,10 +509,46 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(22), 0, 0)
         })
-        brand.addView(label("Your World of Entertainment", 16, muted).apply {
+        brand.addView(label("Your World of\nEntertainment", 16, muted).apply {
             gravity = Gravity.CENTER
+            includeFontPadding = false
             setPadding(0, dp(8), 0, 0)
         })
+        val auraFooter = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = rounded(0xFF07131D.toInt(), 12, 0x887E6335.toInt(), 1)
+            elevation = dp(2).toFloat()
+        }
+        auraFooter.addView(ImageView(this).apply {
+            setImageResource(R.drawable.aura_cube)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "PlayON Aura symbol"
+        }, LinearLayout.LayoutParams(dp(20), dp(20)))
+        auraFooter.addView(ImageView(this).apply {
+            setImageResource(R.drawable.playon_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "PlayON logo"
+        }, LinearLayout.LayoutParams(dp(23), dp(23)).apply {
+            leftMargin = dp(9)
+            rightMargin = dp(9)
+        })
+        val auraText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label("POWERED BY", 8, 0xFF9EACB8.toInt(), true).apply {
+                letterSpacing = 0.20f
+                includeFontPadding = false
+            })
+            addView(label("PlayON Aura", 13, 0xFFE8C783.toInt(), true).apply {
+                typeface = Typeface.create("serif", Typeface.BOLD_ITALIC)
+                letterSpacing = 0.035f
+                includeFontPadding = false
+                setShadowLayer(dp(5).toFloat(), 0f, 0f, 0x557D5A25)
+            })
+        }
+        auraFooter.addView(auraText)
         val progress = android.widget.ProgressBar(this).apply {
             isIndeterminate = true
             if (android.os.Build.VERSION.SDK_INT >= 21) {
