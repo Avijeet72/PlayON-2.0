@@ -25,10 +25,12 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executors
 
 class NativePlaybackEngine(context: Context, private val playerView: PlayerView, private val onStatus: (String) -> Unit) {
     private val appContext = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
+    private val switchExecutor = Executors.newSingleThreadExecutor()
     private val httpClient = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS).retryOnConnectionFailure(true).build()
     private val dataSource = DefaultDataSource.Factory(appContext,
@@ -219,6 +221,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
 
     fun play(channel: TvChannel, preferredSourceUrl: String? = null) {
         session++
+        val requestSession = session
         handler.removeCallbacks(watchdog)
         handler.removeCallbacks(firstFrameWatchdog)
         handler.removeCallbacks(recoveryRunnable)
@@ -226,19 +229,73 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         allSourcesFailed = false
         userPaused = false
         val raw = if (channel.streamSources.isNotEmpty()) channel.streamSources else channel.streamUrls.map { StreamSource(it) }
-        // Rank sources using both playlist trust and measured playback history.
-        // A strong source gets a useful cold-start prior, but repeated real failures/stalls
-        // can move it behind a consistently faster source on this device/network.
-        orderedSources = raw.filter { it.url.startsWith("http://") || it.url.startsWith("https://") }
+        val candidateSources = raw.filter { it.url.startsWith("http://") || it.url.startsWith("https://") }
             .filterNot { it.tier.equals("DEAD", true) || it.tier.equals("UNCERTAIN", true) }
             .withIndex().sortedWith(compareBy<IndexedValue<StreamSource>> { sourceScore(it.value) }
                 .thenBy { it.index }).map { it.value }
-        // Manual selection changes only the first attempt. Remaining sources retain
-        // their AutoTune order and remain available to the normal fallback engine.
-        val preferred = preferredSourceUrl?.let { url -> orderedSources.firstOrNull { it.url == url } }
-        if (preferred != null) {
-            orderedSources = listOf(preferred) + orderedSources.filterNot { it.url == preferred.url }
+        val preferred = preferredSourceUrl?.let { url -> candidateSources.firstOrNull { it.url == url } }
+        val ranked = if (preferred != null) listOf(preferred) + candidateSources.filterNot { it.url == preferred.url } else candidateSources
+        if (ranked.isEmpty()) {
+            onStatus("No verified playable source found")
+            return
         }
+
+        // Keep the current item alive while a lightweight HTTP probe checks the requested
+        // channel. No second ExoPlayer or video decoder is allocated on low-RAM devices.
+        val hasPreviousPlayback = activeChannel != null &&
+            (player.isPlaying || (player.playWhenReady && player.playbackState != Player.STATE_IDLE))
+        if (hasPreviousPlayback) {
+            onStatus("Switching • checking " + channel.name + " sources…")
+            probeNextSource(requestSession, channel, ranked, 0)
+            return
+        }
+        activateChannel(requestSession, channel, ranked)
+    }
+
+    private fun probeNextSource(requestSession: Int, channel: TvChannel, sources: List<StreamSource>, index: Int) {
+        if (released || requestSession != session) return
+        val source = sources.getOrNull(index)
+        if (source == null) {
+            handler.post {
+                if (released || requestSession != session) return@post
+                onStatus("Channel unavailable • previous channel is still playing")
+            }
+            return
+        }
+        switchExecutor.execute {
+            var available = false
+            try {
+                val request = okhttp3.Request.Builder().url(source.url)
+                    .header("Range", "bytes=0-1023")
+                    .header("Cache-Control", "no-cache")
+                    .get().build()
+                val call = httpClient.newCall(request)
+                call.timeout().timeout(3, TimeUnit.SECONDS)
+                call.execute().use { response ->
+                    val body = response.body
+                    if (response.isSuccessful && body != null) {
+                        available = body.byteStream().read() >= 0
+                    }
+                }
+            } catch (_: Exception) {
+                available = false
+            }
+            handler.post {
+                if (released || requestSession != session) return@post
+                if (available) {
+                    onStatus("Connected • opening " + channel.name)
+                    activateChannel(requestSession, channel, sources)
+                } else {
+                    onStatus("Source slow/unavailable • checking backup " + (index + 2))
+                    probeNextSource(requestSession, channel, sources, index + 1)
+                }
+            }
+        }
+    }
+
+    private fun activateChannel(requestSession: Int, channel: TvChannel, sources: List<StreamSource>) {
+        if (released || requestSession != session) return
+        orderedSources = sources
         activeChannel = channel.copy(streamUrls = orderedSources.map { it.url }, streamSources = orderedSources)
         sourceIndex = 0
         fallbackCount = 0
@@ -251,11 +308,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         stablePlaybackSinceMs = 0L
         hasReachedReady = false
         setQualityCap(480)
-        if (orderedSources.isEmpty()) {
-            onStatus("No verified playable source found")
-            return
-        }
-        startCurrentSource(session)
+        startCurrentSource(requestSession)
     }
 
     private fun startCurrentSource(expectedSession: Int) {
@@ -423,6 +476,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         }
         playerView.player = null
         player.release()
+        switchExecutor.shutdownNow()
         httpClient.dispatcher.executorService.shutdown()
         httpClient.connectionPool.evictAll()
     }
