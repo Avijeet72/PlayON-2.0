@@ -9,45 +9,75 @@ import java.util.Locale
  */
 internal object PlayOnChannelDeduplicator {
     fun merge(input: List<TvChannel>): List<TvChannel> {
-        val merged = LinkedHashMap<String, TvChannel>()
-        val idToKey = HashMap<String, String>()
-        val nameToKey = HashMap<String, String>()
+        val merged = mutableListOf<TvChannel>()
 
         for (channel in input) {
             if (channel.name.isBlank()) continue
             val id = channel.tvgId?.trim()?.lowercase(Locale.ROOT).orEmpty()
-            val normalizedName = normalizeName(channel.name)
-            val nameKey = normalizedName.takeIf { it.isNotBlank() }
-            val existingKey = id.takeIf { it.isNotBlank() }?.let(idToKey::get)
-                ?: nameKey?.let(nameToKey::get)
-            val key = existingKey ?: when {
-                id.isNotBlank() -> "id:" + id
-                nameKey != null -> "name:" + nameKey
-                else -> "name:" + channel.name.trim().lowercase(Locale.ROOT)
+            val nameKey = normalizeName(channel.name)
+            val matching = merged.indices.filter { index ->
+                val existing = merged[index]
+                val sameId = id.isNotBlank() &&
+                    existing.tvgId?.trim()?.equals(id, ignoreCase = true) == true
+                val sameName = nameKey.isNotBlank() && normalizeName(existing.name) == nameKey
+                regionsCompatible(existing, channel) && (sameId || sameName)
             }
 
-            val existing = merged[key]
-            if (existing == null) {
-                merged[key] = channel.copy(
+            if (matching.isEmpty()) {
+                merged += channel.copy(
                     streamUrls = channel.streamUrls.distinct(),
                     streamSources = orderedSources(channel)
                 )
-            } else {
-                val combinedSources = mergeSources(existing, channel)
-                merged[key] = existing.copy(
-                    streamUrls = combinedSources.map { it.url },
-                    logoUrl = existing.logoUrl?.takeIf { it.isNotBlank() }
-                        ?: channel.logoUrl?.takeIf { it.isNotBlank() },
-                    tvgId = existing.tvgId?.takeIf { it.isNotBlank() }
-                        ?: channel.tvgId?.takeIf { it.isNotBlank() },
-                    streamSources = combinedSources
-                )
+                continue
             }
 
-            if (id.isNotBlank()) idToKey.putIfAbsent(id, key)
-            if (nameKey != null) nameToKey.putIfAbsent(nameKey, key)
+            // If an ID match and a name match point at separate groups, consolidate
+            // both groups so one channel never appears twice after an alias collision.
+            val target = matching.first()
+            var combined = merged[target]
+            for (index in matching.drop(1).asReversed()) {
+                combined = combineChannels(combined, merged[index])
+                merged.removeAt(index)
+            }
+            merged[target] = combineChannels(combined, channel)
         }
-        return merged.values.toList()
+        return merged
+    }
+
+    private fun combineChannels(first: TvChannel, next: TvChannel): TvChannel {
+        val combinedSources = mergeSources(first, next)
+        return first.copy(
+            streamUrls = combinedSources.map { it.url },
+            logoUrl = first.logoUrl?.takeIf { it.isNotBlank() }
+                ?: next.logoUrl?.takeIf { it.isNotBlank() },
+            tvgId = first.tvgId?.takeIf { it.isNotBlank() }
+                ?: next.tvgId?.takeIf { it.isNotBlank() },
+            streamSources = combinedSources
+        )
+    }
+
+    private fun regionsCompatible(first: TvChannel, next: TvChannel): Boolean {
+        val firstRegions = regionMarkers(first)
+        val nextRegions = regionMarkers(next)
+        // Missing region metadata is not enough to reject a duplicate. But when
+        // both entries explicitly identify different regions, keep them separate.
+        return firstRegions.isEmpty() || nextRegions.isEmpty() ||
+            firstRegions.any { it in nextRegions }
+    }
+
+    private fun regionMarkers(channel: TvChannel): Set<String> {
+        val searchable = channel.name + " " + channel.group
+        val markers = listOf(
+            "bangladesh", "india", "united states", "usa", "united kingdom", "uk",
+            "uae", "united arab emirates", "japan", "germany", "pakistan", "nepal",
+            "sri lanka", "canada", "australia", "world", "international", "global",
+            "asia", "europe", "africa", "middle east", "west bengal", "kolkata",
+            "dhaka", "chittagong"
+        )
+        return markers.filterTo(mutableSetOf()) { marker ->
+            Regex("(?iu)(?<![\\\\p{L}\\\\p{N}])" +
+                Regex.escape(marker) + "(?![\\\\p{L}\\\\p{N}])").containsMatchIn(searchable)
+        }
     }
 
     private fun mergeSources(first: TvChannel, next: TvChannel): List<StreamSource> {
