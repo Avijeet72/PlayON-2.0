@@ -21,6 +21,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.ProgressBar
+import android.content.res.ColorStateList
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.activity.ComponentActivity
@@ -38,6 +40,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var rootContainer: LinearLayout
     private lateinit var pageContainer: LinearLayout
     private lateinit var playerStage: android.widget.FrameLayout
+    private lateinit var channelSwitchIndicator: ProgressBar
     private lateinit var normalStageParams: LinearLayout.LayoutParams
     private lateinit var grid: RecyclerView
     private lateinit var channelAdapter: ChannelAdapter
@@ -151,6 +154,18 @@ class MainActivity : ComponentActivity() {
             keepScreenOn = true
         }
         playerStage.addView(playerView, android.widget.FrameLayout.LayoutParams(-1, -1))
+        channelSwitchIndicator = ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = ColorStateList.valueOf(teal)
+            visibility = View.GONE
+            elevation = dp(18).toFloat()
+            contentDescription = "Connecting to selected channel"
+        }
+        playerStage.addView(channelSwitchIndicator,
+            android.widget.FrameLayout.LayoutParams(dp(20), dp(20), Gravity.LEFT or Gravity.TOP).apply {
+                leftMargin = dp(10)
+                topMargin = dp(10)
+            })
         controlsOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -480,6 +495,13 @@ class MainActivity : ComponentActivity() {
             playback = NativePlaybackEngine(this, playerView) { message ->
                 runOnUiThread {
                     if (::status.isInitialized) updatePlaybackStatus(message)
+                    if (::channelSwitchIndicator.isInitialized) {
+                        val switching = message.startsWith("Switching") ||
+                            message.startsWith("Source slow") ||
+                            message.startsWith("Connected • opening") ||
+                            message.startsWith("Trying ")
+                        channelSwitchIndicator.visibility = if (switching) View.VISIBLE else View.GONE
+                    }
                     currentStatusText = message
                     if (::playPauseButton.isInitialized && ::playback.isInitialized) {
                         playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
