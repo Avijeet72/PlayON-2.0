@@ -576,16 +576,21 @@ class MainActivity : ComponentActivity() {
         io.execute {
             try {
                 val cached = repository.loadCached(this, currentPlaylistUrl)
-                if (cached.isNotEmpty()) runOnUiThread {
-                    channels = cached
+                val starter = if (cached.isEmpty()) {
+                    repository.loadBundledStarter(this, currentPlaylistUrl)
+                } else emptyList()
+                val initial = cached.ifEmpty { starter }
+                if (initial.isNotEmpty()) runOnUiThread {
+                    channels = initial
                     activeView = "ALL"
                     renderChannels()
-                    status.text = "Ready • ${cached.size} saved channels • Updating…"
+                    val sourceLabel = if (cached.isNotEmpty()) "saved" else "quick-start"
+                    status.text = "Ready • ${initial.size} ${sourceLabel} channels • Updating…"
                     currentStatusText = status.text.toString()
-                    // Start from the locally cached list immediately; remote refresh continues in background.
+                    // Cached or bundled channels appear immediately; the full playlist refresh runs in the background.
                     if (!initialAutoplayStarted && currentChannel == null) {
                         initialAutoplayStarted = true
-                        cached.firstOrNull()?.let { playChannel(it) }
+                        initial.firstOrNull()?.let { playChannel(it) }
                     }
                 }
                 val updated = repository.refresh(this, currentPlaylistUrl)
