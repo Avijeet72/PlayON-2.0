@@ -1423,6 +1423,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val PLAYLIST_URL =
-            "https://playon-playlist-gateway.playon2.workers.dev/playlist?name=PlayON.m3u"
+            "https://raw.githubusercontent.com/Avijeet72/my-playlist/main/PlayON.m3u"
     }
 }
