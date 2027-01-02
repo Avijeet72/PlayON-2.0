@@ -1290,12 +1290,12 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(22), dp(22), dp(22), dp(18))
             background = rounded(0xFF081321.toInt(), 24, 0xFF20CDBB.toInt(), 1)
         }
-        val iconTile = TextView(this).apply {
-            text = "↗"
-            textSize = 27f
-            gravity = Gravity.CENTER
-            setTextColor(teal)
+        val iconTile = ImageView(this).apply {
+            setImageResource(R.drawable.playon_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "PlayON logo"
             background = rounded(0xFF12313B.toInt(), 18, 0x6635DECF, 1)
+            setPadding(dp(5), dp(5), dp(5), dp(5))
         }
         panel.addView(iconTile, LinearLayout.LayoutParams(dp(58), dp(58)).apply {
             gravity = Gravity.CENTER
