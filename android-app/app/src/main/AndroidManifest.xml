@@ -11,7 +11,7 @@
         android:icon="@drawable/playon_logo"
         android:roundIcon="@drawable/playon_logo"
         android:label="PlayON"
-        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:theme="@style/PlayOnTheme"
         android:usesCleartextTraffic="true"
         android:supportsRtl="true">
         <provider
