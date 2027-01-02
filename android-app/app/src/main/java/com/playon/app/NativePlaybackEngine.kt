@@ -42,7 +42,8 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     // minBufferMs must be >= bufferForPlaybackAfterRebufferMs in Media3.
     // Keep the minimum at 1.5s so the fast-start target remains low without crashing.
     private val loadControl = DefaultLoadControl.Builder()
-        .setBufferDurationsMs(1_500, 20_000, 500, 1_500)
+        // Start promptly, but retain a little more data after a stall to prevent repeat buffering.
+        .setBufferDurationsMs(2_500, 20_000, 750, 2_000)
         .setPrioritizeTimeOverSizeThresholds(true).build()
     private val player = ExoPlayer.Builder(appContext)
         .setBandwidthMeter(bandwidthMeter)
@@ -272,7 +273,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         if (path.endsWith(".m3u8")) item.setMimeType("application/x-mpegURL")
         if (path.endsWith(".mpd")) item.setMimeType("application/dash+xml")
         if (!path.endsWith(".mpd")) item.setLiveConfiguration(
-            MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(2_000L).build())
+            MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(3_000L).build())
         onStatus("Trying " + sourceLabel() + " • " + (sourceIndex + 1) + "/" + orderedSources.size)
         // Replacing the media item already clears the previous item; avoid an extra stop/reset.
         player.setMediaItem(item.build())
@@ -435,8 +436,8 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         else -> 1
     }
     companion object {
-        private const val STARTUP_TIMEOUT_MS = 8_000L
-        private const val STALL_TIMEOUT_MS = 12_000L
-        private const val FIRST_FRAME_TIMEOUT_MS = 6_000L
+        private const val STARTUP_TIMEOUT_MS = 6_000L
+        private const val STALL_TIMEOUT_MS = 8_000L
+        private const val FIRST_FRAME_TIMEOUT_MS = 4_000L
     }
 }
