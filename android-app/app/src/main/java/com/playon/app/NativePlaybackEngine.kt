@@ -149,7 +149,6 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         playerView.player = player
         playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
         playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-        playerView.keepContentOnReset = true
         handler.postDelayed(qualityMonitor, 5_000L)
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
