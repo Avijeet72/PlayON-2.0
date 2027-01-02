@@ -414,34 +414,43 @@ class MainActivity : ComponentActivity() {
         grid.adapter = channelAdapter
         pageContainer.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        // Subtle PlayON Aura signature at the bottom of the channel interface.
+        // Premium PlayON Aura signature: restrained champagne-gold detailing.
         val auraFooter = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(9), dp(8), dp(9))
-            background = rounded(0xFF080F19.toInt(), 10, 0x332D4658, 1)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = rounded(0xFF07131D.toInt(), 12, 0x887E6335.toInt(), 1)
+            elevation = dp(2).toFloat()
         }
         auraFooter.addView(ImageView(this).apply {
             setImageResource(R.drawable.aura_cube)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "PlayON Aura symbol"
-        }, LinearLayout.LayoutParams(dp(19), dp(19)))
+        }, LinearLayout.LayoutParams(dp(20), dp(20)))
         auraFooter.addView(ImageView(this).apply {
             setImageResource(R.drawable.playon_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "PlayON logo"
-        }, LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+        }, LinearLayout.LayoutParams(dp(23), dp(23)).apply {
             leftMargin = dp(9)
-            rightMargin = dp(7)
+            rightMargin = dp(9)
         })
         val auraText = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            addView(label("Powered by ", 10, muted))
-            addView(label("PlayON Aura", 10, teal, true))
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label("POWERED BY", 8, 0xFF9EACB8.toInt(), true).apply {
+                letterSpacing = 0.20f
+                includeFontPadding = false
+            })
+            addView(label("PlayON Aura", 13, 0xFFE8C783.toInt(), true).apply {
+                typeface = Typeface.create("serif", Typeface.BOLD_ITALIC)
+                letterSpacing = 0.035f
+                includeFontPadding = false
+                setShadowLayer(dp(5).toFloat(), 0f, 0f, 0x557D5A25)
+            })
         }
         auraFooter.addView(auraText)
-        pageContainer.addView(auraFooter, LinearLayout.LayoutParams(-1, dp(40)).apply {
+        pageContainer.addView(auraFooter, LinearLayout.LayoutParams(-1, dp(44)).apply {
             topMargin = dp(5)
             bottomMargin = dp(3)
         })
