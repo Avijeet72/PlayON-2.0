@@ -415,6 +415,7 @@ class MainActivity : ComponentActivity() {
         pageContainer.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
         setContentView(rootContainer)
+        showLaunchOverlay()
         updater = PlayOnUpdater(this, io)
         updater.register()
         favourites.addAll(getPreferences(MODE_PRIVATE).getStringSet("favourites", emptySet()) ?: emptySet())
@@ -451,6 +452,54 @@ class MainActivity : ComponentActivity() {
             loadPlaylist()
             checkForPlayOnUpdate(silentIfCurrent = true, force = false)
         }
+    }
+
+
+    /**
+     * Keeps the branded launch screen visible for 2.5 seconds while playlist
+     * loading and first-channel autoplay continue underneath it.
+     */
+    private fun showLaunchOverlay() {
+        val content = findViewById<android.widget.FrameLayout>(android.R.id.content)
+        val overlay = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(3, 15, 25))
+            isClickable = true
+            isFocusable = true
+            contentDescription = "PlayON is starting"
+        }
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        brand.addView(ImageView(this).apply {
+            setImageResource(R.drawable.playon_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(144), dp(144)))
+        brand.addView(label("PlayON", 30, white, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(22), 0, 0)
+        })
+        brand.addView(label("Your World of Entertainment", 16, muted).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+        })
+        val progress = android.widget.ProgressBar(this).apply {
+            isIndeterminate = true
+            if (android.os.Build.VERSION.SDK_INT >= 21) {
+                indeterminateTintList = android.content.res.ColorStateList.valueOf(teal)
+            }
+        }
+        brand.addView(progress, LinearLayout.LayoutParams(dp(24), dp(24)).apply {
+            gravity = Gravity.CENTER
+            topMargin = dp(72)
+        })
+        overlay.addView(brand, android.widget.FrameLayout.LayoutParams(
+            -2, -2, Gravity.CENTER
+        ))
+        content.addView(overlay, android.widget.FrameLayout.LayoutParams(-1, -1))
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (!isFinishing && !isDestroyed) content.removeView(overlay)
+        }, 2_500L)
     }
 
     private fun loadPlaylist() {
