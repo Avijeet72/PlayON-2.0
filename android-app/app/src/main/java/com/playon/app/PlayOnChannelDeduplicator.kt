@@ -4,48 +4,80 @@ import java.util.Locale
 
 /**
  * Collapses duplicate playlist entries while retaining every distinct stream source.
- *
- * Identity rules intentionally match the PlayON website:
- * 1. A non-blank tvg-id is the primary identity.
- * 2. Otherwise use the normalized channel name (HD/FHD/UHD/4K/SD/LIVE
- *    labels and punctuation are ignored).
+ * Both EPG ids and normalized names are indexed: providers sometimes assign
+ * different tvg-id values to the same displayed channel.
  */
 internal object PlayOnChannelDeduplicator {
     fun merge(input: List<TvChannel>): List<TvChannel> {
-        val merged = LinkedHashMap<String, TvChannel>()
+        val merged = mutableListOf<TvChannel>()
 
         for (channel in input) {
             if (channel.name.isBlank()) continue
-
             val id = channel.tvgId?.trim()?.lowercase(Locale.ROOT).orEmpty()
-            val normalizedName = normalizeName(channel.name)
-            val identity = if (id.isNotBlank()) {
-                "id:$id"
-            } else {
-                "name:${normalizedName.ifBlank { channel.name.trim().lowercase(Locale.ROOT) }}"
+            val nameKey = normalizeName(channel.name)
+            val matching = merged.indices.filter { index ->
+                val existing = merged[index]
+                val sameId = id.isNotBlank() &&
+                    existing.tvgId?.trim()?.equals(id, ignoreCase = true) == true
+                val sameName = nameKey.isNotBlank() && normalizeName(existing.name) == nameKey
+                regionsCompatible(existing, channel) && (sameId || sameName)
             }
 
-            val existing = merged[identity]
-            if (existing == null) {
-                merged[identity] = channel.copy(
+            if (matching.isEmpty()) {
+                merged += channel.copy(
                     streamUrls = channel.streamUrls.distinct(),
                     streamSources = orderedSources(channel)
                 )
                 continue
             }
 
-            val combinedSources = mergeSources(existing, channel)
-            merged[identity] = existing.copy(
-                streamUrls = combinedSources.map { it.url },
-                logoUrl = existing.logoUrl?.takeIf { it.isNotBlank() }
-                    ?: channel.logoUrl?.takeIf { it.isNotBlank() },
-                tvgId = existing.tvgId?.takeIf { it.isNotBlank() }
-                    ?: channel.tvgId?.takeIf { it.isNotBlank() },
-                streamSources = combinedSources
-            )
+            // If an ID match and a name match point at separate groups, consolidate
+            // both groups so one channel never appears twice after an alias collision.
+            val target = matching.first()
+            var combined = merged[target]
+            for (index in matching.drop(1).asReversed()) {
+                combined = combineChannels(combined, merged[index])
+                merged.removeAt(index)
+            }
+            merged[target] = combineChannels(combined, channel)
         }
+        return merged
+    }
 
-        return merged.values.toList()
+    private fun combineChannels(first: TvChannel, next: TvChannel): TvChannel {
+        val combinedSources = mergeSources(first, next)
+        return first.copy(
+            streamUrls = combinedSources.map { it.url },
+            logoUrl = first.logoUrl?.takeIf { it.isNotBlank() }
+                ?: next.logoUrl?.takeIf { it.isNotBlank() },
+            tvgId = first.tvgId?.takeIf { it.isNotBlank() }
+                ?: next.tvgId?.takeIf { it.isNotBlank() },
+            streamSources = combinedSources
+        )
+    }
+
+    private fun regionsCompatible(first: TvChannel, next: TvChannel): Boolean {
+        val firstRegions = regionMarkers(first)
+        val nextRegions = regionMarkers(next)
+        // Missing region metadata is not enough to reject a duplicate. But when
+        // both entries explicitly identify different regions, keep them separate.
+        return firstRegions.isEmpty() || nextRegions.isEmpty() ||
+            firstRegions.any { it in nextRegions }
+    }
+
+    private fun regionMarkers(channel: TvChannel): Set<String> {
+        val searchable = channel.name + " " + channel.group
+        val markers = listOf(
+            "bangladesh", "india", "united states", "usa", "united kingdom", "uk",
+            "uae", "united arab emirates", "japan", "germany", "pakistan", "nepal",
+            "sri lanka", "canada", "australia", "world", "international", "global",
+            "asia", "europe", "africa", "middle east", "west bengal", "kolkata",
+            "dhaka", "chittagong"
+        )
+        return markers.filterTo(mutableSetOf()) { marker ->
+            Regex("(?iu)(?<![\\\\p{L}\\\\p{N}])" +
+                Regex.escape(marker) + "(?![\\\\p{L}\\\\p{N}])").containsMatchIn(searchable)
+        }
     }
 
     private fun mergeSources(first: TvChannel, next: TvChannel): List<StreamSource> {
@@ -54,7 +86,6 @@ internal object PlayOnChannelDeduplicator {
             if (!source.url.startsWith("http://", true) &&
                 !source.url.startsWith("https://", true)
             ) continue
-
             val previous = byUrl[source.url]
             if (previous == null || sourceRank(source) < sourceRank(previous)) {
                 byUrl[source.url] = source
@@ -65,8 +96,7 @@ internal object PlayOnChannelDeduplicator {
                 compareBy<IndexedValue<StreamSource>> { tierRank(it.value.tier) }
                     .thenBy { providerRank(it.value.provider) }
                     .thenBy { it.index }
-            )
-            .map { it.value }
+            ).map { it.value }
     }
 
     private fun orderedSources(channel: TvChannel): List<StreamSource> {
@@ -80,15 +110,17 @@ internal object PlayOnChannelDeduplicator {
                 compareBy<IndexedValue<StreamSource>> { tierRank(it.value.tier) }
                     .thenBy { providerRank(it.value.provider) }
                     .thenBy { it.index }
-            )
-            .map { it.value }
+            ).map { it.value }
     }
 
-    private fun normalizeName(value: String): String = value
-        .lowercase(Locale.ROOT)
-        .replace(Regex("\\b(hd|fhd|uhd|4k|sd|live)\\b"), "")
-        .replace(Regex("[^a-z0-9]"), "")
-        .trim()
+    // Keep Unicode letters (including Bengali); remove only quality/codec labels.
+    private fun normalizeName(value: String): String {
+        val withoutQuality = value.lowercase(Locale.ROOT).replace(
+            Regex("(?iu)(?<![\\p{L}\\p{N}])(hd|fhd|uhd|4k|sd|live|[0-9]{3,4}p|hevc|h\\.?265|h\\.?264)(?![\\p{L}\\p{N}])"),
+            " "
+        )
+        return withoutQuality.filter { it.isLetterOrDigit() }
+    }
 
     private fun sourceRank(source: StreamSource): Int =
         tierRank(source.tier) * 10 + providerRank(source.provider)

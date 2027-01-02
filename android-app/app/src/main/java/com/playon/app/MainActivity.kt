@@ -21,6 +21,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.ProgressBar
+import android.content.res.ColorStateList
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.activity.ComponentActivity
@@ -38,6 +40,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var rootContainer: LinearLayout
     private lateinit var pageContainer: LinearLayout
     private lateinit var playerStage: android.widget.FrameLayout
+    private lateinit var channelSwitchIndicator: ProgressBar
     private lateinit var normalStageParams: LinearLayout.LayoutParams
     private lateinit var grid: RecyclerView
     private lateinit var channelAdapter: ChannelAdapter
@@ -151,6 +154,18 @@ class MainActivity : ComponentActivity() {
             keepScreenOn = true
         }
         playerStage.addView(playerView, android.widget.FrameLayout.LayoutParams(-1, -1))
+        channelSwitchIndicator = ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = ColorStateList.valueOf(teal)
+            visibility = View.GONE
+            elevation = dp(18).toFloat()
+            contentDescription = "Connecting to selected channel"
+        }
+        playerStage.addView(channelSwitchIndicator,
+            android.widget.FrameLayout.LayoutParams(dp(20), dp(20), Gravity.LEFT or Gravity.TOP).apply {
+                leftMargin = dp(10)
+                topMargin = dp(10)
+            })
         controlsOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -324,9 +339,9 @@ class MainActivity : ComponentActivity() {
             background = rounded(0xFF0C1725.toInt(), 14, 0xFF24445B.toInt(), 1)
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
-        serverButton = button("CHANGE", 10, white) { changeCurrentServer() }.apply {
+        serverButton = button("CHANGE", 10, white) { showServerSelection() }.apply {
             background = rounded(0xFF183044.toInt(), 10, 0xFF3A6678.toInt(), 1)
-            contentDescription = "Change to the next available server"
+            contentDescription = "Choose a numbered server or automatic mode"
             isEnabled = false
             setPadding(dp(8), dp(7), dp(8), dp(7))
             minWidth = dp(62)
@@ -414,7 +429,9 @@ class MainActivity : ComponentActivity() {
         grid.adapter = channelAdapter
         pageContainer.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
+
         setContentView(rootContainer)
+        showLaunchOverlay()
         updater = PlayOnUpdater(this, io)
         updater.register()
         favourites.addAll(getPreferences(MODE_PRIVATE).getStringSet("favourites", emptySet()) ?: emptySet())
@@ -438,7 +455,21 @@ class MainActivity : ComponentActivity() {
             playback = NativePlaybackEngine(this, playerView) { message ->
                 runOnUiThread {
                     if (::status.isInitialized) updatePlaybackStatus(message)
+                    if (::channelSwitchIndicator.isInitialized) {
+                        val switching = message.startsWith("Switching") ||
+                            message.startsWith("Source slow") ||
+                            message.startsWith("Connected • opening") ||
+                            message.startsWith("Trying ")
+                        channelSwitchIndicator.visibility = if (switching) View.VISIBLE else View.GONE
+                    }
                     currentStatusText = message
+                    if (message.startsWith("Channel unavailable") && ::playback.isInitialized) {
+                        playback.currentChannel()?.let { previous ->
+                            currentChannel = previous
+                            if (::currentName.isInitialized) currentName.text = previous.name
+                            if (::channelAdapter.isInitialized) renderChannels()
+                        }
+                    }
                     if (::playPauseButton.isInitialized && ::playback.isInitialized) {
                         playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
                     }
@@ -453,6 +484,90 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+
+    /**
+     * Keeps the branded launch screen visible for 2.5 seconds while playlist
+     * loading and first-channel autoplay continue underneath it.
+     */
+    private fun showLaunchOverlay() {
+        val content = findViewById<android.widget.FrameLayout>(android.R.id.content)
+        val overlay = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(3, 15, 25))
+            isClickable = true
+            isFocusable = true
+            contentDescription = "PlayON is starting"
+        }
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        brand.addView(ImageView(this).apply {
+            setImageResource(R.drawable.playon_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(144), dp(144)))
+        brand.addView(label("PlayON", 30, white, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(22), 0, 0)
+        })
+        brand.addView(label("Your World of\nEntertainment", 16, muted).apply {
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setPadding(0, dp(8), 0, 0)
+        })
+        val auraFooter = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = rounded(0xFF07131D.toInt(), 12, 0x887E6335.toInt(), 1)
+            elevation = dp(2).toFloat()
+        }
+        auraFooter.addView(ImageView(this).apply {
+            setImageResource(R.drawable.aura_cube)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "PlayON Aura symbol"
+        }, LinearLayout.LayoutParams(dp(20), dp(20)))
+        auraFooter.addView(ImageView(this).apply {
+            setImageResource(R.drawable.playon_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "PlayON logo"
+        }, LinearLayout.LayoutParams(dp(23), dp(23)).apply {
+            leftMargin = dp(9)
+            rightMargin = dp(9)
+        })
+        val auraText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label("POWERED BY", 8, 0xFF9EACB8.toInt(), true).apply {
+                letterSpacing = 0.20f
+                includeFontPadding = false
+            })
+            addView(label("PlayON Aura", 13, 0xFFE8C783.toInt(), true).apply {
+                typeface = Typeface.create("serif", Typeface.BOLD_ITALIC)
+                letterSpacing = 0.035f
+                includeFontPadding = false
+                setShadowLayer(dp(5).toFloat(), 0f, 0f, 0x557D5A25)
+            })
+        }
+        auraFooter.addView(auraText)
+        val progress = android.widget.ProgressBar(this).apply {
+            isIndeterminate = true
+            if (android.os.Build.VERSION.SDK_INT >= 21) {
+                indeterminateTintList = android.content.res.ColorStateList.valueOf(teal)
+            }
+        }
+        brand.addView(progress, LinearLayout.LayoutParams(dp(24), dp(24)).apply {
+            gravity = Gravity.CENTER
+            topMargin = dp(72)
+        })
+        overlay.addView(brand, android.widget.FrameLayout.LayoutParams(
+            -2, -2, Gravity.CENTER
+        ))
+        content.addView(overlay, android.widget.FrameLayout.LayoutParams(-1, -1))
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (!isFinishing && !isDestroyed) content.removeView(overlay)
+        }, 2_500L)
+    }
+
     private fun loadPlaylist() {
         if (playlistLoading) return
         playlistLoading = true
@@ -461,16 +576,21 @@ class MainActivity : ComponentActivity() {
         io.execute {
             try {
                 val cached = repository.loadCached(this, currentPlaylistUrl)
-                if (cached.isNotEmpty()) runOnUiThread {
-                    channels = cached
+                val starter = if (cached.isEmpty()) {
+                    repository.loadBundledStarter(this, currentPlaylistUrl)
+                } else emptyList()
+                val initial = cached.ifEmpty { starter }
+                if (initial.isNotEmpty()) runOnUiThread {
+                    channels = initial
                     activeView = "ALL"
                     renderChannels()
-                    status.text = "Ready • ${cached.size} saved channels • Updating…"
+                    val sourceLabel = if (cached.isNotEmpty()) "saved" else "quick-start"
+                    status.text = "Ready • ${initial.size} ${sourceLabel} channels • Updating…"
                     currentStatusText = status.text.toString()
-                    // Start from the locally cached list immediately; remote refresh continues in background.
+                    // Cached or bundled channels appear immediately; the full playlist refresh runs in the background.
                     if (!initialAutoplayStarted && currentChannel == null) {
                         initialAutoplayStarted = true
-                        cached.firstOrNull()?.let { playChannel(it) }
+                        initial.firstOrNull()?.let { playChannel(it) }
                     }
                 }
                 val updated = repository.refresh(this, currentPlaylistUrl)
@@ -676,6 +796,30 @@ class MainActivity : ComponentActivity() {
         getPreferences(MODE_PRIVATE).edit()
             .putInt(manualSourcePreferenceKey(channel), next.url.hashCode()).apply()
         playChannel(channel, next.url)
+    }
+
+    private fun showServerSelection() {
+        val channel = currentChannel ?: return
+        val sources = channelSourceOptions(channel)
+        if (sources.isEmpty()) return
+        val options = arrayOf("Automatic (recommended)") +
+            sources.indices.map { "Server ${it + 1}" }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Choose server")
+            .setItems(options) { _, which ->
+                val key = manualSourcePreferenceKey(channel)
+                if (which == 0) {
+                    getPreferences(MODE_PRIVATE).edit().remove(key).apply()
+                    playChannel(channel, null)
+                } else {
+                    val selected = sources[which - 1]
+                    getPreferences(MODE_PRIVATE).edit()
+                        .putInt(key, selected.url.hashCode()).apply()
+                    playChannel(channel, selected.url)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun playChannel(channel: TvChannel, preferredSourceUrl: String? = savedManualSource(channel)) {
@@ -1200,12 +1344,12 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(22), dp(22), dp(22), dp(18))
             background = rounded(0xFF081321.toInt(), 24, 0xFF20CDBB.toInt(), 1)
         }
-        val iconTile = TextView(this).apply {
-            text = "↗"
-            textSize = 27f
-            gravity = Gravity.CENTER
-            setTextColor(teal)
+        val iconTile = ImageView(this).apply {
+            setImageResource(R.drawable.playon_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "PlayON logo"
             background = rounded(0xFF12313B.toInt(), 18, 0x6635DECF, 1)
+            setPadding(dp(5), dp(5), dp(5), dp(5))
         }
         panel.addView(iconTile, LinearLayout.LayoutParams(dp(58), dp(58)).apply {
             gravity = Gravity.CENTER
@@ -1279,6 +1423,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val PLAYLIST_URL =
-            "https://playon-playlist-gateway.playon2.workers.dev/playlist?name=PlayON.m3u"
+            "https://raw.githubusercontent.com/Avijeet72/my-playlist/main/PlayON.m3u"
     }
 }
