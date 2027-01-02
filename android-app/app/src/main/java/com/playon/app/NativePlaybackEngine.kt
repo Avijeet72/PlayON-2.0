@@ -60,6 +60,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     private var fallbackCount = 0
     private var lastFailureReason = ""
     private var released = false
+    @Volatile private var pendingProbeCall: okhttp3.Call? = null
     private var stablePlaybackSinceMs = 0L
     private var hasReachedReady = false
     private var qualityLevel = 480
@@ -222,6 +223,8 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
 
     fun play(channel: TvChannel, preferredSourceUrl: String? = null) {
         session++
+        pendingProbeCall?.cancel()
+        pendingProbeCall = null
         val requestSession = session
         handler.removeCallbacks(watchdog)
         handler.removeCallbacks(firstFrameWatchdog)
@@ -271,6 +274,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
                     .header("Cache-Control", "no-cache")
                     .get().build()
                 val call = httpClient.newCall(request)
+                pendingProbeCall = call
                 call.timeout().timeout(3, TimeUnit.SECONDS)
                 call.execute().use { response ->
                     val body = response.body
@@ -278,6 +282,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
                         available = body.byteStream().read() >= 0
                     }
                 }
+                if (pendingProbeCall === call) pendingProbeCall = null
             } catch (_: Exception) {
                 available = false
             }
@@ -468,6 +473,8 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
     }
     fun release() {
         released = true
+        pendingProbeCall?.cancel()
+        pendingProbeCall = null
         handler.removeCallbacks(watchdog)
         handler.removeCallbacks(firstFrameWatchdog)
         handler.removeCallbacks(qualityMonitor)
