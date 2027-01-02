@@ -341,7 +341,7 @@ class MainActivity : ComponentActivity() {
         }
         serverButton = button("CHANGE", 10, white) { showServerSelection() }.apply {
             background = rounded(0xFF183044.toInt(), 10, 0xFF3A6678.toInt(), 1)
-            contentDescription = "Change to the next available server"
+            contentDescription = "Choose a numbered server or automatic mode"
             isEnabled = false
             setPadding(dp(8), dp(7), dp(8), dp(7))
             minWidth = dp(62)
