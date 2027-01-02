@@ -13,6 +13,16 @@ class PlaylistRepository {
         return parse(cached.lineSequence().toList(), playlistUrl)
     }
 
+    fun loadBundledStarter(context: Context, playlistUrl: String): List<TvChannel> {
+        return try {
+            context.assets.open("playon-starter.m3u").bufferedReader(Charsets.UTF_8).use { reader ->
+                parse(reader.readLines(), playlistUrl)
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     fun refresh(context: Context?, playlistUrl: String): List<TvChannel> {
         val connection = (URL(playlistUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8_000
