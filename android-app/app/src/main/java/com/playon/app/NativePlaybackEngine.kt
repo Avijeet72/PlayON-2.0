@@ -148,6 +148,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         playerView.player = player
         playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
         playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+        playerView.keepContentOnReset = true
         handler.postDelayed(qualityMonitor, 5_000L)
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
@@ -249,7 +250,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
             probeNextSource(requestSession, channel, ranked, 0)
             return
         }
-        activateChannel(requestSession, channel, ranked)
+        activateChannel(requestSession, channel, ranked, 0)
     }
 
     private fun probeNextSource(requestSession: Int, channel: TvChannel, sources: List<StreamSource>, index: Int) {
@@ -284,7 +285,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
                 if (released || requestSession != session) return@post
                 if (available) {
                     onStatus("Connected • opening " + channel.name)
-                    activateChannel(requestSession, channel, sources)
+                    activateChannel(requestSession, channel, sources, index)
                 } else {
                     onStatus("Source slow/unavailable • checking backup " + (index + 2))
                     probeNextSource(requestSession, channel, sources, index + 1)
@@ -293,12 +294,12 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         }
     }
 
-    private fun activateChannel(requestSession: Int, channel: TvChannel, sources: List<StreamSource>) {
+    private fun activateChannel(requestSession: Int, channel: TvChannel, sources: List<StreamSource>, startIndex: Int) {
         if (released || requestSession != session) return
         orderedSources = sources
         activeChannel = channel.copy(streamUrls = orderedSources.map { it.url }, streamSources = orderedSources)
-        sourceIndex = 0
-        fallbackCount = 0
+        sourceIndex = startIndex.coerceIn(0, orderedSources.lastIndex)
+        fallbackCount = startIndex
         lastFailureReason = ""
         lastFirstFrameMs = -1L
         sourceAttemptStartedAtMs = 0L
@@ -431,6 +432,7 @@ class NativePlaybackEngine(context: Context, private val playerView: PlayerView,
         val tier = source.tier.takeIf { it.isNotBlank() && !it.equals("UNKNOWN", true) }
         return if (tier == null) provider else provider + " • " + tier
     }
+    fun currentChannel() = activeChannel
     fun currentSourceLabel() = sourceLabel()
     fun currentSourceProvider() = orderedSources.getOrNull(sourceIndex)?.provider ?: "Unknown"
     fun currentSourceTier() = orderedSources.getOrNull(sourceIndex)?.tier ?: "UNKNOWN"
