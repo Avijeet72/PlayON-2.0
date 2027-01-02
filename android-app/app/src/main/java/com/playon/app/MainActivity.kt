@@ -503,6 +503,13 @@ class MainActivity : ComponentActivity() {
                         channelSwitchIndicator.visibility = if (switching) View.VISIBLE else View.GONE
                     }
                     currentStatusText = message
+                    if (message.startsWith("Channel unavailable") && ::playback.isInitialized) {
+                        playback.currentChannel()?.let { previous ->
+                            currentChannel = previous
+                            if (::currentName.isInitialized) currentName.text = previous.name
+                            if (::channelAdapter.isInitialized) renderChannels()
+                        }
+                    }
                     if (::playPauseButton.isInitialized && ::playback.isInitialized) {
                         playPauseButton.text = if (playback.isPlaying()) "Ⅱ" else "▶"
                     }
