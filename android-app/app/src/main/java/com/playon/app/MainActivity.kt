@@ -339,7 +339,7 @@ class MainActivity : ComponentActivity() {
             background = rounded(0xFF0C1725.toInt(), 14, 0xFF24445B.toInt(), 1)
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
-        serverButton = button("CHANGE", 10, white) { changeCurrentServer() }.apply {
+        serverButton = button("CHANGE", 10, white) { showServerSelection() }.apply {
             background = rounded(0xFF183044.toInt(), 10, 0xFF3A6678.toInt(), 1)
             contentDescription = "Change to the next available server"
             isEnabled = false
@@ -796,6 +796,30 @@ class MainActivity : ComponentActivity() {
         getPreferences(MODE_PRIVATE).edit()
             .putInt(manualSourcePreferenceKey(channel), next.url.hashCode()).apply()
         playChannel(channel, next.url)
+    }
+
+    private fun showServerSelection() {
+        val channel = currentChannel ?: return
+        val sources = channelSourceOptions(channel)
+        if (sources.isEmpty()) return
+        val options = arrayOf("Automatic (recommended)") +
+            sources.indices.map { "Server ${it + 1}" }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Choose server")
+            .setItems(options) { _, which ->
+                val key = manualSourcePreferenceKey(channel)
+                if (which == 0) {
+                    getPreferences(MODE_PRIVATE).edit().remove(key).apply()
+                    playChannel(channel, null)
+                } else {
+                    val selected = sources[which - 1]
+                    getPreferences(MODE_PRIVATE).edit()
+                        .putInt(key, selected.url.hashCode()).apply()
+                    playChannel(channel, selected.url)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun playChannel(channel: TvChannel, preferredSourceUrl: String? = savedManualSource(channel)) {
