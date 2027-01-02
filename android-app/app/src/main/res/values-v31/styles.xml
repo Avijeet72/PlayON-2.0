@@ -3,6 +3,7 @@
     <style name="PlayOnTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowSplashScreenBackground">#031722</item>
+        <item name="android:windowBackground">#031722</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/playon_logo</item>
         <item name="android:windowSplashScreenIconBackgroundColor">#031722</item>
         <item name="android:windowSplashScreenAnimationDuration">180</item>
