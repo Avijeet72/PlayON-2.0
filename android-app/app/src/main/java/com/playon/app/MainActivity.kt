@@ -414,6 +414,38 @@ class MainActivity : ComponentActivity() {
         grid.adapter = channelAdapter
         pageContainer.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
+        // Subtle PlayON Aura signature at the bottom of the channel interface.
+        val auraFooter = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(9), dp(8), dp(9))
+            background = rounded(0xFF080F19.toInt(), 10, 0x332D4658, 1)
+        }
+        auraFooter.addView(ImageView(this).apply {
+            setImageResource(R.drawable.aura_cube)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "PlayON Aura symbol"
+        }, LinearLayout.LayoutParams(dp(19), dp(19)))
+        auraFooter.addView(ImageView(this).apply {
+            setImageResource(R.drawable.playon_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "PlayON logo"
+        }, LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+            leftMargin = dp(9)
+            rightMargin = dp(7)
+        })
+        val auraText = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(label("Powered by ", 10, muted))
+            addView(label("PlayON Aura", 10, teal, true))
+        }
+        auraFooter.addView(auraText)
+        pageContainer.addView(auraFooter, LinearLayout.LayoutParams(-1, dp(40)).apply {
+            topMargin = dp(5)
+            bottomMargin = dp(3)
+        })
+
         setContentView(rootContainer)
         showLaunchOverlay()
         updater = PlayOnUpdater(this, io)
